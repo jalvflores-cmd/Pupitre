@@ -1767,3 +1767,39 @@ class PermisosPorEstablecimientoTests(BaseDatos):
         est.save()
         self.client.force_login(self.director)
         self.assertEqual(self.client.get(reverse("pme")).status_code, 403)
+
+
+class EnsayosTests(BaseDatos):
+    def test_crear_ensayo_respuestas_excel_y_analisis(self):
+        from openpyxl import load_workbook
+        from .models import Ensayo, ResultadoSimce
+        self.client.force_login(self.profe_mat)
+        r = self.client.post(reverse("ensayos"), {"tipo": "SIMCE", "prueba": "MAT", "curso": self.curso.pk,
+                                                  "nombre": "Ensayo 1", "fecha": "2026-06-01", "n_preguntas": 4,
+                                                  "pauta": "a b c d"})
+        e = Ensayo.objects.get()
+        self.assertEqual([p["clave"] for p in e.preguntas], list("ABCD"))
+        url = reverse("ensayo_detalle", args=[e.pk])
+        self.client.post(url, {"accion": "pauta", "clave_0": "A", "clave_1": "B", "clave_2": "C", "clave_3": "D",
+                               "hab_0": "Conocer", "hab_1": "Conocer", "hab_2": "Razonar", "hab_3": "Razonar",
+                               "oa_0": "MA05 OA01", "oa_1": "MA05 OA01", "oa_2": "MA05 OA02", "oa_3": "MA05 OA02"})
+        self.client.post(url, {"accion": "respuestas", f"r_{self.est.pk}": "abcx"})  # la x se descarta
+        # planilla Excel ida y vuelta
+        wb = load_workbook(BytesIO(self.client.get(reverse("ensayo_plantilla", args=[e.pk])).content))
+        ws = wb.active
+        self.assertEqual(ws.cell(2, 3).value, "A")
+        ws.cell(2, 6).value = "D"
+        salida = BytesIO()
+        wb.save(salida)
+        salida.seek(0)
+        salida.name = "r.xlsx"
+        self.client.post(url, {"accion": "excel", "archivo": salida})
+        ResultadoSimce.objects.create(anio=2025, nivel="4B", prueba="MAT", puntaje=250)
+        r = self.client.get(url)
+        a = r.context["a"]
+        self.assertEqual((a["promedio"], a["nivel"]), (100, "Adecuado"))
+        self.assertEqual(a["habilidades"][0][1], 100)
+        self.assertIsNone(r.context["oficial"])  # 5° básico no tiene SIMCE
+        # un profesor sin clases en el curso no lo ve
+        self.client.force_login(User.objects.create_user("otro", password="x"))
+        self.assertEqual(self.client.get(url).status_code, 403)

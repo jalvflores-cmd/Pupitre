@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}Ensayos SIMCE, DIA y PAES{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-ui-checks text-primary"></i> Ensayos SIMCE, DIA y PAES</h3>
+    <div class="sub">Pruebas de preparación por curso: logro por pregunta, habilidad, OA y estudiante.</div></div>
+  <div class="d-flex gap-2"><a class="btn btn-sm {% if not tipo %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?">Todos</a>
+    {% for v, n in tipos %}<a class="btn btn-sm {% if tipo == v %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?tipo={{ v }}">{{ v }}</a>{% endfor %}</div>
+</div>
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card p-2 p-lg-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Fecha</th><th>Ensayo</th><th>Curso</th><th class="text-center">Respuestas</th><th class="text-center">Logro promedio</th><th>Nivel (referencial)</th></tr></thead>
+      {% for f in filas %}
+      <tr><td class="small text-nowrap">{{ f.e.fecha|date:"d-m-Y" }}</td>
+        <td><a href="{% url 'ensayo_detalle' f.e.pk %}">{{ f.e.nombre }}</a><div class="small text-muted">{{ f.e.tipo }} · {{ f.e.get_prueba_display }}</div></td>
+        <td class="small">{{ f.e.curso.nombre_corto }}</td><td class="text-center">{{ f.n }}</td>
+        <td class="text-center fw-semibold{% if f.promedio is not None and f.promedio < 50 %} text-danger{% endif %}">{% if f.promedio is not None %}{{ f.promedio }} %{% else %}—{% endif %}</td>
+        <td class="small">{{ f.nivel }}</td></tr>
+      {% empty %}<tr><td colspan="6" class="text-muted small">Aún no hay ensayos. Cree el primero con el formulario.</td></tr>{% endfor %}
+    </table></div></div>
+    <div class="small text-muted mt-2"><i class="bi bi-info-circle"></i> {{ nota }}</div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card p-3">
+      <h5 class="mb-2">Nuevo ensayo</h5>
+      <form method="post">{% csrf_token %}
+        {% for f in form %}<div class="mb-2"><label class="form-label small mb-1" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+          {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+        <button class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Crear ensayo</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

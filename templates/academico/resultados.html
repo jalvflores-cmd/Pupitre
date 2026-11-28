@@ -5,6 +5,7 @@
 <div class="p-encabezado">
   <div><h3><i class="bi bi-bar-chart-line text-primary"></i> Resultados</h3>
     <div class="sub">Rendimiento interno del año {{ anio }} y resultados de evaluaciones externas{% if tiene_media %} (SIMCE y PAES){% else %} (SIMCE){% endif %}.</div></div>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'ensayos' %}"><i class="bi bi-ui-checks"></i> Ensayos de preparación SIMCE, DIA y PAES</a>
 </div>
 <ul class="nav nav-tabs mb-3">
   <li class="nav-item"><a class="nav-link{% if pestana == 'interno' %} active{% endif %}" href="?ver=interno">Rendimiento interno</a></li>

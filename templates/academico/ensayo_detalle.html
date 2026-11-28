@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block titulo %}{{ ensayo.nombre }}{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><div class="miga"><a href="{% url 'ensayos' %}">Ensayos SIMCE, DIA y PAES</a></div>
+    <h3>{{ ensayo.nombre }}</h3>
+    <div class="sub">{{ ensayo.get_tipo_display }} · {{ ensayo.get_prueba_display }} · {{ ensayo.curso.nombre_corto }} · {{ ensayo.fecha|date:"d-m-Y" }} · {{ ensayo.preguntas|length }} preguntas</div></div>
+  <div class="d-flex gap-2 align-items-start">
+    <a class="btn btn-sm btn-outline-success" href="{% url 'ensayo_plantilla' ensayo.pk %}"><i class="bi bi-file-excel"></i> Planilla de respuestas</a>
+    {% if editar %}<form method="post" action="{% url 'ensayo_eliminar' ensayo.pk %}" onsubmit="return confirm('¿Eliminar este ensayo y sus respuestas?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-4" id="analisis">
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{% if a.promedio is not None %}{{ a.promedio }} %{% else %}—{% endif %}</div><div class="small text-muted">logro promedio del curso{% if a.nivel %} · {{ a.nivel }}{% endif %}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ a.n_respuestas }}</div><div class="small text-muted">estudiantes con respuestas</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="small">{% for k, v in a.niveles.items %}<div><b>{{ v }}</b> {{ k }}</div>{% empty %}<span class="text-muted">Sin datos</span>{% endfor %}</div><div class="small text-muted mt-1">estudiantes por nivel (referencial)</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100">{% if oficial %}<div class="fs-3 fw-semibold">{{ oficial.puntaje }}</div><div class="small text-muted">SIMCE oficial {{ oficial.get_nivel_display }} {{ oficial.anio }}{% if oficial.pct_adecuado is not None %} · {{ oficial.pct_adecuado }} % adecuado{% endif %} · <a href="{% url 'resultados' %}">Resultados</a></div>{% else %}<div class="fs-3 fw-semibold">{{ a.criticas|length }}</div><div class="small text-muted">preguntas con menos de 50 % de logro</div>{% endif %}</div></div>
+</div>
+
+{% if a.n_respuestas %}
+<div class="row g-4 mb-4">
+  <div class="col-xl-6"><div class="card p-3 h-100"><h6>Logro por habilidad</h6>{{ g_habilidad }}</div></div>
+  <div class="col-xl-6"><div class="card p-3 h-100"><h6>Logro por OA</h6>{{ g_oa }}
+    {% if oas_reforzar %}<div class="small mt-2">OA para reforzar: {% for o, v, n in oas_reforzar %}<span class="badge bg-danger-subtle text-danger-emphasis">{{ o }} · {{ v }} %</span> {% endfor %}</div>{% endif %}</div></div>
+</div>
+<div class="card p-3 mb-4">
+  <h6>Logro por pregunta</h6>
+  <div class="d-flex flex-wrap gap-1">{% for p in a.preguntas %}
+    <div class="border rounded-2 text-center small px-2 py-1 {% if p.pct is None %}text-muted{% elif p.pct < 50 %}bg-danger-subtle{% elif p.pct < 75 %}bg-warning-subtle{% else %}bg-success-subtle{% endif %}" style="min-width:3.6rem" title="{{ p.habilidad }} {{ p.oa }}">
+      <div class="fw-semibold">P{{ p.n }}</div><div>{% if p.pct is not None %}{{ p.pct }} %{% else %}—{% endif %}</div></div>{% endfor %}</div>
+  <div class="small text-muted mt-2">Rojo: menos de 50 % · amarillo: 50 a 74 % · verde: 75 % o más. Pase el cursor sobre una pregunta para ver su habilidad y OA.</div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-xl-7">
+    <div class="card p-3 mb-4">
+      <h5 class="mb-1">Respuestas de los estudiantes</h5>
+      <div class="small text-muted mb-2">Escriba las alternativas marcadas en orden (por ejemplo ABDCA), con «-» para las omitidas, o use la planilla Excel.</div>
+      {% if editar %}
+      <form method="post" enctype="multipart/form-data" class="d-flex gap-2 mb-3">{% csrf_token %}<input type="hidden" name="accion" value="excel">
+        <input type="file" name="archivo" accept=".xlsx" class="form-control form-control-sm" required aria-label="Planilla de respuestas">
+        <button class="btn btn-sm btn-outline-success text-nowrap"><i class="bi bi-upload"></i> Importar Excel</button></form>
+      {% endif %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="respuestas">
+        <div class="table-responsive"><table class="table table-sm align-middle mb-2">
+          <thead><tr><th>Estudiante</th><th>Respuestas</th><th class="text-center">Logro</th><th>Nivel</th></tr></thead>
+          {% for e, r in filas_resp %}
+          <tr><td class="small">{{ e }}</td>
+            <td><input name="r_{{ e.pk }}" value="{{ r }}" class="form-control form-control-sm font-monospace" maxlength="{{ ensayo.preguntas|length }}" {% if not editar %}disabled{% endif %} aria-label="Respuestas de {{ e }}"></td>
+            {% for x in a.estudiantes %}{% if x.est.pk == e.pk %}<td class="text-center small{% if x.pct < 50 %} text-danger{% endif %}">{{ x.pct }} %</td><td class="small">{{ x.nivel }}</td>{% endif %}{% endfor %}
+            {% if not r %}<td></td><td></td>{% endif %}</tr>
+          {% endfor %}
+        </table></div>
+        {% if editar %}<button class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i> Guardar respuestas</button>{% endif %}
+      </form>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card p-3 mb-4" id="pauta">
+      <h5 class="mb-1">Pauta</h5>
+      <div class="small text-muted mb-2">Alternativa correcta, habilidad y OA (por ejemplo LE04 OA06) de cada pregunta.</div>
+      <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="pauta">
+        <datalist id="habilidades">{% for h in habilidades %}<option value="{{ h }}">{% endfor %}</datalist>
+        <div style="max-height:34rem;overflow:auto"><table class="table table-sm align-middle mb-2">
+          <thead><tr><th>N°</th><th>Clave</th><th>Habilidad</th><th>OA</th></tr></thead>
+          {% for i, p in pauta %}<tr><td class="small">{{ forloop.counter }}</td>
+            <td><select name="clave_{{ i }}" class="form-select form-select-sm" style="min-width:4.2rem" {% if not editar %}disabled{% endif %} aria-label="Clave pregunta {{ forloop.counter }}"><option value="">–</option>{% for l in letras %}<option{% if p.clave == l %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></td>
+            <td><input name="hab_{{ i }}" value="{{ p.habilidad }}" list="habilidades" class="form-control form-control-sm" {% if not editar %}disabled{% endif %} aria-label="Habilidad pregunta {{ forloop.counter }}"></td>
+            <td><input name="oa_{{ i }}" value="{{ p.oa }}" class="form-control form-control-sm" style="width:6rem" {% if not editar %}disabled{% endif %} aria-label="OA pregunta {{ forloop.counter }}"></td></tr>{% endfor %}
+        </table></div>
+        {% if editar %}<button class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i> Guardar pauta</button>{% endif %}
+      </form>
+    </div>
+  </div>
+</div>
+<div class="small text-muted"><i class="bi bi-info-circle"></i> {{ nota }}</div>
+{% endblock %}

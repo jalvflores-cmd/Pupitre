@@ -76,6 +76,7 @@ class Command(BaseCommand):
         self.demo_calendario()
         self.demo_pei(escuela)
         self.demo_planes_territoriales(escuela)
+        self.demo_ensayos(escuela)
         self.stdout.write(self.style.SUCCESS(
             "Datos de demostración listos (contraseña de todos los usuarios: demo1234)."))
 
@@ -632,6 +633,29 @@ class Command(BaseCommand):
                       "Plan territorial de asistencia y reingreso\n"
                       "Red de UTP del territorio para el análisis de datos de aprendizaje\n"
                       "Mejoramiento de infraestructura y equipamiento tecnológico")
+
+    def demo_ensayos(self, escuela):
+        """Un ensayo SIMCE de Lectura en 4° básico con respuestas (solo si la escuela aún no tiene ensayos)."""
+        from academico.models import Curso, Ensayo, Estudiante, RespuestaEnsayo
+
+        with en_establecimiento(escuela):
+            if Ensayo.objects.exists():
+                return
+            curso = Curso.objects.filter(anio=anio_actual(), nivel__nombre__icontains="4").order_by("letra").first()
+            if not curso:
+                return
+            rnd = random.Random(7)
+            habs = ["Localizar", "Interpretar y relacionar", "Reflexionar y evaluar"]
+            oas = ["LE04 OA02", "LE04 OA04", "LE04 OA06", "LE04 OA07"]
+            pauta = [{"clave": rnd.choice("ABCD"), "habilidad": habs[i % 3], "oa": oas[i % 4]} for i in range(24)]
+            ensayo = Ensayo.objects.create(tipo="SIMCE", prueba="LEC", curso=curso, nombre="Ensayo SIMCE Lectura N°1",
+                                           preguntas=pauta)
+            dificultad = {"Localizar": 0.82, "Interpretar y relacionar": 0.62, "Reflexionar y evaluar": 0.45}
+            for est in Estudiante.objects.filter(curso=curso, activo=True):
+                base = rnd.uniform(-0.2, 0.15)
+                letras = "".join(p["clave"] if rnd.random() < dificultad[p["habilidad"]] + base else rnd.choice("ABCD-")
+                                 for p in pauta)
+                RespuestaEnsayo.objects.create(ensayo=ensayo, estudiante=est, respuestas=letras)
 
     def demo_calendario(self):
         """Eventos del calendario alrededor de hoy (solo en establecimientos que aún no tienen ninguno)."""

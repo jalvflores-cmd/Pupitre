@@ -1259,6 +1259,52 @@ class GastoSEP(models.Model):
         ordering = ["-fecha", "-id"]
 
 
+class Ensayo(DeEstablecimiento):
+    """Ensayo o evaluación de preparación SIMCE, DIA o PAES aplicado a un curso, con su pauta por pregunta."""
+
+    class Tipo(models.TextChoices):
+        SIMCE = "SIMCE", "Ensayo SIMCE"
+        DIA = "DIA", "Diagnóstico Integral de Aprendizajes (DIA)"
+        PAES = "PAES", "Ensayo PAES"
+
+    class Prueba(models.TextChoices):
+        LECTURA = "LEC", "Lectura / Competencia Lectora"
+        MATEMATICA = "MAT", "Matemática"
+        MATEMATICA2 = "M2", "Matemática 2 (PAES M2)"
+        CIENCIAS = "CN", "Ciencias"
+        HISTORIA = "HIS", "Historia y Ciencias Sociales"
+        ESCRITURA = "ESC", "Escritura"
+
+    tipo = models.CharField(max_length=5, choices=Tipo.choices)
+    prueba = models.CharField(max_length=3, choices=Prueba.choices)
+    curso = models.ForeignKey(Curso, on_delete=models.CASCADE, related_name="ensayos")
+    nombre = models.CharField(max_length=150)
+    fecha = models.DateField(default=timezone.localdate)
+    preguntas = models.JSONField(default=list, editable=False,
+                                 help_text="[{clave, habilidad, oa}] en el orden de la prueba")
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, editable=False)
+
+    class Meta:
+        verbose_name = "ensayo"
+        verbose_name_plural = "ensayos"
+        ordering = ["-fecha", "-id"]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} · {self.nombre}"
+
+
+class RespuestaEnsayo(models.Model):
+    objects = PorEstablecimientoManager.por("ensayo__establecimiento")
+    todos = models.Manager()
+
+    ensayo = models.ForeignKey(Ensayo, on_delete=models.CASCADE, related_name="respuestas")
+    estudiante = models.ForeignKey(Estudiante, on_delete=models.CASCADE, related_name="respuestas_ensayo")
+    respuestas = models.CharField(max_length=200, help_text="Una letra por pregunta; «-» si la omitió.")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["ensayo", "estudiante"], name="respuesta_ensayo_unica")]
+
+
 class InstrumentoTerritorial(models.Model):
     """Planes del sostenedor que orientan los PME: Plan Estratégico Local (PEL) y Plan Anual Local (PAL) de un SLEP,
     o el plan equivalente de otro sostenedor."""
