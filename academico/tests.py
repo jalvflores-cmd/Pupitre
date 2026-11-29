@@ -668,7 +668,7 @@ class InstalacionLocalTests(TestCase):
         with mock.patch("academico.views.anio_actual", return_value=2026):
             self.client.post(reverse("cargar_plan_oficial"))
         self.assertEqual(quinto.asignaturas_curso.count(), 12)
-        self.assertEqual(kinder.asignaturas_curso.count(), 0)
+        self.assertEqual(kinder.asignaturas_curso.count(), 8)  # núcleos de las Bases Curriculares
         self.assertEqual(quinto.asignaturas_curso.get(asignatura__nombre="Matemática").horas_semanales, 6)
         self.client.post(reverse("cargar_plan_oficial_curso", args=[quinto.pk]))  # no duplica
         self.assertEqual(quinto.asignaturas_curso.count(), 12)
@@ -1803,3 +1803,44 @@ class EnsayosTests(BaseDatos):
         # un profesor sin clases en el curso no lo ve
         self.client.force_login(User.objects.create_user("otro", password="x"))
         self.assertEqual(self.client.get(url).status_code, 403)
+
+
+class ParvulariaTests(BaseDatos):
+    def test_niveles_nucleos_oa_y_planificacion(self):
+        from . import curriculo
+        from .models import ObjetivoAprendizaje
+        from .plan_oficial import aplicar_plan
+        for texto in ("Pre-Kínder", "Kínder", "NT1", "Primer Nivel de Transición", "2° Nivel de Transición"):
+            self.assertEqual(curriculo.grado_desde_texto(texto), 13, texto)
+        self.assertEqual(curriculo.grado_desde_texto("1° Básico"), 1)
+        self.assertEqual(curriculo.clave_asignatura("Lenguaje Verbal"), "p_lenguaje_verbal")
+        self.assertEqual(curriculo.clave_asignatura("Lenguaje y Comunicación"), "lenguaje")
+        self.assertEqual(curriculo.clave_asignatura("Pensamiento Matemático"), "p_pensamiento_matematico")
+        curriculo.cargar_oficiales(ObjetivoAprendizaje)
+        self.assertEqual(ObjetivoAprendizaje.objects.filter(grado=13).values("asignatura").distinct().count(), 8)
+        kinder = Curso.objects.create(nivel=Nivel.objects.create(nombre="Kínder", orden=2), letra="A", anio=2026)
+        self.assertEqual(aplicar_plan(kinder), 8)
+        ac = AsignaturaCurso.objects.get(curso=kinder, asignatura__nombre="Lenguaje Verbal")
+        self.assertFalse(ac.asignatura.incide_en_promedio)
+        oas = curriculo.oas_para(ac, anteriores=True)
+        self.assertTrue(oas.exists())
+        self.assertEqual(set(oas.values_list("grado", flat=True)), {13})
+        # 5° básico no ve los OA de parvularia como nivelación
+        self.assertFalse(curriculo.oas_para(self.len, anteriores=True).filter(grado=13).exists())
+        propuesta = curriculo.proponer_clase(str(oas.first()), "p_lenguaje_verbal")
+        self.assertEqual(propuesta["nivel_nombre"], "Experiencia de aprendizaje")
+        self.assertNotIn("Prueba", propuesta["sumativa"]["tipo"])
+        self.client.force_login(self.utp)
+        r = self.client.get(reverse("clase_crear", args=[ac.pk]))
+        self.assertContains(r, "núcleo de aprendizaje")
+        self.assertContains(r, oas.first().texto[:40])
+        r = self.client.get(reverse("asistente_clase", args=[ac.pk]), {"oa": oas.first().pk})
+        self.assertEqual(r.json()["nivel_nombre"], "Experiencia de aprendizaje")
+
+    def test_liceo_no_ve_parvularia(self):
+        from . import curriculo
+        from .models import Establecimiento, ObjetivoAprendizaje
+        curriculo.cargar_oficiales(ObjetivoAprendizaje)
+        Curso.objects.all().delete()
+        Curso.objects.create(nivel=Nivel.objects.create(nombre="I Medio", orden=11), letra="A", anio=2026)
+        self.assertFalse(ObjetivoAprendizaje.disponibles().filter(grado=13).exists())

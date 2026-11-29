@@ -1,0 +1,12 @@
+NT1-NT2 | OA1 | Crear patrones sonoros, visuales, gestuales, corporales u otros, de dos o tres elementos.
+NT1-NT2 | OA2 | Experimentar con diversos objetos clasificando por dos o tres atributos a la vez (forma, color, tamaño, función, masa, materialidad) y seriando por altura, ancho, longitud o capacidad.
+NT1-NT2 | OA3 | Comunicar la posición de objetos y personas respecto de un punto de referencia, empleando conceptos de ubicación, distancia y dirección en situaciones lúdicas.
+NT1-NT2 | OA4 | Emplear cuantificadores («más que», «menos que», «igual que») al comparar cantidades de objetos en situaciones cotidianas.
+NT1-NT2 | OA5 | Orientarse temporalmente en situaciones cotidianas, empleando nociones de secuencia, frecuencia y duración.
+NT1-NT2 | OA6 | Emplear los números para contar, identificar, cuantificar y comparar cantidades hasta el 20 e indicar orden o posición de elementos en situaciones cotidianas o juegos.
+NT1-NT2 | OA7 | Representar números y cantidades en forma concreta y pictórica hasta el 10.
+NT1-NT2 | OA8 | Resolver problemas simples de manera concreta y pictórica agregando o quitando hasta 10 elementos, comunicando las acciones realizadas.
+NT1-NT2 | OA9 | Representar objetos desde arriba, del lado y abajo, a través de dibujos, fotografías o TIC, formulando conjeturas frente a sus descubrimientos.
+NT1-NT2 | OA10 | Identificar atributos de figuras 2D y 3D (forma, cantidad de lados, vértices, caras) que observa en forma directa o a través de TIC.
+NT1-NT2 | OA11 | Emplear medidas no estandarizadas para determinar la longitud de objetos, registrando datos en situaciones lúdicas o cotidianas.
+NT1-NT2 | OA12 | Comunicar el proceso desarrollado en la resolución de problemas concretos, identificando la pregunta, las acciones y las posibles respuestas.

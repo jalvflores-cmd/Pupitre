@@ -952,6 +952,14 @@ ASIGNATURAS_CURRICULUM = [
     ("ciudadania", "Educación Ciudadana"),
     ("filosofia", "Filosofía"),
     ("ciencias_ciudadania", "Ciencias para la Ciudadanía"),
+    ("p_identidad", "Parvularia: Identidad y Autonomía"),
+    ("p_convivencia", "Parvularia: Convivencia y Ciudadanía"),
+    ("p_corporalidad", "Parvularia: Corporalidad y Movimiento"),
+    ("p_lenguaje_verbal", "Parvularia: Lenguaje Verbal"),
+    ("p_lenguajes_artisticos", "Parvularia: Lenguajes Artísticos"),
+    ("p_entorno_natural", "Parvularia: Exploración del Entorno Natural"),
+    ("p_sociocultural", "Parvularia: Comprensión del Entorno Sociocultural"),
+    ("p_pensamiento_matematico", "Parvularia: Pensamiento Matemático"),
     ("otra", "Otra (taller, módulo TP, electivo, modalidad flexible)"),
 ]
 
@@ -964,7 +972,8 @@ def _con_electivos(opciones):
 
 ASIGNATURAS_CURRICULUM = _con_electivos(ASIGNATURAS_CURRICULUM)
 GRADOS_CURRICULUM = [(0, "Todos los niveles")] + [(g, f"{g}° básico") for g in range(1, 9)] + [
-    (9, "I medio"), (10, "II medio"), (11, "III medio"), (12, "IV medio")]
+    (9, "I medio"), (10, "II medio"), (11, "III medio"), (12, "IV medio"),
+    (13, "Ed. Parvularia NT1-NT2 (Prekínder y Kínder)")]
 
 
 class ObjetivoAprendizaje(models.Model):
@@ -1008,7 +1017,7 @@ class ObjetivoAprendizaje(models.Model):
         oficiales = models.Q(establecimiento__isnull=True)
         minimo = grado_minimo_oficial(est)
         if minimo > 1:
-            oficiales &= models.Q(grado=0) | models.Q(grado__gte=minimo)
+            oficiales &= models.Q(grado=0) | (models.Q(grado__gte=minimo) & ~models.Q(grado=13))
         return cls.objects.filter(oficiales | models.Q(establecimiento_id=est.pk))
 
 

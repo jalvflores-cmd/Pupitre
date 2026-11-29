@@ -26,6 +26,25 @@ COMPLEMENTARIOS = {"lenguaje": ["lenguaje_3_4.txt"], "matematica": ["matematica_
                    "artes": ["artes.txt"], "musica": ["musica.txt"], "educacion_fisica": ["educacion_fisica.txt"],
                    "tecnologia": ["tecnologia.txt"], "orientacion": ["orientacion.txt"], "ciudadania": ["ciudadania.txt"],
                    "filosofia": ["filosofia.txt"], "ciencias_ciudadania": ["ciencias_ciudadania.txt"]}
+# Educación Parvularia: Bases Curriculares 2018, núcleos de aprendizaje del 3er tramo (NT1 Prekínder y NT2 Kínder).
+# Cada núcleo funciona como una «asignatura» para planificar. Síntesis de los OA; texto oficial en parvularia.mineduc.cl.
+GRADO_PARVULARIA = 13
+NUCLEOS = OrderedDict([
+    ("p_identidad", ("Identidad y Autonomía", "identidad y autonomia", "parvularia_identidad.txt")),
+    ("p_convivencia", ("Convivencia y Ciudadanía", "convivencia y ciudadania", "parvularia_convivencia.txt")),
+    ("p_corporalidad", ("Corporalidad y Movimiento", "corporalidad", "parvularia_corporalidad.txt")),
+    ("p_lenguaje_verbal", ("Lenguaje Verbal", "lenguaje verbal", "parvularia_lenguaje_verbal.txt")),
+    ("p_lenguajes_artisticos", ("Lenguajes Artísticos", "lenguajes artisticos", "parvularia_lenguajes_artisticos.txt")),
+    ("p_entorno_natural", ("Exploración del Entorno Natural", "entorno natural", "parvularia_entorno_natural.txt")),
+    ("p_sociocultural", ("Comprensión del Entorno Sociocultural", "entorno sociocultural", "parvularia_sociocultural.txt")),
+    ("p_pensamiento_matematico", ("Pensamiento Matemático", "pensamiento matematico", "parvularia_pensamiento_matematico.txt")),
+])
+AMBITOS = OrderedDict([
+    ("Desarrollo Personal y Social", ["p_identidad", "p_convivencia", "p_corporalidad"]),
+    ("Comunicación Integral", ["p_lenguaje_verbal", "p_lenguajes_artisticos"]),
+    ("Interacción y Comprensión del Entorno", ["p_entorno_natural", "p_sociocultural", "p_pensamiento_matematico"]),
+])
+COMPLEMENTARIOS.update({clave: [archivo] for clave, (_, _, archivo) in NUCLEOS.items()})
 ARCHIVO_ELECTIVOS = "electivos.txt"  # plan diferenciado Científico-Humanista (III y IV medio)
 ARCHIVOS = BASALES  # compatibilidad
 ROMANOS = {"I": 9, "II": 10, "III": 11, "IV": 12}
@@ -38,6 +57,8 @@ def _sin_tildes(texto):
 def grado_desde_texto(texto):
     """'5° básico' → 5 · 'I medio' / '1° medio' → 9 · '8' → 8."""
     t = _sin_tildes(texto).strip()
+    if re.search(r"\bnt\s*[12]\b|kinder|transicion|parvul", t):
+        return GRADO_PARVULARIA
     m = re.match(r"^(iv|iii|ii|i)\s*(°|º)?\s*(ano\s+)?medio", t)
     if m:
         return ROMANOS[m.group(1).upper()]
@@ -68,6 +89,8 @@ def grado_minimo_oficial(est):
     grados = {grado_desde_texto(n) for n in
               Curso.todos.filter(establecimiento=est).values_list("nivel__nombre", flat=True).distinct()}
     grados.discard(None)
+    if GRADO_PARVULARIA in grados:
+        return 1
     if grados:
         return max(1, min(grados) - 1)
     if est.oferta in (Establecimiento.Oferta.HC, Establecimiento.Oferta.TP, Establecimiento.Oferta.POLIVALENTE):
@@ -88,6 +111,9 @@ def electivos():
 def clave_asignatura(nombre, tipo=None):
     """Asignatura del establecimiento → clave del currículum."""
     n = _sin_tildes(nombre)
+    for clave, (_, patron, _) in NUCLEOS.items():
+        if patron in n:
+            return clave
     if tipo == "DIFERENCIADA" or tipo is None:
         clave = f"e_{_slug(nombre)}"[:60]
         if clave in electivos():
@@ -180,7 +206,8 @@ def oas_para(ac, anteriores=False):
     disponibles = ObjetivoAprendizaje.disponibles()
     filtro_grado = Q(grado=0)
     if grado is not None:
-        filtro_grado |= Q(grado__lte=grado) if anteriores else Q(grado=grado)
+        filtro_grado |= Q(grado__lte=grado) & ~Q(grado=GRADO_PARVULARIA) if anteriores and grado != GRADO_PARVULARIA \
+            else Q(grado=grado)
     propios = Q(asignatura_propia=ac.asignatura)
     if clave != "otra" and grado is not None:
         propios |= Q(asignatura=clave, asignatura_propia__isnull=True)
@@ -344,8 +371,65 @@ CRITERIOS_RUBRICA = {
 NIVELES_LOGRO = ["Logrado (3 pts.)", "Medianamente logrado (2 pts.)", "Por lograr (1 pt.)"]
 
 
+# Educación Parvularia: experiencias de aprendizaje basadas en el juego y evaluación auténtica (observación)
+EXPERIENCIAS_PARVULARIA = {
+    "p_identidad": "Juego de roles o rincón temático en que niñas y niños eligen, expresan preferencias y comentan sus logros.",
+    "p_convivencia": "Juego cooperativo en grupos pequeños con acuerdos de convivencia construidos con el grupo.",
+    "p_corporalidad": "Circuito motriz o juego de movimiento al aire libre con desafíos graduados.",
+    "p_lenguaje_verbal": "Lectura compartida de un cuento o rima, con conversación guiada y juego con sonidos y palabras.",
+    "p_lenguajes_artisticos": "Exploración libre con materiales (témpera, greda, instrumentos, disfraces) y creación de una obra propia.",
+    "p_entorno_natural": "Exploración del patio o de elementos naturales con lupa, registro con dibujos y preguntas «¿qué pasaría si…?».",
+    "p_sociocultural": "Conversación sobre fotografías u objetos de la familia y la comunidad, y juego de roles de oficios o lugares.",
+    "p_pensamiento_matematico": "Juego con material concreto (bloques, semillas, tarjetas) para contar, comparar, ordenar y formar patrones.",
+}
+FORMATIVAS_PARVULARIA = [
+    ("Observación con registro", "La educadora registra lo que dicen y hacen niñas y niños durante la experiencia (registro anecdótico o fotográfico)."),
+    ("Escala de apreciación", "Indicadores observables del OA con los niveles Logrado, En desarrollo y Por iniciar."),
+    ("Conversación de cierre", "Preguntas abiertas: ¿qué hicimos?, ¿qué aprendimos?, ¿qué fue lo más difícil?"),
+]
+
+
+def es_nucleo(clave):
+    return (clave or "").startswith("p_")
+
+
+def _sumativa_parvularia(oas_peso):
+    total = sum(p for _, p in oas_peso) or 1
+    return {"tipo": "Evaluación auténtica del período",
+            "descripcion": "Escala de apreciación por núcleo completada a partir de los registros de observación de las "
+                           "experiencias; se comparte con las familias en el informe al hogar. No se usan pruebas ni notas.",
+            "nivel": "Observación", "rubrica": ["Logrado", "En desarrollo", "Por iniciar"],
+            "niveles_logro": ["Logrado", "En desarrollo", "Por iniciar"],
+            "tabla": [{"oa": t, "porcentaje": round(p * 100 / total), "nivel": "Observación", "items": 2}
+                      for t, p in oas_peso]}
+
+
+def _proponer_experiencia(oa_texto, clave_asig, bloques):
+    contenido = _contenido(oa_texto)
+    objetivo = re.sub(r"^OA\s*\d+\s*[:.-]?\s*", "", oa_texto.strip()).rstrip(".")
+    corto = objetivo if len(objetivo) < 110 else objetivo[:110].rsplit(" ", 1)[0] + "…"
+    minutos = 30 * bloques
+    inicio = ("Inicio (5-10 min): en semicírculo, se presenta la experiencia con una pregunta, canción o "
+              "elemento sorpresa que despierte la curiosidad del grupo.")
+    desarrollo = (f"Desarrollo ({minutos - 15} min): {EXPERIENCIAS_PARVULARIA.get(clave_asig, EXPERIENCIAS_PARVULARIA['p_identidad'])} "
+                  "La educadora y la técnico median con preguntas abiertas y registran lo observado.")
+    cierre = "Cierre (5-10 min): conversación sobre lo vivido y lo aprendido, valorando lo que cada niño y niña logró."
+    return {
+        "nivel": "parvularia", "nivel_nombre": "Experiencia de aprendizaje",
+        "objetivo_clase": f"{_verbo(oa_texto).capitalize()} {contenido}.",
+        "actividades": "\n".join([inicio, desarrollo, cierre]),
+        "recursos": "Material concreto y lúdico, espacios del aula y del patio, registro de observación",
+        "formativas": [{"nombre": n, "descripcion": d} for n, d in FORMATIVAS_PARVULARIA],
+        "sumativa": _sumativa_parvularia([(oa_texto, 1)]),
+        "indicadores": [f"Muestra avances, en el juego o la conversación, en: {corto[0].lower() + corto[1:]}.",
+                        "Participa con interés y comunica lo que hizo."],
+    }
+
+
 def proponer_clase(oa_texto, clave_asig, bloques=2):
     """Propuesta de clase a partir del OA: inicio, desarrollo, cierre y evaluación formativa."""
+    if es_nucleo(clave_asig):
+        return _proponer_experiencia(oa_texto, clave_asig, bloques)
     nivel = nivel_bloom(oa_texto)
     contenido = _contenido(oa_texto)
     banco = DESARROLLO.get(clave_asig, {}).get(nivel) or DESARROLLO_GENERAL[nivel]
@@ -429,6 +513,11 @@ def evaluacion_de_unidad(ac, unidad=None):
             conteo[clave] = conteo.get(clave, 0) + 1
     if not conteo:
         return None
+    if es_nucleo(clave_asignatura(ac.asignatura.nombre, ac.asignatura.tipo)):
+        propuesta = _sumativa_parvularia(list(conteo.items()))
+        propuesta.update(n_clases=clases.count(), sin_oa=sin_oa, unidad=unidad or "todas las unidades",
+                         formativas=[{"nombre": n, "descripcion": d} for n, d in FORMATIVAS_PARVULARIA])
+        return propuesta
     propuesta = _sumativa(list(conteo.items()))
     propuesta["n_clases"] = clases.count()
     propuesta["sin_oa"] = sin_oa

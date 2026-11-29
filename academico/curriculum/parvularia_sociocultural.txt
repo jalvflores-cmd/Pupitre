@@ -1,0 +1,11 @@
+NT1-NT2 | OA1 | Comprender los roles que desarrollan miembros de su familia y de su comunidad, y su aporte para el bienestar común.
+NT1-NT2 | OA2 | Apreciar diversas formas de vida de familias y comunidades a partir de la observación y del diálogo sobre sus costumbres, celebraciones y tradiciones.
+NT1-NT2 | OA3 | Seleccionar utensilios domésticos y objetos tecnológicos que les permiten resolver problemas en contextos sociales auténticos.
+NT1-NT2 | OA4 | Formular interpretaciones respecto de las necesidades y situaciones que dieron origen a creaciones e inventos (refrigerador, radio, avión, cámara fotográfica, entre otros).
+NT1-NT2 | OA5 | Comunicar relatos sociales sobre hechos significativos del pasado de su comunidad y país, apoyándose en fotografías, videos, utensilios u objetos representativos.
+NT1-NT2 | OA6 | Reconocer diversas acciones para el cuidado del patrimonio cultural material e inmaterial de su comunidad local.
+NT1-NT2 | OA7 | Reconocer la importancia del servicio que prestan instituciones, organizaciones y lugares de su comunidad (escuelas, transporte público, museos, bibliotecas, entre otros).
+NT1-NT2 | OA8 | Conocer sobre la vida de algunas mujeres y hombres que han realizado, en el pasado y en el presente, aportes diversos en su comunidad, país y el mundo.
+NT1-NT2 | OA9 | Ampliar sus estrategias de indagación utilizando diversas fuentes, instrumentos y tecnologías de la información y comunicación que le permitan expandir su entorno.
+NT1-NT2 | OA10 | Comprender relaciones entre las características de los paisajes y las formas de vida de las personas que los habitan.
+NT1-NT2 | OA11 | Identificar lugares de su entorno a través de su representación geográfica: maquetas, fotografías aéreas, dibujos y planos.

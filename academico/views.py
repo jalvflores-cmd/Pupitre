@@ -885,7 +885,7 @@ def cargar_plan_oficial(request, pk=None):
         messages.success(request, f"Plan oficial cargado: {total} asignatura(s) agregada(s) en {aplicados} curso(s). "
                                   "Ahora asigne los profesores en cada curso.")
     if sin_plan:
-        messages.warning(request, "Sin plan automático (Parvularia, o 3°-4° medio HC sin electivos definidos): " + ", ".join(sin_plan)
+        messages.warning(request, "Sin plan automático (3°-4° medio HC sin electivos definidos): " + ", ".join(sin_plan)
                          + ". Agregue sus asignaturas desde la página de cada curso.")
     return redirect("curso_detalle", pk=pk) if pk else redirect("cursos")
 

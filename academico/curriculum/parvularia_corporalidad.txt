@@ -1,0 +1,9 @@
+NT1-NT2 | OA1 | Manifestar iniciativa para resguardar el autocuidado de su cuerpo y su confortabilidad, en función de su propio bienestar.
+NT1-NT2 | OA2 | Apreciar sus características corporales, manifestando interés y cuidado por su bienestar y apariencia personal.
+NT1-NT2 | OA3 | Tomar conciencia de su cuerpo, de algunas características internas (ritmo cardíaco, respiración), de su esquema corporal y progresivamente de su tono y lateralidad, por medio de juegos.
+NT1-NT2 | OA4 | Comunicar nuevas posibilidades de acción logradas a través de su cuerpo en situaciones cotidianas y de juego, empleando vocabulario preciso.
+NT1-NT2 | OA5 | Comunicar el bienestar que le produce el movimiento al ejercitar y recrear su cuerpo en forma habitual, con y sin implementos u obstáculos.
+NT1-NT2 | OA6 | Coordinar con precisión y eficiencia sus habilidades psicomotrices finas en función de sus intereses de exploración y juego.
+NT1-NT2 | OA7 | Resolver desafíos prácticos manteniendo control, equilibrio y coordinación al combinar movimientos, posturas y desplazamientos (lanzar y recibir, planos inclinados, seguir ritmos).
+NT1-NT2 | OA8 | Coordinar sus habilidades psicomotoras practicando posturas y movimientos de fuerza, resistencia y tracción en situaciones cotidianas y de juego.
+NT1-NT2 | OA9 | Utilizar categorías de ubicación espacial y temporal (adelante/atrás/al lado/entre, día/noche, hoy/mañana, antes/durante/después) en situaciones cotidianas y lúdicas.

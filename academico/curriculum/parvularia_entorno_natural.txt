@@ -1,0 +1,12 @@
+NT1-NT2 | OA1 | Manifestar interés y asombro al ampliar información sobre cambios que ocurren en el entorno natural, las personas, animales, plantas, lugares y cuerpos celestes, utilizando diversas fuentes y procedimientos.
+NT1-NT2 | OA2 | Formular conjeturas y predicciones acerca de las causas o consecuencias de fenómenos naturales que observa, a partir de sus conocimientos y experiencias previas.
+NT1-NT2 | OA3 | Reconocer la importancia del agua y la energía solar para la vida humana, los animales y las plantas, a partir de experiencias directas o TIC.
+NT1-NT2 | OA4 | Comunicar propiedades básicas de objetos y elementos naturales que explora (transparencia, flexibilidad, rugosidad), relacionándolas con posibles usos.
+NT1-NT2 | OA5 | Comunicar sus observaciones, los instrumentos utilizados y los hallazgos obtenidos en experiencias de indagación en el entorno natural, mediante relatos, representaciones gráficas o fotografías.
+NT1-NT2 | OA6 | Establecer semejanzas y diferencias entre animales y plantas según sus características, necesidades básicas y los lugares que habitan.
+NT1-NT2 | OA7 | Describir semejanzas y diferencias en características, necesidades básicas y cambios del proceso de crecimiento de personas, animales y plantas.
+NT1-NT2 | OA8 | Practicar acciones cotidianas que contribuyen al cuidado de ambientes sostenibles (manejo y separación de residuos, reutilización, plantar flores o árboles).
+NT1-NT2 | OA9 | Comunicar sus observaciones sobre los cambios que ocurren en el entorno natural a lo largo del día y de las estaciones del año.
+NT1-NT2 | OA10 | Formular conjeturas a partir de los cambios observados en mezclas y disoluciones, estableciendo relaciones de posible causalidad y comunicándolas por diferentes medios.
+NT1-NT2 | OA11 | Identificar las condiciones que caracterizan los ambientes saludables (aire y agua limpios, reciclaje, reutilización y reducción de basura) y cómo contribuyen a su salud.
+NT1-NT2 | OA12 | Comprender que la acción humana puede aportar al desarrollo de ambientes sostenibles y también a su deterioro.

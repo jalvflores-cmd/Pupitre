@@ -1,0 +1,10 @@
+NT1-NT2 | OA1 | Expresarse oralmente en forma clara y comprensible, empleando estructuras oracionales completas y conjugaciones verbales adecuadas a los tiempos, personas e intenciones comunicativas.
+NT1-NT2 | OA2 | Comprender textos orales (preguntas, explicaciones, relatos, instrucciones y algunos conceptos abstractos) en distintas situaciones comunicativas, identificando la intencionalidad de los interlocutores.
+NT1-NT2 | OA3 | Descubrir en contextos lúdicos atributos fonológicos de palabras conocidas: conteo de palabras, segmentación y conteo de sílabas, identificación de sonidos iniciales y finales.
+NT1-NT2 | OA4 | Comunicar oralmente temas de su interés, empleando un vocabulario variado e incorporando palabras nuevas y pertinentes a las distintas situaciones e interlocutores.
+NT1-NT2 | OA5 | Manifestar interés por descubrir el contenido y algunos propósitos de diferentes textos escritos, manipulándolos, explorándolos y realizando descripciones y conjeturas.
+NT1-NT2 | OA6 | Comprender contenidos explícitos de textos literarios y no literarios a partir de la escucha atenta, describiendo información y realizando progresivamente inferencias y predicciones.
+NT1-NT2 | OA7 | Reconocer palabras que se encuentran en diversos soportes, asociando algunos fonemas a sus correspondientes grafemas.
+NT1-NT2 | OA8 | Representar gráficamente trazos, letras, signos, palabras significativas y mensajes simples legibles, utilizando diferentes recursos y soportes en situaciones auténticas.
+NT1-NT2 | OA9 | Comunicar mensajes simples en la lengua indígena pertinente a la comunidad donde habita.
+NT1-NT2 | OA10 | Reconocer algunas palabras o mensajes sencillos de lenguas maternas de sus pares distintas al castellano.

@@ -104,6 +104,7 @@ class Command(BaseCommand):
         reli = usuario("profe.religion", "Patricia", "Cifuentes Jara", Perfil.Rol.PROFESOR)
         bas1 = usuario("profe.basica1", "Paula", "Tapia Bustos", Perfil.Rol.PROFESOR)
         bas2 = usuario("profe.basica2", "Marcelo", "Contreras Vega", Perfil.Rol.PROFESOR)
+        parv = usuario("profe.parvularia", "Francisca", "Soto Henríquez", Perfil.Rol.PROFESOR)
 
         fichas = [
             # usuario, rut, cargo, título, mención, contrato, horas, primer ciclo
@@ -114,6 +115,7 @@ class Command(BaseCommand):
             ("profe.matematica", 16_789_010, "DOCENTE", "Profesora de Educación General Básica", "Matemática", "TITULAR", 44, True),
             ("profe.lenguaje", 17_890_120, "DOCENTE", "Profesor de Educación General Básica", "Lenguaje y Comunicación", "CONTRATA", 38, True),
             ("profe.ciencias", 18_901_230, "DOCENTE", "Profesora de Biología y Ciencias Naturales", "", "TITULAR", 40, False),
+            ("profe.parvularia", 11_223_344, "DOCENTE", "Educadora de Párvulos", "", "TITULAR", 44, False),
             ("profe.historia", 19_012_340, "DOCENTE", "Profesora de Historia, Geografía y Ciencias Sociales", "", "CONTRATA", 30, False),
         ]
         for username, cuerpo, cargo, titulo, mencion, contrato, horas, ciclo in fichas:
@@ -187,6 +189,7 @@ class Command(BaseCommand):
                         descripcion=("Destaca por su participación en clases." if tipo == "POSITIVA"
                                      else "No trae materiales de trabajo."),
                         fecha=date(anio, 5, random.randint(1, 28)), autor=jefe)
+        self.demo_parvularia(anio, parv)
         # Solo estudiantes ficticios de la demo (RUT 21.xxx.xxx); nunca se inventa el credo de estudiantes reales
         for est in Estudiante.objects.filter(religion="", rut__regex=r"^21[0-9]{6}-[0-9K]$"):
             est.religion = random.choices([Religion.CATOLICA, Religion.EVANGELICA, Religion.NO_OPTA], [65, 25, 10])[0]
@@ -211,6 +214,30 @@ class Command(BaseCommand):
         self.corregir_director()
         self.demo_convivencia(anio)
 
+
+    def demo_parvularia(self, anio, educadora):
+        """Prekínder (NT1) y Kínder (NT2) con los núcleos de las Bases Curriculares. Solo crea lo que falta."""
+        from academico.plan_oficial import DECRETO_PARVULARIA, aplicar_plan_parvularia
+
+        for orden, nombre in ((1, "Pre-Kínder"), (2, "Kínder")):
+            nivel, _ = Nivel.objects.get_or_create(nombre=nombre, defaults={
+                "orden": orden, "ensenanza": Nivel.Ensenanza.PARVULARIA, "decreto_plan_estudios": DECRETO_PARVULARIA})
+            curso, creado = Curso.objects.get_or_create(nivel=nivel, letra="A", anio=anio,
+                                                        defaults={"profesor_jefe": educadora})
+            aplicar_plan_parvularia(curso)
+            AsignaturaCurso.objects.filter(curso=curso, profesor__isnull=True).update(profesor=educadora)
+            if not creado or Estudiante.objects.filter(curso=curso).exists():
+                continue
+            rut_base = 21_950_000 + orden * 20_000
+            for _ in range(10):
+                rut_base += random.randint(1000, 1800)
+                Estudiante.objects.get_or_create(rut=f"{rut_base}-{calcular_dv(rut_base)}", defaults={
+                    "nombres": random.choice(NOMBRES), "apellido_paterno": random.choice(APELLIDOS),
+                    "apellido_materno": random.choice(APELLIDOS), "curso": curso,
+                    "fecha_nacimiento": date(anio - orden - 3, random.randint(4, 12), random.randint(1, 28)),
+                    "comuna": "Chillán",
+                    "apoderado_nombre": f"{random.choice(NOMBRES)} {random.choice(APELLIDOS)}",
+                    "apoderado_telefono": f"+56 9 {random.randint(1000, 9999)} {random.randint(1000, 9999)}"})
 
     def demo_convivencia(self, anio):
         """Ejemplos de derivación, protocolo, red externa y entrevista (solo con estudiantes ficticios, una vez)."""

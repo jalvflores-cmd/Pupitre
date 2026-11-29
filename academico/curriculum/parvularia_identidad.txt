@@ -1,0 +1,13 @@
+NT1-NT2 | OA1 | Comunicar a los demás emociones y sentimientos (amor, miedo, alegría, ira) que le provocan diversas narraciones o situaciones observadas en forma directa o a través de TIC.
+NT1-NT2 | OA2 | Manifestar disposición y confianza para relacionarse con algunos adultos y pares que no son parte del grupo o curso.
+NT1-NT2 | OA3 | Reconocer emociones y sentimientos en otras personas, observadas en forma directa o a través de TIC.
+NT1-NT2 | OA4 | Expresar sus emociones y sentimientos autorregulándose en función de las necesidades propias, de los demás y de las normas de funcionamiento grupal.
+NT1-NT2 | OA5 | Comunicar sus preferencias, opiniones e ideas en diversas situaciones cotidianas y juegos.
+NT1-NT2 | OA6 | Planificar proyectos y juegos en función de sus ideas e intereses, proponiendo actividades, organizando los recursos, incorporando ajustes e iniciándose en la apreciación de sus resultados.
+NT1-NT2 | OA7 | Comunicar rasgos de su identidad de género, roles, sentido de pertenencia y cualidades personales.
+NT1-NT2 | OA8 | Comunicar sus características identitarias, fortalezas, habilidades y desafíos personales.
+NT1-NT2 | OA9 | Cuidar su bienestar personal, llevando a cabo sus prácticas de higiene, alimentación y vestuario con independencia y progresiva responsabilidad.
+NT1-NT2 | OA10 | Comunicar a otras personas desafíos alcanzados, identificando acciones que aportaron a su logro y definiendo nuevas metas.
+NT1-NT2 | OA11 | Distinguir parámetros establecidos para la regulación de alimentos, como el etiquetado de sellos, y manifestar disposición para practicar una alimentación saludable.
+NT1-NT2 | OA12 | Anticipar acciones y prever algunas situaciones o desafíos que se pueden presentar en juegos, proyectos y sucesos que experimenta u observa.
+NT1-NT2 | OA13 | Representar en juegos sociodramáticos sus pensamientos y experiencias, atribuyendo significados a objetos, personas y situaciones.

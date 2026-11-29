@@ -208,7 +208,7 @@ def clase_form(request, ac_pk=None, pk=None):
             break
     return render(request, "academico/clase_form.html", {
         "form": form, "ac": ac, "clase": clase, "hay_oas": oas.exists(), "niveles_oa": niveles_oa,
-        "marcados": marcados,
+        "marcados": marcados, "es_parvularia": grado_actual == curriculo.GRADO_PARVULARIA,
         "grado_txt": dict(GRADOS_CURRICULUM).get(curriculo.grado_de_curso(ac.curso), ""),
         "titulo": f"{'Editar' if pk else 'Planificar'} clase – {ac.asignatura} · {ac.curso.nombre_corto}",
     })
@@ -522,6 +522,7 @@ def curriculum(request):
         "secciones": secciones, "total": qs.count(), "form": form, "puede": puede, "tiene_propias": bool(propias),
         "asignaturas": ObjetivoAprendizaje._meta.get_field("asignatura").choices, "otras": otras,
         "grados": [(g, n) for g, n in GRADOS_CURRICULUM
-                   if g == 0 or g >= curriculo.grado_minimo_oficial(Establecimiento.actual())],
+                   if g == 0 or (g >= curriculo.grado_minimo_oficial(Establecimiento.actual())
+                                 and not (g == 13 and curriculo.grado_minimo_oficial(Establecimiento.actual()) > 1))],
         "asig": asig, "grado": grado, "q": q,
     })

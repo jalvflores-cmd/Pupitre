@@ -39,8 +39,40 @@ def grado_basica(curso):
     return int(m.group(1)) if m else None
 
 
+DECRETO_PARVULARIA = "Decreto Supremo N° 481 de 2018 (Bases Curriculares de la Educación Parvularia)"
+
+
+def es_parvularia(curso):
+    from .curriculo import GRADO_PARVULARIA, grado_de_curso
+
+    return grado_de_curso(curso) == GRADO_PARVULARIA
+
+
+def nucleos_parvularia():
+    """Los 8 núcleos de aprendizaje de las Bases Curriculares como «asignaturas» del establecimiento (evaluación
+    con conceptos, sin promedio). Crea las que falten y no modifica las existentes. Devuelve la lista en orden."""
+    from .curriculo import NUCLEOS
+
+    lista = []
+    for i, (nombre, _, _) in enumerate(NUCLEOS.values()):
+        a, _ = Asignatura.objects.get_or_create(nombre=nombre, defaults={
+            "orden": i, "incide_en_promedio": False, "con_concepto": True})
+        lista.append(a)
+    return lista
+
+
+def aplicar_plan_parvularia(curso):
+    agregadas = 0
+    for asignatura in nucleos_parvularia():
+        _, creada = AsignaturaCurso.objects.get_or_create(curso=curso, asignatura=asignatura)
+        agregadas += creada
+    return agregadas
+
+
 def aplicar_plan(curso, asignaturas=None):
     """Agrega al curso las asignaturas del plan oficial que le falten. Devuelve cuántas agregó (None si no aplica)."""
+    if es_parvularia(curso):
+        return aplicar_plan_parvularia(curso)
     grado = grado_basica(curso)
     if grado is None:
         return aplicar_plan_media(curso)
