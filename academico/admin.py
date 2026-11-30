@@ -6,7 +6,7 @@ from django.contrib.auth.models import Group, User
 
 from .models import (
     Anotacion, Asignatura, AsignaturaCurso, Calificacion, Curso, Establecimiento, Estudiante, Evaluacion, Nivel,
-    Comentario, Entrevista, Funcionario, Perfil, RedApoyo, SolicitudCambio,
+    Comentario, Entrevista, EvaluacionPendiente, Funcionario, Perfil, RedApoyo, SolicitudCambio,
 )
 from .permisos import es_gestion, es_superadmin, usuarios_establecimiento
 from .tenencia import establecimiento_actual
@@ -151,6 +151,14 @@ class AsignaturaAdmin(SoloGestion, admin.ModelAdmin):
     list_editable = ("orden", "incide_en_promedio")
     list_filter = ("tipo",)
     search_fields = ("nombre", "codigo")
+
+
+@admin.register(EvaluacionPendiente)
+class EvaluacionPendienteAdmin(SoloGestion, admin.ModelAdmin):
+    list_display = ("estudiante", "evaluacion", "motivo", "fecha_recuperacion", "estado", "registrado_por")
+    list_filter = ("estado", "motivo")
+    search_fields = ("estudiante__apellido_paterno", "estudiante__rut", "evaluacion__nombre")
+    raw_id_fields = ("evaluacion", "estudiante")
 
 
 @admin.register(AsignaturaCurso)

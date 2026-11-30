@@ -512,6 +512,51 @@ class Calificacion(models.Model):
         return f"{self.estudiante} – {self.evaluacion}: {self.nota}"
 
 
+class EvaluacionPendiente(models.Model):
+    """Motivo y recuperación de una evaluación que el estudiante no rindió (sin nota en una evaluación ya aplicada).
+
+    El listado de evaluaciones atrasadas se calcula solo (evaluación aplicada al curso y sin nota del estudiante);
+    este registro guarda lo que UTP o el docente anotan: por qué falta y cuándo se recupera.
+    """
+    objects = PorEstablecimientoManager.por("estudiante__establecimiento")
+    todos = models.Manager()
+
+    class Motivo(models.TextChoices):
+        AUSENCIA = "AUSENCIA", "Ausencia sin justificar"
+        LICENCIA = "LICENCIA", "Licencia médica"
+        JUSTIFICADA = "JUSTIFICADA", "Ausencia justificada por el apoderado(a)"
+        ACTIVIDAD = "ACTIVIDAD", "Actividad o representación del establecimiento"
+        RETIRO = "RETIRO", "Retiro anticipado de clases"
+        INGRESO = "INGRESO", "Ingreso posterior a la evaluación"
+        NO_ENTREGA = "NO_ENTREGA", "No entregó el trabajo o la prueba"
+        OTRO = "OTRO", "Otro"
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente"
+        AGENDADA = "AGENDADA", "Recuperación agendada"
+        CERRADA = "CERRADA", "Cerrada sin nota"
+
+    evaluacion = models.ForeignKey(Evaluacion, on_delete=models.CASCADE, related_name="pendientes")
+    estudiante = models.ForeignKey(Estudiante, on_delete=models.CASCADE, related_name="evaluaciones_pendientes")
+    motivo = models.CharField(max_length=12, choices=Motivo.choices, blank=True)
+    detalle = models.CharField("detalle", max_length=250, blank=True,
+                               help_text="Ej.: licencia del 3 al 7 de junio, certificado entregado en inspectoría.")
+    fecha_recuperacion = models.DateField("fecha de recuperación", null=True, blank=True)
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.PENDIENTE,
+                              help_text="«Cerrada sin nota» la saca del listado (por ejemplo, si el estudiante se retiró).")
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name="+")
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "evaluación pendiente"
+        verbose_name_plural = "evaluaciones pendientes"
+        constraints = [models.UniqueConstraint(fields=["evaluacion", "estudiante"], name="evaluacion_pendiente_unica")]
+
+    def __str__(self):
+        return f"{self.estudiante} – {self.evaluacion} ({self.get_estado_display()})"
+
+
 class OpcionCatalogo(DeEstablecimiento):
     """Listas editables por el establecimiento (protocolos de convivencia, redes de apoyo externas)."""
 

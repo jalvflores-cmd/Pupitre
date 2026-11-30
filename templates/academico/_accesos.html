@@ -7,6 +7,7 @@
       <a class="p-acceso" href="{% url 'cursos' %}"><i class="bi bi-grid-1x2"></i><span>Cursos y notas<small>Libro de notas y promedios</small></span></a>
       <a class="p-acceso" href="{% url 'libro' %}"><i class="bi bi-journal-bookmark"></i><span>Libro de clases<small>Asistencia y leccionario</small></span></a>
       {% endif %}
+      {% if t.evaluaciones_pendientes or docente %}<a class="p-acceso" href="{% url 'evaluaciones_pendientes' %}"><i class="bi bi-hourglass-split"></i><span>Evaluaciones atrasadas<small>Ausencias, licencias y recuperación</small></span></a>{% endif %}
       {% if t.notas_ver_todas or docente or t.curriculum_editar %}<a class="p-acceso" href="{% url 'curriculum' %}"><i class="bi bi-diagram-3"></i><span>Currículum (OA)<small>Objetivos y cobertura</small></span></a>{% endif %}
       {% if t.notas_ver_todas or docente %}<a class="p-acceso" href="{% url 'horarios' %}"><i class="bi bi-calendar-week"></i><span>Horarios</span></a>{% endif %}
       {% if t.informes_todos or docente %}<a class="p-acceso" href="{% url 'informes' %}"><i class="bi bi-file-earmark-text"></i><span>Informes<small>Notas, actas y certificados</small></span></a>{% endif %}

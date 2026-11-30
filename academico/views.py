@@ -237,13 +237,17 @@ def _con_doc_protocolo(anotaciones):
 def estudiante_detalle(request, pk):
     est = get_object_or_404(Estudiante.objects.select_related("curso__nivel", "curso__profesor_jefe"), pk=pk)
     exigir(puede_ver_estudiante(request.user, est))
-    resumen, informes = None, False
+    resumen, informes, pendientes = None, False, []
     if est.curso:
         acs = [ac for ac in est.curso.asignaturas_curso.select_related("asignatura", "profesor")
                if puede_ver_asignatura_curso(request.user, ac)]
         _, evaluaciones, resumenes = resumen_curso(est.curso, acs, [est])
         resumen = resumenes[0] if resumenes else None
         informes = puede_ver_informe_curso(request.user, est.curso)
+        from .pendientes import de_estudiante, puede_registrar
+        pendientes = de_estudiante(est, acs)
+        for x in pendientes:
+            x["editable"] = puede_registrar(request.user, x["ac"])
     return render(request, "academico/estudiante_detalle.html", {
         "est": est, "resumen": resumen, "informes": informes,
         "ve_notas": bool(est.curso and (puede(request.user, "notas_ver_todas") or est.curso.profesor_jefe_id == request.user.id
@@ -261,6 +265,7 @@ def estudiante_detalle(request, pk):
         "puede_entrevistar": puede_registrar_entrevista(request.user, est),
         "formatos_convivencia": FORMATOS_CONVIVENCIA,
         "form_anotacion": AnotacionForm(asignaturas=_asignaturas_para_anotar(request.user, est)),
+        "pendientes": pendientes,
     })
 
 
