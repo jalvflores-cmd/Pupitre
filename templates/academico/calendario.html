@@ -27,7 +27,7 @@
       <tbody>{% for semana in grilla %}<tr>{% for c in semana %}
         <td class="{% if c.otro_mes %}otro{% endif %}{% if c.hoy %} hoy{% endif %}">
           <div class="num">{{ c.fecha.day }}</div>
-          {% for x in c.items %}<span class="ev bg-{{ x.color }}-subtle text-{{ x.color }}-emphasis" title="{{ x.tipo }}: {{ x.titulo }}{% if x.detalle %} — {{ x.detalle }}{% endif %}">{% if x.hora %}{{ x.hora|time:"H:i" }} {% endif %}{{ x.titulo }}</span>{% endfor %}
+          {% for x in c.items %}<span class="ev bg-{{ x.color }}-subtle text-{{ x.color }}-emphasis" title="{{ x.tipo }}: {{ x.titulo }}{% if x.para %} (para: {{ x.para }}){% endif %}{% if x.detalle %} — {{ x.detalle }}{% endif %}">{% if x.hora %}{{ x.hora|time:"H:i" }} {% endif %}{{ x.titulo }}</span>{% endfor %}
         </td>{% endfor %}</tr>{% endfor %}</tbody>
     </table></div></div>
   </div>
@@ -35,22 +35,38 @@
     {% if puede_crear %}
     <div class="card p-3 mb-3">
       <h6>Agregar evento</h6>
-      {% if not publica %}<p class="small text-muted mb-2">Puede agregar eventos de sus niveles, cursos y asignaturas, o recordatorios personales. Los eventos de todo el establecimiento los publican los cargos directivos.</p>{% else %}<p class="small text-muted mb-2">Usted ve el calendario completo: establecimiento, niveles, cursos y aulas.</p>{% endif %}
+      {% if not publica %}<p class="small text-muted mb-2">Puede agregar eventos de sus niveles, cursos y asignaturas, o recordatorios personales. Los avisos al personal y los de todo el establecimiento los publican los cargos directivos.</p>{% endif %}
       <form method="post">{% csrf_token %}
-        {% for f in form %}<div class="mb-2" data-campo="{{ f.name }}">{% if f.name == "roles" %}<div class="form-label small mb-0">{{ f.label }}</div><div class="d-flex flex-wrap gap-2 small">{% for c in f %}<label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="{{ c.data.name }}" value="{{ c.data.value }}"{% if c.data.selected %} checked{% endif %}>{{ c.choice_label }}</label>{% endfor %}</div>{% elif f.name == "privado" %}<label class="form-check-label small"><input type="checkbox" class="form-check-input me-1" name="privado"{% if f.value %} checked{% endif %}> {{ f.label|capfirst }}</label>{% else %}<label class="form-label small mb-0">{{ f.label }}</label>{{ f }}{% endif %}{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+        {% for e in form.non_field_errors %}<div class="alert alert-danger small py-1 px-2">{{ e }}</div>{% endfor %}
+        {% for f in form %}<div class="mb-2" data-campo="{{ f.name }}">{% if f.name == "roles" %}<div class="d-flex justify-content-between align-items-baseline"><div class="form-label small mb-0">{{ f.label }}</div><button type="button" class="btn btn-link btn-sm p-0" id="marcarRoles">Marcar todos</button></div><div class="d-flex flex-wrap gap-2 small">{% for c in f %}<label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="{{ c.data.name }}" value="{{ c.data.value }}"{% if c.data.selected %} checked{% endif %}>{{ c.choice_label }}</label>{% endfor %}</div>{% elif f.name == "destinatario" %}<label class="form-label small mb-0 fw-semibold">{{ f.label }}</label>{% for c in f %}<div class="form-check small"><input type="radio" class="form-check-input" id="dest_{{ c.data.value }}" name="destinatario" value="{{ c.data.value }}"{% if c.data.selected %} checked{% endif %}><label class="form-check-label" for="dest_{{ c.data.value }}">{{ c.choice_label }}</label></div>{% endfor %}{% else %}<label class="form-label small mb-0">{{ f.label }}</label>{{ f }}{% endif %}{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+        {% if publica %}<details class="small text-muted mb-2"><summary>¿A quién puedo convocar?</summary>
+          <div class="mt-1">Cada cargo convoca a su nivel y a los inferiores, nunca hacia arriba:</div>
+          <ol class="ps-3 mb-0">{% for nivel, nombre, cargos in jerarquia %}<li class="{% if nivel > mi_nivel %}text-decoration-line-through opacity-50{% elif nivel == mi_nivel %}fw-semibold text-body{% endif %}">{{ nombre }}: {% for c, n in cargos %}{{ n }}{% if not forloop.last %}, {% endif %}{% endfor %}</li>{% endfor %}</ol>
+        </details>{% endif %}
         <button class="btn btn-primary btn-sm w-100"><i class="bi bi-plus-lg"></i> Guardar</button>
       </form>
       <script>
       (function () {
-        var sel = document.querySelector('[name=alcance]'); if (!sel) return;
+        function campo(c) { return document.querySelector('[data-campo=' + c + ']'); }
+        function mostrar(c, si) { var d = campo(c); if (d) d.style.display = si ? '' : 'none'; }
+        var alc = document.querySelector('[name=alcance]');
         var mapa = {NIVEL: 'nivel', CURSO: 'curso', AULA: 'asignatura_curso'};
+        function dest() { var r = document.querySelector('[name=destinatario]:checked'); return r ? r.value : ''; }
         function ver() {
-          ['nivel', 'curso', 'asignatura_curso'].forEach(function (c) {
-            var d = document.querySelector('[data-campo=' + c + ']'); if (d) d.style.display = mapa[sel.value] === c ? '' : 'none'; });
-          ['roles', 'privado'].forEach(function (c) {
-            var d = document.querySelector('[data-campo=' + c + ']'); if (d) d.style.display = sel.value === 'ESTABLECIMIENTO' ? '' : 'none'; });
+          var d = dest(), est = d === 'ESTUDIANTES';
+          mostrar('roles', d === 'FUNCIONARIOS');
+          mostrar('alcance', est);
+          ['nivel', 'curso', 'asignatura_curso'].forEach(function (c) { mostrar(c, est && alc && mapa[alc.value] === c); });
+          mostrar('tipo', d !== 'PERSONAL');
         }
-        sel.addEventListener('change', ver); ver();
+        document.querySelectorAll('[name=destinatario]').forEach(function (r) { r.addEventListener('change', ver); });
+        if (alc) alc.addEventListener('change', ver);
+        var todos = document.getElementById('marcarRoles');
+        if (todos) todos.addEventListener('click', function () {
+          var cajas = document.querySelectorAll('[name=roles]'), alguna = Array.prototype.some.call(cajas, function (c) { return !c.checked; });
+          cajas.forEach(function (c) { c.checked = alguna; }); todos.textContent = alguna ? 'Desmarcar todos' : 'Marcar todos';
+        });
+        ver();
       })();
       </script>
     </div>
@@ -59,8 +75,8 @@
       <h6>Próximos 30 días</h6>
       {% for d, x in proximos %}
         <div class="small border-bottom py-1 d-flex justify-content-between gap-2">
-          <div><span class="badge bg-{{ x.color }}-subtle text-{{ x.color }}-emphasis">{{ d|date:"D d/m" }}{% if x.hora %} {{ x.hora|time:"H:i" }}{% endif %}</span> {{ x.titulo }}<div class="text-muted">{{ x.tipo }}</div></div>
-          {% if x.evento and x.evento.creado_por_id == request.user.id or x.evento and t.calendario_institucional %}
+          <div><span class="badge bg-{{ x.color }}-subtle text-{{ x.color }}-emphasis">{{ d|date:"D d/m" }}{% if x.hora %} {{ x.hora|time:"H:i" }}{% endif %}</span> {{ x.titulo }}<div class="text-muted">{{ x.tipo }}{% if x.para %} · Para: {{ x.para }}{% endif %}</div></div>
+          {% if x.eliminable %}
           <form method="post" action="{% url 'evento_eliminar' x.evento.pk %}" onsubmit="return confirm('¿Eliminar este evento?')">{% csrf_token %}<button class="btn btn-link btn-sm text-danger p-0" aria-label="Eliminar"><i class="bi bi-trash"></i></button></form>
           {% endif %}
         </div>
