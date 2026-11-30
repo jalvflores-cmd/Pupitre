@@ -3,25 +3,27 @@
 {% block contenido %}
 <div class="p-encabezado">
   <div><h3><i class="bi bi-puzzle text-primary"></i> Programa de Integración Escolar (PIE)</h3>
-    <div class="sub">Estudiantes con necesidades educativas especiales, diagnóstico, apoyos y alertas.</div></div>
+    <div class="sub">Estudiantes con diagnóstico de NEE: los que pertenecen al programa y los diagnosticados que no están en él. El informe de avance PIE se emite desde la página de cada curso.</div></div>
 </div>
 <div class="row g-3 mb-3">
-  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ filas|length }}</div><div class="small text-muted">estudiantes en PIE</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ n_en_pie }}</div><div class="small text-muted">estudiantes en PIE</div></div></div>
   <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ transitorias }}</div><div class="small text-muted">NEE transitorias</div></div></div>
   <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ permanentes }}</div><div class="small text-muted">NEE permanentes</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ n_fuera }}</div><div class="small text-muted">con diagnóstico, fuera del PIE</div></div></div>
 </div>
 <div class="row g-4">
   <div class="col-xl-8"><div class="card p-2 p-lg-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
-    <thead><tr><th>Estudiante</th><th>Curso</th><th>NEE</th><th>Diagnóstico y apoyos</th><th class="text-center">Asistencia</th><th>Alertas</th><th>Última entrevista</th></tr></thead>
+    <thead><tr><th>Estudiante</th><th>Curso</th><th>PIE</th><th>NEE</th><th>Diagnóstico y apoyos</th><th class="text-center">Asistencia</th><th>Alertas</th><th>Última entrevista</th></tr></thead>
     {% for x in filas %}
     <tr><td><a href="{% url 'estudiante_detalle' x.est.pk %}">{{ x.est }}</a></td>
       <td class="small">{{ x.est.curso.nombre_corto|default:"—" }}</td>
-      <td class="small">{{ x.est.get_pie_display }}</td>
+      <td class="small">{% if x.est.en_pie %}<span class="badge bg-primary-subtle text-primary-emphasis">En PIE</span>{% if x.est.pie_fecha_ingreso %}<div class="text-muted">desde {{ x.est.pie_fecha_ingreso|date:"d-m-Y" }}</div>{% endif %}{% else %}<span class="badge bg-secondary-subtle text-secondary-emphasis">Fuera del PIE</span>{% endif %}</td>
+      <td class="small">{{ x.est.get_pie_display|default:"—" }}</td>
       <td class="small">{{ x.est.pie_diagnostico|default:"—" }}{% if x.est.pie_apoyos %}<div class="text-muted">{{ x.est.pie_apoyos|truncatechars:120 }}</div>{% endif %}</td>
       <td class="small text-center{% if x.est.porcentaje_asistencia is not None and x.est.porcentaje_asistencia < 85 %} text-danger{% endif %}">{% if x.est.porcentaje_asistencia is not None %}{{ x.est.porcentaje_asistencia }} %{% else %}—{% endif %}</td>
       <td class="small">{% if x.riesgo_notas %}<span class="badge bg-danger-subtle text-danger-emphasis">Rendimiento</span>{% endif %}</td>
       <td class="small text-nowrap">{{ x.ultima|date:"d-m-Y"|default:"—" }}</td></tr>
-    {% empty %}<tr><td colspan="7" class="text-muted small p-3">Aún no hay estudiantes marcados en PIE. Agréguelos con el formulario.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="8" class="text-muted small p-3">Aún no hay estudiantes con diagnóstico registrado. Agréguelos con el formulario.</td></tr>{% endfor %}
   </table></div></div></div>
   {% if editable %}
   <div class="col-xl-4"><div class="card p-3">
@@ -29,11 +31,14 @@
     <form method="post">{% csrf_token %}
       <label class="form-label small mb-1" for="pie-est">Estudiante</label>
       <input class="form-control form-control-sm mb-2" list="pie-lista" id="pie-buscar" placeholder="Escriba el nombre…" autocomplete="off" aria-label="Buscar estudiante">
-      <datalist id="pie-lista">{% for e in todos %}<option data-pk="{{ e.pk }}" value="{{ e }} · {{ e.curso.nombre_corto|default:'sin curso' }}">{% endfor %}</datalist>
+      <datalist id="pie-lista">{% for e in todos %}<option data-pk="{{ e.pk }}" data-pie="{{ e.pie }}" data-diag="{{ e.pie_diagnostico }}" data-en="{{ e.en_pie|yesno:'1,' }}" data-ingreso="{{ e.pie_fecha_ingreso|date:'Y-m-d' }}" data-apoyos="{{ e.pie_apoyos }}" value="{{ e }} · {{ e.curso.nombre_corto|default:'sin curso' }}">{% endfor %}</datalist>
       <input type="hidden" name="estudiante" id="pie-est" required>
-      <label class="form-label small mb-1">Tipo de NEE</label>
-      <select name="pie" class="form-select form-select-sm mb-2">{% for v, n in opciones %}<option value="{{ v }}">{{ n|default:"Sin PIE (quitar)" }}</option>{% endfor %}</select>
+      <label class="form-label small mb-1">Tipo de NEE (según diagnóstico)</label>
+      <select name="pie" class="form-select form-select-sm mb-2">{% for v, n in opciones %}<option value="{{ v }}">{{ n|default:"Sin diagnóstico (quitar)" }}</option>{% endfor %}</select>
       <label class="form-label small mb-1">Diagnóstico</label><input name="pie_diagnostico" class="form-control form-control-sm mb-2" maxlength="200">
+      <div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="en_pie" id="pie-en" value="1"><label class="form-check-label small" for="pie-en">Pertenece al Programa de Integración (PIE)</label></div>
+      <div class="form-text mt-0 mb-2">Un estudiante puede tener diagnóstico y no estar en el programa. Solo los que están en el PIE tienen informe de avance.</div>
+      <label class="form-label small mb-1">Fecha de ingreso al PIE</label><input type="date" name="pie_fecha_ingreso" class="form-control form-control-sm mb-2">
       <label class="form-label small mb-1">Apoyos y adecuaciones</label><textarea name="pie_apoyos" rows="3" class="form-control form-control-sm mb-2"></textarea>
       <button class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i> Guardar</button>
     </form>
@@ -41,6 +46,11 @@
       document.getElementById('pie-buscar').addEventListener('input', function () {
         var o = Array.from(document.querySelectorAll('#pie-lista option')).find(function (x) { return x.value === this.value; }, this);
         document.getElementById('pie-est').value = o ? o.dataset.pk : '';
+        if (o) {  // carga los datos actuales para no borrarlos al guardar
+          var f = this.form;
+          f.pie.value = o.dataset.pie; f.pie_diagnostico.value = o.dataset.diag; f.en_pie.checked = !!o.dataset.en;
+          f.pie_fecha_ingreso.value = o.dataset.ingreso; f.pie_apoyos.value = o.dataset.apoyos;
+        }
       });
     </script>
   </div></div>

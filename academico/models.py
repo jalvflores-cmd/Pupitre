@@ -429,11 +429,16 @@ class Estudiante(DeEstablecimiento):
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
         help_text="Asistencia anual; se puede cargar desde la nómina SIGE.")
     activo = models.BooleanField(default=True, help_text="Desmarcar si el estudiante se retiró")
-    # Programa de Integración Escolar (lo registra la coordinación PIE)
-    pie = models.CharField("Programa de Integración (PIE)", max_length=12, blank=True, choices=[
+    # Necesidades educativas especiales y Programa de Integración Escolar (lo registra la coordinación PIE).
+    # Son dos datos distintos: un estudiante puede tener diagnóstico de NEE sin pertenecer al programa.
+    pie = models.CharField("tipo de NEE (según diagnóstico)", max_length=12, blank=True, choices=[
         ("TRANSITORIA", "NEE transitoria"), ("PERMANENTE", "NEE permanente")])
-    pie_diagnostico = models.CharField("diagnóstico PIE", max_length=200, blank=True)
-    pie_apoyos = models.TextField("apoyos y adecuaciones PIE", blank=True)
+    pie_diagnostico = models.CharField("diagnóstico", max_length=200, blank=True)
+    en_pie = models.BooleanField("pertenece al Programa de Integración (PIE)", default=False,
+                                 help_text="Solo los estudiantes con diagnóstico que están en el programa tienen "
+                                           "informe de avance PIE.")
+    pie_fecha_ingreso = models.DateField("fecha de ingreso al PIE", null=True, blank=True)
+    pie_apoyos = models.TextField("apoyos y adecuaciones", blank=True)
     # Ley SEP 20.248 (lo registra Dirección o el encargado(a) SEP según la resolución anual del Mineduc)
     sep = models.CharField("condición SEP", max_length=12, blank=True, choices=[
         ("PRIORITARIO", "Prioritario(a)"), ("PREFERENTE", "Preferente")])
@@ -463,6 +468,16 @@ class Estudiante(DeEstablecimiento):
     @property
     def rut_formateado(self):
         return formatear_rut(self.rut)
+
+    @property
+    def diagnosticado(self):
+        """Tiene diagnóstico de NEE registrado (esté o no en el PIE)."""
+        return bool(self.pie or self.pie_diagnostico)
+
+    @property
+    def con_informe_pie(self):
+        """Diagnosticado(a) y perteneciente al programa: le corresponde informe de avance PIE."""
+        return self.en_pie and self.diagnosticado
 
 
 class Evaluacion(models.Model):
@@ -900,6 +915,65 @@ class Entrevista(models.Model):
 
     def __str__(self):
         return f"{self.get_tipo_display()} – {self.estudiante} ({self.fecha:%d-%m-%Y})"
+
+
+class InformeAvancePIE(models.Model):
+    """Informe de avance del Programa de Integración Escolar (Decreto 170/2009 y Decreto 83/2015), por período.
+
+    Lo completa el equipo de aula (educador/a diferencial o profesional PIE junto al profesor/a jefe y de asignatura).
+    Las notas y la asistencia no se guardan aquí: se toman de la plataforma al generar el PDF.
+    """
+    objects = PorEstablecimientoManager.por("estudiante__establecimiento")
+    todos = models.Manager()
+
+    class Periodo(models.TextChoices):
+        S1 = "S1", "Primer semestre"
+        S2 = "S2", "Segundo semestre (anual)"
+
+    class Logro(models.TextChoices):
+        LOGRADO = "L", "Logrado"
+        DESARROLLO = "ED", "En desarrollo"
+        INICIAL = "NL", "No logrado / inicial"
+        NO_OBSERVADO = "NO", "No observado"
+
+    class Proyeccion(models.TextChoices):
+        CONTINUA = "CONTINUA", "Continúa con apoyos PIE"
+        REEVALUACION = "REEVALUACION", "Requiere reevaluación"
+        EGRESO = "EGRESO", "Se propone egreso del programa"
+
+    estudiante = models.ForeignKey(Estudiante, on_delete=models.CASCADE, related_name="informes_pie")
+    anio = models.PositiveSmallIntegerField("año", default=anio_actual)
+    periodo = models.CharField("período", max_length=2, choices=Periodo.choices, default=Periodo.S1)
+    fecha = models.DateField("fecha del informe", default=timezone.localdate)
+    profesional = models.CharField("profesional responsable", max_length=150, blank=True,
+                                   help_text="Educador(a) diferencial o profesional PIE que elabora el informe.")
+    equipo = models.CharField("equipo de aula que participa", max_length=300, blank=True,
+                              help_text="Ej.: profesor(a) jefe, fonoaudiólogo(a), psicólogo(a).")
+    apoyos = models.TextField("apoyos entregados en el período", blank=True,
+                              help_text="Modalidad (aula común, aula de recursos), horas semanales, adecuaciones "
+                                        "curriculares y de acceso.")
+    avances = models.JSONField("avances por asignatura", default=dict, blank=True,
+                               help_text="{id asignatura del curso: {logro, fortalezas, dificultades}}")
+    otras_areas = models.TextField("otras áreas del desarrollo", blank=True,
+                                   help_text="Comunicación y lenguaje, socioemocional, autonomía, motricidad, "
+                                             "funciones ejecutivas.")
+    sugerencias_familia = models.TextField("sugerencias a la familia", blank=True)
+    sugerencias_docentes = models.TextField("sugerencias al equipo docente", blank=True)
+    observaciones = models.TextField("observaciones del equipo PIE", blank=True)
+    proyeccion = models.CharField("proyección", max_length=15, choices=Proyeccion.choices, blank=True)
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name="informes_pie")
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "informe de avance PIE"
+        verbose_name_plural = "informes de avance PIE"
+        ordering = ["-anio", "periodo"]
+        constraints = [models.UniqueConstraint(fields=["estudiante", "anio", "periodo"],
+                                               name="informe_pie_unico_por_periodo")]
+
+    def __str__(self):
+        return f"Informe de avance PIE {self.get_periodo_display()} {self.anio} – {self.estudiante}"
 
 
 @receiver(post_save, sender=Establecimiento)
