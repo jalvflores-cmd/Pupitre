@@ -90,6 +90,8 @@ def _xl_logo(libro):
 def _bytes(libro):
     _xl_logo(libro)
     salida = BytesIO()
+    from .propiedad import marcar_xlsx
+    marcar_xlsx(libro)
     libro.save(salida)
     return salida.getvalue()
 

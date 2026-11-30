@@ -12,6 +12,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.db.models import Q as models_q
 from django.views.decorators.http import require_POST
 
 from . import graficos
@@ -154,7 +155,27 @@ PAES; reparte las claves de forma equilibrada; cada pregunta mide un OA de la li
 adecuado al curso; sin tablas ni imágenes (si necesitas un dato gráfico, descríbelo en palabras); sin Markdown."""
 
 
-def _pedido_ia(ensayo, n, indicaciones):
+def _extracto(texto, claves, limite):
+    """Trozos del material más relacionados con las palabras clave (OA del nivel e indicaciones)."""
+    if len(texto) <= limite:
+        return texto
+    trozos = [texto[i:i + 2000] for i in range(0, len(texto), 2000)]
+    puntaje = lambda t: sum(1 for p in set(re.findall(r"\w{5,}", t.lower())) if p in claves)
+    elegidos = sorted(sorted(range(len(trozos)), key=lambda i: -puntaje(trozos[i]))[:limite // 2000])
+    return "\n[…]\n".join(trozos[i] for i in elegidos)
+
+
+def materiales_para(ensayo):
+    from .models import MaterialApoyo
+
+    grado = grado_de_curso(ensayo.curso)
+    qs = MaterialApoyo.objects.filter(models_q(prueba=ensayo.prueba) | models_q(prueba=""))
+    if grado:
+        qs = qs.filter(models_q(grado=grado) | models_q(grado__isnull=True))
+    return qs.defer("archivo", "texto")
+
+
+def _pedido_ia(ensayo, n, indicaciones, materiales=()):
     from .models import ObjetivoAprendizaje
 
     grado = grado_de_curso(ensayo.curso)
@@ -168,6 +189,19 @@ def _pedido_ia(ensayo, n, indicaciones):
         lineas += [f"- OA {o.numero}: {o.texto}" for o in oas]
     if indicaciones:
         lineas.append(f"Indicaciones del docente: {indicaciones}")
+    if ensayo.cuadernillo.strip():
+        lineas.append("Versión anterior de este ensayo. NO repitas sus textos ni sus preguntas: cambia temas, tipos de "
+                      "texto, contextos y el orden de las habilidades para diversificar:\n" + ensayo.cuadernillo[:4000])
+    claves = set(re.findall(r"\w{5,}", " ".join([indicaciones or ""] + [o.texto for o in oas]).lower()))
+    restante = 50000
+    for m in materiales:
+        if restante <= 0 or not m.texto.strip():
+            continue
+        extracto = _extracto(m.texto, claves, min(25000, restante))
+        restante -= len(extracto)
+        lineas.append(f"\nMaterial de apoyo del establecimiento: «{m.nombre}» ({m.get_tipo_display()}). Úsalo como "
+                      "referencia de contenidos, vocabulario y estilo; no copies sus textos ni sus ítems literalmente:\n"
+                      + extracto)
     return "\n".join(lineas)
 
 
@@ -291,7 +325,9 @@ def detalle(request, pk):
             from .asistente import consultar_ia, ia_disponible
             exigir(ia_disponible(ensayo.establecimiento))
             n = min(len(ensayo.preguntas), 30)
-            texto, error = consultar_ia(SISTEMA_ENSAYO, _pedido_ia(ensayo, n, request.POST.get("indicaciones", "")[:500]),
+            elegidos = materiales_para(ensayo).filter(pk__in=request.POST.getlist("materiales")).defer(None)
+            texto, error = consultar_ia(SISTEMA_ENSAYO, _pedido_ia(ensayo, n, request.POST.get("indicaciones", "")[:500],
+                                                                   list(elegidos)),
                                         "La IA no pudo generar este ensayo.")
             if error:
                 messages.error(request, error)
@@ -301,6 +337,13 @@ def detalle(request, pk):
                 ensayo.save(update_fields=["cuadernillo", "preguntas"])
                 messages.success(request, "Cuadernillo generado con IA y pauta completada. Revíselo y corríjalo antes de imprimir.")
             return redirect(f"{request.path}#cuadernillo")
+        if accion == "duplicar":
+            copia = Ensayo.objects.create(
+                tipo=ensayo.tipo, prueba=ensayo.prueba, curso=ensayo.curso, nombre=f"{ensayo.nombre} (otra versión)"[:150],
+                preguntas=[{"clave": "", "habilidad": "", "oa": ""} for _ in ensayo.preguntas],
+                cuadernillo="", creado_por=request.user)
+            messages.success(request, "Se creó una nueva versión vacía. Genérela con IA o escriba su cuadernillo.")
+            return redirect("ensayo_detalle", pk=copia.pk)
         if accion == "excel" and request.FILES.get("archivo"):
             try:
                 n = importar_excel(ensayo, request.FILES["archivo"], estudiantes)
@@ -315,7 +358,7 @@ def detalle(request, pk):
         "habilidades": HABILIDADES.get(ensayo.prueba, []), "letras": LETRAS,
         "pauta": list(enumerate(ensayo.preguntas)),
         "n_cuadernillo": sum(1 for b in leer_cuadernillo(ensayo.cuadernillo)[0] if b["tipo"] == "pregunta"),
-        "ia": editar and _ia(ensayo),
+        "ia": editar and _ia(ensayo), "materiales": materiales_para(ensayo) if editar else [],
         "filas_resp": [(e, previas.get(e.pk, "")) for e in estudiantes],
         "g_habilidad": graficos.barras([(h, v) for h, v, _ in a["habilidades"]], maximo=100, sufijo=" %", dec=0,
                                        umbral=50, umbral_txt="50 %", malo=lambda v: v < 50),
@@ -393,6 +436,8 @@ def plantilla(request, pk):
     ayuda["A1"].font = Font(bold=True, size=13)
     ayuda.column_dimensions["A"].width = 100
     salida = BytesIO()
+    from .propiedad import marcar_xlsx
+    marcar_xlsx(wb)
     wb.save(salida)
     r = HttpResponse(salida.getvalue(),
                      content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -504,3 +549,78 @@ def imprimir(request, pk):
     nombre = {"cuadernillo": "cuadernillo", "hojas": "hojas_respuesta"}.get(parte, "ensayo")
     r["Content-Disposition"] = f'inline; filename="{nombre}_{ensayo.pk}.pdf"'
     return r
+
+
+# --------------------------------------------------------------------------- material de apoyo
+
+class MaterialForm(BootstrapMixin, forms.ModelForm):
+    archivo_subido = forms.FileField(label="Archivo", help_text="PDF, Word, Excel o texto. Se guarda el texto para "
+                                     "buscar y para la IA; el archivo se guarda si pesa hasta 15 MB.")
+
+    class Meta:
+        from .models import MaterialApoyo
+        model = MaterialApoyo
+        fields = ["nombre", "tipo", "prueba", "grado"]
+
+
+def puede_subir_material(user):
+    return es_gestion(user) and not es_solo_lectura(user)
+
+
+@login_required
+def material(request):
+    from .models import MaterialApoyo
+    from .revision_pme import extraer_texto
+
+    puede = puede_subir_material(request.user)
+    form = MaterialForm(request.POST or None, request.FILES or None)
+    if request.method == "POST":
+        exigir(puede)
+        if form.is_valid():
+            archivo = form.cleaned_data["archivo_subido"]
+            contenido = archivo.read()
+            try:
+                texto = extraer_texto(archivo.name, contenido)
+            except ValueError as e:
+                messages.error(request, str(e))
+                texto = None
+            if texto is not None:
+                m = form.save(commit=False)
+                m.archivo_nombre = archivo.name[:200]
+                m.tamano = len(contenido)
+                m.archivo = contenido if len(contenido) <= MaterialApoyo.MAX_ARCHIVO else None
+                m.texto = texto[:2_000_000]
+                m.subido_por = request.user
+                m.save()
+                aviso = "" if m.archivo is not None else " El archivo pesa más de 15 MB: se guardó solo su texto."
+                if not texto.strip():
+                    aviso += " No se pudo leer texto (¿PDF escaneado?): la IA no podrá usarlo."
+                messages.success(request, f"Material «{m.nombre}» agregado.{aviso}")
+                return redirect("ensayos_material")
+    lista_m = MaterialApoyo.objects.defer("archivo", "texto").select_related("subido_por")
+    return render(request, "academico/ensayos_material.html", {"form": form, "puede": puede, "materiales": lista_m})
+
+
+@login_required
+def material_descargar(request, pk):
+    from .models import MaterialApoyo
+
+    m = get_object_or_404(MaterialApoyo, pk=pk)
+    if m.archivo is None:
+        r = HttpResponse(m.texto, content_type="text/plain; charset=utf-8")
+        r["Content-Disposition"] = f'attachment; filename="{m.archivo_nombre.rsplit(".", 1)[0]}.txt"'
+        return r
+    r = HttpResponse(bytes(m.archivo), content_type="application/octet-stream")
+    r["Content-Disposition"] = f'attachment; filename="{m.archivo_nombre}"'
+    return r
+
+
+@login_required
+@require_POST
+def material_eliminar(request, pk):
+    from .models import MaterialApoyo
+
+    exigir(puede_subir_material(request.user))
+    get_object_or_404(MaterialApoyo, pk=pk).delete()
+    messages.success(request, "Material eliminado.")
+    return redirect("ensayos_material")

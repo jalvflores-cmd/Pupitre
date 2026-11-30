@@ -75,6 +75,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "academico.primera_vez.PrimeraConfiguracionMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "academico.propiedad.PropiedadMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"

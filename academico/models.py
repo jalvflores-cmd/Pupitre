@@ -1305,6 +1305,38 @@ class Ensayo(DeEstablecimiento):
         return f"{self.get_tipo_display()} · {self.nombre}"
 
 
+
+class MaterialApoyo(DeEstablecimiento):
+    """Material que sube el equipo directivo para preparar ensayos: textos escolares, guías docentes, pruebas
+    liberadas. Se guarda el texto (para buscar y como contexto de la IA) y, si es liviano, el archivo."""
+
+    class Tipo(models.TextChoices):
+        TEXTO_ESTUDIANTE = "TEXTO", "Texto del Estudiante"
+        GUIA_DOCENTE = "GUIA", "Guía Didáctica del Docente"
+        PRUEBA_LIBERADA = "LIBERADA", "Prueba o ensayo liberado (DEMRE / Agencia)"
+        OTRO = "OTRO", "Otro material"
+
+    MAX_ARCHIVO = 15 * 1024 * 1024
+
+    nombre = models.CharField(max_length=200)
+    tipo = models.CharField(max_length=10, choices=Tipo.choices, default=Tipo.TEXTO_ESTUDIANTE)
+    prueba = models.CharField("prueba o área", max_length=3, choices=Ensayo.Prueba.choices, blank=True)
+    grado = models.PositiveSmallIntegerField("nivel", choices=GRADOS_CURRICULUM, null=True, blank=True)
+    archivo_nombre = models.CharField(max_length=200, editable=False)
+    archivo = models.BinaryField(null=True, editable=False)
+    tamano = models.PositiveIntegerField(default=0, editable=False)
+    texto = models.TextField(blank=True, editable=False)
+    subido_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, editable=False)
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "material de apoyo"
+        verbose_name_plural = "material de apoyo"
+        ordering = ["prueba", "grado", "nombre"]
+
+    def __str__(self):
+        return self.nombre
+
 class RespuestaEnsayo(models.Model):
     objects = PorEstablecimientoManager.por("ensayo__establecimiento")
     todos = models.Manager()

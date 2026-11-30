@@ -710,6 +710,8 @@ def comentarios(request):
                          c.usuario.get_full_name() if c.usuario else "", perfil.get_rol_display() if perfil else "",
                          c.get_tipo_display(), c.pagina, c.texto])
         salida = BytesIO()
+        from .propiedad import marcar_xlsx
+        marcar_xlsx(libro)
         libro.save(salida)
         return _descarga(salida.getvalue(), "comentarios.xlsx", XLSX)
     return render(request, "academico/comentarios.html", {"comentarios": qs[:300]})
@@ -741,6 +743,8 @@ def funcionarios(request):
         for col, ancho in zip("ABCDEFGHIJKL", (14, 32, 24, 30, 22, 12, 10, 11, 10, 10, 16, 26)):
             hoja.column_dimensions[col].width = ancho
         salida = BytesIO()
+        from .propiedad import marcar_xlsx
+        marcar_xlsx(libro)
         libro.save(salida)
         return _descarga(salida.getvalue(), "funcionarios.xlsx", XLSX)
     docentes = [x for x in filas if x[1] is not None]

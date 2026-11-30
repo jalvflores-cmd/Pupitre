@@ -137,6 +137,8 @@ def mensual(request):
         for col, ancho in zip("ABCDEFGHIJKLMN", (14, 30, 24, 10, 10, 10, 9, 10, 10, 9, 12, 12, 10, 10)):
             hoja.column_dimensions[col].width = ancho
         salida = BytesIO()
+        from .propiedad import marcar_xlsx
+        marcar_xlsx(libro)
         libro.save(salida)
         return _descarga(salida.getvalue(), f"asistencia-personal-{anio}-{mes:02d}.xlsx", XLSX)
     previo = datetime.date(anio, mes, 1) - datetime.timedelta(days=1)

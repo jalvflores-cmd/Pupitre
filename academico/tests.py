@@ -1875,3 +1875,48 @@ class CuadernilloEnsayoTests(BaseDatos):
             self.client.post(url, {"accion": "generar_ia"})
         e.refresh_from_db()
         self.assertEqual(e.preguntas[0]["clave"], "B")
+
+
+class MaterialYPropiedadTests(BaseDatos):
+    def test_material_ia_y_pie_de_propiedad(self):
+        from openpyxl import load_workbook
+        from pypdf import PdfReader
+        from .models import Ensayo, MaterialApoyo
+        from .propiedad import PIE_POR_DEFECTO
+        e = Ensayo.objects.create(tipo="SIMCE", prueba="LEC", curso=self.curso, nombre="Ensayo",
+                                  preguntas=[{"clave": "", "habilidad": "", "oa": ""}] * 2, cuadernillo="1. Vieja\nA) a")
+        # un profesor no puede subir material
+        self.client.force_login(self.profe_len)
+        archivo = BytesIO("Texto del estudiante: la fotosíntesis y los cuentos".encode())
+        archivo.name = "texto.txt"
+        self.client.post(reverse("ensayos_material"), {"nombre": "TE 5°", "tipo": "TEXTO", "prueba": "LEC",
+                                                       "archivo_subido": archivo})
+        self.assertFalse(MaterialApoyo.objects.exists())
+        self.client.force_login(self.utp)
+        archivo.seek(0)
+        self.client.post(reverse("ensayos_material"), {"nombre": "TE 5°", "tipo": "TEXTO", "prueba": "LEC", "grado": 5,
+                                                       "archivo_subido": archivo})
+        m = MaterialApoyo.objects.get()
+        self.assertIn("fotosíntesis", m.texto)
+        self.assertEqual(self.client.get(reverse("ensayos_material_descargar", args=[m.pk])).content, archivo.getvalue())
+        url = reverse("ensayo_detalle", args=[e.pk])
+        est = e.establecimiento
+        est.asistente_ia = True
+        est.save()
+        with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "x"}), \
+                mock.patch("academico.asistente.consultar_ia", return_value=("1. Nueva\nA) a\nB) b\nClave: B", "")) as ia:
+            self.assertContains(self.client.get(url), "TE 5°")
+            self.client.post(url, {"accion": "generar_ia", "materiales": [m.pk]})
+        pedido = ia.call_args[0][1]
+        self.assertIn("fotosíntesis", pedido)
+        self.assertIn("NO repitas", pedido)  # variante de la versión anterior
+        r = self.client.post(url, {"accion": "duplicar"})
+        self.assertEqual(Ensayo.objects.count(), 2)
+        # pie de propiedad en PDF y Excel
+        pdf = self.client.get(reverse("ensayo_imprimir", args=[e.pk])).content
+        self.assertIn(PIE_POR_DEFECTO, PdfReader(BytesIO(pdf)).pages[0].extract_text())
+        wb = load_workbook(BytesIO(self.client.get(reverse("ensayo_plantilla", args=[e.pk])).content))
+        self.assertEqual(wb.active.oddFooter.center.text, PIE_POR_DEFECTO)
+        with mock.patch.dict("os.environ", {"PIE_PROPIEDAD": ""}):
+            pdf = self.client.get(reverse("ensayo_imprimir", args=[e.pk])).content
+            self.assertNotIn(PIE_POR_DEFECTO, PdfReader(BytesIO(pdf)).pages[0].extract_text())

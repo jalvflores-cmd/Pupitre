@@ -199,6 +199,8 @@ def _excel(filas, anio):
     for col, ancho in zip("ABCDEFGHIJKLM", (30, 14, 30, 24, 8, 12, 9, 18, 10, 12, 12, 14, 14)):
         hoja.column_dimensions[col].width = ancho
     salida = BytesIO()
+    from .propiedad import marcar_xlsx
+    marcar_xlsx(libro)
     libro.save(salida)
     return _descarga(salida.getvalue(), f"personal-{anio}.xlsx", XLSX)
 

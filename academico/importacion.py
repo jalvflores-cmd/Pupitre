@@ -524,6 +524,8 @@ _RELLENO_SUAVE = PatternFill("solid", fgColor="DDEBF7")
 
 def _libro_a_bytes(libro):
     salida = BytesIO()
+    from .propiedad import marcar_xlsx
+    marcar_xlsx(libro)
     libro.save(salida)
     return salida.getvalue()
 

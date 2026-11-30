@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% block titulo %}Ensayos SIMCE, DIA y PAES{% endblock %}
+{% block titulo %}Ensayos{% endblock %}
 {% block contenido %}
 <div class="p-encabezado">
-  <div><h3><i class="bi bi-ui-checks text-primary"></i> Ensayos SIMCE, DIA y PAES</h3>
+  <div><h3><i class="bi bi-ui-checks text-primary"></i> Ensayos</h3>
     <div class="sub">Pruebas de preparación por curso: logro por pregunta, habilidad, OA y estudiante.</div></div>
-  <div class="d-flex gap-2"><a class="btn btn-sm {% if not tipo %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?">Todos</a>
+  <div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="{% url 'ensayos_material' %}"><i class="bi bi-journal-bookmark"></i> Material de apoyo</a>
+    <a class="btn btn-sm {% if not tipo %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?">Todos</a>
     {% for v, n in tipos %}<a class="btn btn-sm {% if tipo == v %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?tipo={{ v }}">{{ v }}</a>{% endfor %}</div>
 </div>
 <div class="row g-4">

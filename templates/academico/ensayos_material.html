@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Material de apoyo para ensayos{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><div class="miga"><a href="{% url 'ensayos' %}">Ensayos</a></div>
+    <h3><i class="bi bi-journal-bookmark text-primary"></i> Material de apoyo</h3>
+    <div class="sub">Textos del Estudiante, Guías Didácticas del Docente y pruebas liberadas (DEMRE, Agencia) del establecimiento. La IA los usa como referencia al generar preguntas.</div></div>
+</div>
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="card p-2 p-lg-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Material</th><th>Tipo</th><th>Área · nivel</th><th class="text-end">Tamaño</th><th></th></tr></thead>
+      {% for m in materiales %}
+      <tr><td><a href="{% url 'ensayos_material_descargar' m.pk %}">{{ m.nombre }}</a><div class="small text-muted">{{ m.archivo_nombre }} · {{ m.fecha|date:"d-m-Y" }}{% if m.subido_por %} · {{ m.subido_por.get_full_name|default:m.subido_por.username }}{% endif %}</div></td>
+        <td class="small">{{ m.get_tipo_display }}</td>
+        <td class="small">{{ m.get_prueba_display|default:"Todas" }} · {{ m.get_grado_display|default:"todos los niveles" }}</td>
+        <td class="small text-end text-nowrap">{{ m.tamano|filesizeformat }}</td>
+        <td class="text-end">{% if puede %}<form method="post" action="{% url 'ensayos_material_eliminar' m.pk %}" onsubmit="return confirm('¿Eliminar este material?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" aria-label="Eliminar"><i class="bi bi-trash"></i></button></form>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="5" class="text-muted small">Aún no hay material. {% if puede %}Súbalo con el formulario.{% else %}Lo sube el equipo directivo (Director/a o Jefe/a de UTP).{% endif %}</td></tr>{% endfor %}
+    </table></div></div>
+    <div class="small text-muted mt-2"><i class="bi bi-info-circle"></i> Los Textos Escolares y Guías del Mineduc tienen licencia de uso educativo: úselos dentro del establecimiento. La IA los toma como referencia y no copia sus textos ni ítems.</div>
+  </div>
+  {% if puede %}
+  <div class="col-xl-4"><div class="card p-3">
+    <h5 class="mb-2">Subir material</h5>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      {% for f in form %}<div class="mb-2"><label class="form-label small mb-1" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+        {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+      <button class="btn btn-primary btn-sm" onclick="this.innerHTML='Subiendo y leyendo…'"><i class="bi bi-upload"></i> Subir</button>
+    </form>
+  </div></div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -178,6 +178,8 @@ def gastos(request):
             for c in fila:
                 c.number_format = '"$"#,##0'
         salida = BytesIO()
+        from .propiedad import marcar_xlsx
+        marcar_xlsx(libro)
         libro.save(salida)
         return _descarga(salida.getvalue(), f"rendicion-sep-{anio}.xlsx", XLSX)
     por_categoria = defaultdict(int)
