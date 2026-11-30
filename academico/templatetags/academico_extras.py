@@ -57,3 +57,11 @@ def nota_c(valor, conceptos=False):
         from academico.calculos import concepto
         return concepto(valor)
     return nota(valor)
+
+
+@register.filter
+def recursos3d(oa):
+    """Animaciones 3D ligadas a un OA (lista vacía si no tiene)."""
+    from .. import recursos3d as r3d
+
+    return r3d.para(oa)

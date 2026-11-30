@@ -30,7 +30,7 @@
                 <table class="table table-sm align-middle mb-0">
                 {% for o in niv.oas %}
                   <tr><td class="text-nowrap fw-semibold ps-3" style="width:4.5rem">{{ o.codigo }}</td>
-                    <td class="small">{{ o.texto }}{% if o.unidad %}<div class="text-muted">{{ o.unidad }}</div>{% endif %}{% if o.recurso3d %}<div class="mt-1"><button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 recurso3d" data-url="{% url 'recurso_3d' o.recurso3d.slug %}" data-titulo="{{ o.recurso3d.titulo }}"><i class="bi bi-badge-3d me-1"></i>Animación 3D: {{ o.recurso3d.titulo }}</button></div>{% endif %}</td>
+                    <td class="small">{{ o.texto }}{% if o.unidad %}<div class="text-muted">{{ o.unidad }}</div>{% endif %}{% for r in o.recursos3d %}<div class="mt-1"><button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 recurso3d" data-url="{% url 'recurso_3d' r.slug %}" data-titulo="{{ r.titulo }}"><i class="bi bi-badge-3d me-1"></i>Animación 3D: {{ r.titulo }}</button></div>{% endfor %}</td>
                     <td class="text-end" style="width:8rem">{% if o.establecimiento_id %}<span class="badge bg-info-subtle text-info-emphasis">Propio</span>{% if puede %}<form method="post" class="d-inline" onsubmit="return confirm('¿Eliminar este OA?');">{% csrf_token %}<button class="btn btn-sm btn-link text-danger p-0 ms-1" name="eliminar" value="{{ o.pk }}"><i class="bi bi-trash"></i></button></form>{% endif %}{% elif o.basal %}<span class="badge bg-success-subtle text-success-emphasis">Basal Mineduc</span>{% else %}<span class="badge bg-light text-secondary border">Bases Mineduc</span>{% endif %}</td></tr>
                 {% endfor %}
                 </table>
