@@ -6,14 +6,14 @@
   <div><h3>Funcionarios</h3><div class="sub">Docentes y asistentes: título, contrato y distribución de horas lectivas y no lectivas.</div></div>
   <div class="d-flex gap-2">
     <a class="btn btn-outline-success btn-sm" href="?{{ request.GET.urlencode }}&exportar=excel"><i class="bi bi-file-excel"></i> Exportar</a>
-    {% if es_gestion %}<a class="btn btn-primary btn-sm" href="{% url 'funcionario_crear' %}"><i class="bi bi-person-plus"></i> Nuevo funcionario</a>{% endif %}
+    {% if t.funcionarios and not solo_lectura %}<a class="btn btn-primary btn-sm" href="{% url 'funcionario_crear' %}"><i class="bi bi-person-plus"></i> Nuevo funcionario</a>{% endif %}
   </div>
 </div>
 <div class="row g-3 mb-4">
   <div class="col-md-4"><div class="card p-kpi"><div class="icono ic-azul"><i class="bi bi-people"></i></div><div><div class="valor">{{ filas|length }}</div><div class="etiqueta">Funcionarios</div></div></div></div>
   <div class="col-md-4"><div class="card p-kpi"><div class="icono ic-verde"><i class="bi bi-clock"></i></div><div><div class="valor">{{ total_horas|floatformat:"-1" }}</div><div class="etiqueta">Horas de contrato en total</div></div></div></div>
   <div class="col-md-4"><div class="card p-kpi"><div class="icono ic-amarillo"><i class="bi bi-percent"></i></div><div>
-    {% if es_gestion %}
+    {% if t.funcionarios and not solo_lectura %}
     <form method="post" action="{% url 'prioritarios' %}">{% csrf_token %}
       <div class="form-check form-switch mb-0">
         <input class="form-check-input" type="checkbox" role="switch" id="alta" name="alta_concentracion" {% if est.alta_concentracion %}checked{% endif %} onchange="this.form.submit()">
@@ -26,7 +26,7 @@
 </div>
 <div class="card p-2 p-lg-3">
   <div class="table-responsive"><table class="table table-hover align-middle">
-    <thead><tr><th>Funcionario(a)</th><th>Cargo y título</th><th>Contrato</th><th class="text-center">Horas</th><th class="text-center">Proporción</th><th>Lectivas</th><th>No lectivas</th>{% if es_gestion %}<th></th>{% endif %}</tr></thead>
+    <thead><tr><th>Funcionario(a)</th><th>Cargo y título</th><th>Contrato</th><th class="text-center">Horas</th><th class="text-center">Proporción</th><th>Lectivas</th><th>No lectivas</th>{% if t.funcionarios and not solo_lectura %}<th></th>{% endif %}</tr></thead>
     <tbody>
     {% for f, pct, lec, nolec in filas %}
       <tr class="{% if not f.activo %}text-muted{% endif %}">
@@ -36,9 +36,9 @@
         <td class="text-center fw-semibold">{{ f.horas_contrato|floatformat:"-1" }}</td>
         <td class="text-center">{% if pct %}<span class="badge {% if pct == 60 %}bg-warning{% else %}bg-secondary{% endif %}">{% if pct == 60 %}60/40{% else %}65/35{% endif %}</span>{% else %}—{% endif %}</td>
         <td class="text-nowrap">{{ lec|horas }}</td><td class="text-nowrap">{{ nolec|horas }}</td>
-        {% if es_gestion %}<td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'funcionario_editar' f.pk %}"><i class="bi bi-pencil"></i></a></td>{% endif %}
+        {% if t.funcionarios and not solo_lectura %}<td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'funcionario_editar' f.pk %}"><i class="bi bi-pencil"></i></a></td>{% endif %}
       </tr>
-    {% empty %}<tr><td colspan="8" class="text-muted p-3">No hay funcionarios registrados.{% if es_gestion %} Use «Nuevo funcionario» para agregar la primera ficha.{% endif %}</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="8" class="text-muted p-3">No hay funcionarios registrados.{% if t.funcionarios and not solo_lectura %} Use «Nuevo funcionario» para agregar la primera ficha.{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table></div>
 </div>

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titulo %}Seguimiento de estudiantes{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-person-heart text-primary"></i> Seguimiento de estudiantes</h3>
+    <div class="sub">Estudiantes con factores de riesgo (rendimiento, asistencia, conducta y derivaciones abiertas), para Orientación, dupla psicosocial y Convivencia.</div></div>
+  <form class="d-flex gap-2"><select name="curso" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Curso">
+    <option value="">Todos los cursos</option>{% for c in cursos %}<option value="{{ c.pk }}"{% if curso == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.nombre_corto }}</option>{% endfor %}</select></form>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ filas|length }}</div><div class="small text-muted">estudiantes con al menos un factor</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold text-danger">{{ n_multiples }}</div><div class="small text-muted">con dos o más factores (prioridad)</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ sin_entrevista }}</div><div class="small text-muted">sin entrevistas registradas</div></div></div>
+</div>
+<div class="card p-2 p-lg-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Estudiante</th><th>Curso</th><th>Factores</th><th>Última entrevista</th><th></th></tr></thead>
+  {% for x in filas %}
+  <tr><td><a href="{% url 'estudiante_detalle' x.est.pk %}">{{ x.est }}</a></td>
+    <td class="small">{{ x.curso.nombre_corto|default:"—" }}</td>
+    <td class="small">{% for area, txt, color in x.factores %}<span class="badge bg-{{ color }}-subtle text-{{ color }}-emphasis me-1 mb-1" title="{{ txt }}">{{ area }}</span> <span class="text-muted me-2">{{ txt }}</span><br>{% endfor %}</td>
+    <td class="small text-nowrap">{{ x.ultima_entrevista|date:"d-m-Y"|default:"—" }}</td>
+    <td class="text-end">{% if not solo_lectura %}<a class="btn btn-sm btn-outline-primary text-nowrap" href="{% url 'entrevista_crear' x.est.pk %}"><i class="bi bi-chat-left-text"></i> Entrevista</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="text-muted small p-3">No hay estudiantes con factores de riesgo. 🎉</td></tr>{% endfor %}
+</table></div></div>
+<div class="small text-muted mt-2"><i class="bi bi-info-circle"></i> Rendimiento: asignaturas bajo 4,0 o riesgo de repitencia. Asistencia: bajo 90 % anual o 3 ausencias seguidas. Conducta: 3 o más anotaciones negativas en 60 días. Las derivaciones abiertas vienen del registro de Convivencia.</div>
+{% endblock %}

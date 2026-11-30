@@ -75,18 +75,18 @@ class EstablecimientoMiddleware:
                     "texto": "El acceso de este establecimiento está suspendido. Contacte al administrador de la plataforma."},
                     status=403)
             if est is not None:
-                from .permisos import rol_de
                 for modulo, prefijos in RUTAS_MODULO.items():
                     if ruta.startswith(prefijos) and not est.tiene_modulo(modulo):
                         return render(request, "academico/aviso.html", {
                             "titulo": "Módulo no habilitado",
                             "texto": "Este módulo no está activo para su establecimiento."}, status=403)
-                    if ruta.startswith(prefijos) and request.user.is_authenticated \
-                            and not est.rol_puede(modulo, rol_de(request.user)):
-                        return render(request, "academico/aviso.html", {
-                            "titulo": "Sin acceso a este módulo",
-                            "texto": "Su cargo no tiene habilitado este módulo. Consulte al administrador de la plataforma."},
-                            status=403)
+                from .tareas import es_docente, puede, tarea_de_ruta
+                tarea, de_docente = tarea_de_ruta(ruta)
+                if tarea and not puede(request.user, tarea, est) and not (de_docente and es_docente(request.user)):
+                    return render(request, "academico/aviso.html", {
+                        "titulo": "Sin acceso a esta sección",
+                        "texto": "Su cargo no tiene habilitada esta tarea. Consulte a la administración del establecimiento."},
+                        status=403)
         token = tenencia.fijar(est)
         try:
             return self.get_response(request)

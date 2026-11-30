@@ -23,6 +23,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from .forms import BootstrapMixin
 from .models import (DIAS_SEMANA, AsignaturaCurso, BloqueHorario, Curso, Establecimiento, HorarioClase,
                      anio_actual)
+from .tareas import puede
 from .permisos import es_gestion, es_solo_lectura, exigir, usuarios_establecimiento, ve_todo
 
 JORNADA_SUGERIDA = [  # bloques de 45 minutos (hora pedagógica)
@@ -162,7 +163,7 @@ def grilla(bloques, clases, clave):
 
 @login_required
 def horarios(request):
-    gestion = es_gestion(request.user) and not es_solo_lectura(request.user)
+    gestion = puede(request.user, "horarios_editar") and not es_solo_lectura(request.user)
     anio = anio_actual()
     bloques = asegurar_jornada() if gestion else list(BloqueHorario.objects.order_by("numero"))
     cursos = list(Curso.objects.filter(anio=anio).select_related("nivel").order_by("nivel__orden", "letra"))
@@ -243,7 +244,7 @@ class BloqueForm(BootstrapMixin, forms.ModelForm):
 
 @login_required
 def jornada(request):
-    exigir(es_gestion(request.user) and not es_solo_lectura(request.user))
+    exigir(puede(request.user, "horarios_editar") and not es_solo_lectura(request.user))
     asegurar_jornada()
     Bloques = modelformset_factory(BloqueHorario, form=BloqueForm, extra=2, can_delete=True)
     formset = Bloques(request.POST or None, queryset=BloqueHorario.objects.order_by("numero"))

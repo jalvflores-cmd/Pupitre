@@ -38,7 +38,8 @@ def alcance(request):
         return ests, perfil.sostenedor, perfil.rol == Perfil.Rol.ADMIN_SOSTENEDOR
     exigir(puede_ver_funcionarios(request.user))
     est = Establecimiento.actual()
-    return [est], None, es_gestion(request.user) and not es_solo_lectura(request.user)
+    from .tareas import puede
+    return [est], None, puede(request.user, "personal") and not es_solo_lectura(request.user)
 
 
 def parametros(sostenedor, establecimiento, anio, crear=False):

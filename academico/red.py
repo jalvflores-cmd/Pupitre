@@ -19,7 +19,8 @@ from .tenencia import en_establecimiento
 
 ROLES_ESTABLECIMIENTO = [(r.value, r.label) for r in (
     Perfil.Rol.ADMIN, Perfil.Rol.DIRECTOR, Perfil.Rol.UTP, Perfil.Rol.INSPECTOR, Perfil.Rol.CONVIVENCIA,
-    Perfil.Rol.PROFESOR)]
+    Perfil.Rol.ORIENTADOR, Perfil.Rol.DUPLA, Perfil.Rol.PIE, Perfil.Rol.SEP, Perfil.Rol.CICLO, Perfil.Rol.SECRETARIA,
+    Perfil.Rol.PROFESOR, Perfil.Rol.EDUCADORA)]
 ROLES_SOSTENEDOR = [(r.value, r.label) for r in (Perfil.Rol.ADMIN_SOSTENEDOR, Perfil.Rol.SOSTENEDOR)]
 
 

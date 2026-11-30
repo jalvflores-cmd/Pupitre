@@ -19,12 +19,9 @@
       {% endif %}{% endfor %}
     </div>
     {% if not es_sostenedor %}
-    <h5 class="mt-4 mb-1">Permisos por cargo</h5>
-    <p class="small text-muted">Marque qué cargos del establecimiento pueden usar cada módulo activo. Los módulos que el sostenedor no permite quedan desactivados aunque estén marcados. Los cargos del sostenedor y el superadministrador no se restringen.</p>
-    <div class="table-responsive"><table class="table table-sm align-middle">
-      <thead><tr><th>Módulo</th>{% for c in form.matriz.0 %}<th class="text-center small">{{ c.choice_label }}</th>{% endfor %}</tr></thead>
-      {% for campo in form.matriz %}<tr><td class="small" style="min-width:12rem">{{ campo.label }}</td>{% for c in campo %}<td class="text-center">{{ c.tag }}</td>{% endfor %}</tr>{% endfor %}
-    </table></div>
+    <h5 class="mt-4 mb-1">Tareas por cargo</h5>
+    <p class="small text-muted">Marque qué cargos del establecimiento pueden hacer cada tarea. Las tareas de módulos no activos aparecen en gris. La administración del establecimiento también puede ajustar estas casillas en Configuración.</p>
+    {% include "academico/_matriz_tareas.html" %}
     {% endif %}
     {% if admin_form %}
     <h5 class="mt-4 mb-1">Primera cuenta del {% if es_sostenedor %}sostenedor{% else %}establecimiento{% endif %}</h5>

@@ -104,7 +104,13 @@ class Command(BaseCommand):
         reli = usuario("profe.religion", "Patricia", "Cifuentes Jara", Perfil.Rol.PROFESOR)
         bas1 = usuario("profe.basica1", "Paula", "Tapia Bustos", Perfil.Rol.PROFESOR)
         bas2 = usuario("profe.basica2", "Marcelo", "Contreras Vega", Perfil.Rol.PROFESOR)
-        parv = usuario("profe.parvularia", "Francisca", "Soto Henríquez", Perfil.Rol.PROFESOR)
+        parv = usuario("profe.parvularia", "Francisca", "Soto Henríquez", Perfil.Rol.EDUCADORA)
+        usuario("orientador", "Andrea", "Molina Parra", Perfil.Rol.ORIENTADOR)
+        usuario("dupla", "Camila", "Rojas Figueroa", Perfil.Rol.DUPLA)
+        usuario("coord.pie", "Verónica", "Henríquez Lagos", Perfil.Rol.PIE)
+        usuario("encargado.sep", "Luis", "Escobar Pinto", Perfil.Rol.SEP)
+        usuario("coord.ciclo", "Gloria", "Pacheco Vera", Perfil.Rol.CICLO)
+        usuario("secretaria", "Rosa", "Alarcón Salas", Perfil.Rol.SECRETARIA)
 
         fichas = [
             # usuario, rut, cargo, título, mención, contrato, horas, primer ciclo
@@ -190,6 +196,15 @@ class Command(BaseCommand):
                                      else "No trae materiales de trabajo."),
                         fecha=date(anio, 5, random.randint(1, 28)), autor=jefe)
         self.demo_parvularia(anio, parv)
+        if not Estudiante.objects.exclude(pie="").exists():  # algunos estudiantes ficticios en PIE
+            diagnosticos = [("TRANSITORIA", "Dificultades específicas del aprendizaje (lectura)"),
+                            ("TRANSITORIA", "Trastorno específico del lenguaje"),
+                            ("PERMANENTE", "Trastorno del espectro autista"), ("TRANSITORIA", "TDAH")]
+            for i, est in enumerate(Estudiante.objects.filter(rut__regex=r"^21[0-9]{6}-[0-9K]$",
+                                                                 curso__nivel__nombre__contains="Básico")[:12:3]):
+                est.pie, est.pie_diagnostico = diagnosticos[i % len(diagnosticos)]
+                est.pie_apoyos = "Apoyo en aula de recursos 3 horas semanales y co-docencia en Lenguaje."
+                est.save(update_fields=["pie", "pie_diagnostico", "pie_apoyos"])
         # Solo estudiantes ficticios de la demo (RUT 21.xxx.xxx); nunca se inventa el credo de estudiantes reales
         for est in Estudiante.objects.filter(religion="", rut__regex=r"^21[0-9]{6}-[0-9K]$"):
             est.religion = random.choices([Religion.CATOLICA, Religion.EVANGELICA, Religion.NO_OPTA], [65, 25, 10])[0]

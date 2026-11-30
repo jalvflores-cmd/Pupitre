@@ -40,31 +40,36 @@
     {% if not es_superadmin and not de_sostenedor or establecimiento.pk %}
     <a href="{% url 'inicio' %}" class="{% if p == '/' %}activo{% endif %}"><i class="bi bi-house"></i> Inicio</a>
     <div class="titulo">Académico</div>
+    {% if t.notas_ver_todas or docente %}
     <a href="{% url 'cursos' %}" class="{% if '/cursos/' in p or '/notas/' in p and '/clases/' not in p and '/asistente/' not in p and '/evaluacion-unidad/' not in p or '/evaluaciones/' in p %}activo{% endif %}"><i class="bi bi-grid-1x2"></i> Cursos y notas</a>
     <a href="{% url 'libro' %}" class="{% if '/libro/' in p or '/clases/' in p or '/evaluacion-unidad/' in p %}activo{% endif %}"><i class="bi bi-journal-bookmark"></i> Libro de clases</a>
-    {% if not es_convivencia %}<a href="{% url 'curriculum' %}" class="{% if '/curriculum/' in p %}activo{% endif %}"><i class="bi bi-diagram-3"></i> Currículum (OA)</a>{% endif %}
-    <a href="{% url 'horarios' %}" class="{% if '/horarios/' in p %}activo{% endif %}"><i class="bi bi-calendar-week"></i> Horarios</a>
+    {% endif %}
+    {% if t.notas_ver_todas or docente or t.curriculum_editar %}<a href="{% url 'curriculum' %}" class="{% if '/curriculum/' in p %}activo{% endif %}"><i class="bi bi-diagram-3"></i> Currículum (OA)</a>{% endif %}
+    {% if t.notas_ver_todas or docente %}<a href="{% url 'horarios' %}" class="{% if '/horarios/' in p %}activo{% endif %}"><i class="bi bi-calendar-week"></i> Horarios</a>{% endif %}
     <a href="{% url 'estudiantes' %}" class="{% if '/estudiantes/' in p %}activo{% endif %}"><i class="bi bi-people"></i> Estudiantes</a>
     {% if mod_convivencia %}<a href="{% url 'convivencia' %}" class="{% if p == '/convivencia/' or '/convivencia/entrevista' in p %}activo{% endif %}"><i class="bi bi-journal-text"></i> Convivencia</a>
-    {% endif %}{% if mod_protocolos %}<a href="{% url 'convivencia_documentos' %}" class="{% if '/convivencia/documentos/' in p %}activo{% endif %}"><i class="bi bi-folder2-open"></i> Protocolos y normativa</a>{% endif %}
-    <a href="{% url 'ensayos' %}" class="{% if '/ensayos/' in p %}activo{% endif %}"><i class="bi bi-ui-checks"></i> Ensayos</a>
-    {% if ve_todo %}<a href="{% url 'resultados' %}" class="{% if '/resultados/' in p %}activo{% endif %}"><i class="bi bi-bar-chart-line"></i> Resultados</a>{% endif %}
-    <a href="{% url 'informes' %}" class="{% if '/informes/' in p %}activo{% endif %}"><i class="bi bi-file-earmark-text"></i> Informes</a>
+    {% endif %}{% if t.protocolos_ver %}<a href="{% url 'convivencia_documentos' %}" class="{% if '/convivencia/documentos/' in p %}activo{% endif %}"><i class="bi bi-folder2-open"></i> Protocolos y normativa</a>{% endif %}
+    {% if t.seguimiento %}<a href="{% url 'seguimiento' %}" class="{% if '/seguimiento/' in p %}activo{% endif %}"><i class="bi bi-person-heart"></i> Seguimiento de estudiantes</a>{% endif %}
+    {% if t.pie %}<a href="{% url 'pie' %}" class="{% if '/pie/' in p %}activo{% endif %}"><i class="bi bi-puzzle"></i> Programa de Integración</a>{% endif %}
+    {% if t.ensayos %}<a href="{% url 'ensayos' %}" class="{% if '/ensayos/' in p %}activo{% endif %}"><i class="bi bi-ui-checks"></i> Ensayos</a>{% endif %}
+    {% if t.resultados_ver %}<a href="{% url 'resultados' %}" class="{% if '/resultados/' in p %}activo{% endif %}"><i class="bi bi-bar-chart-line"></i> Resultados</a>{% endif %}
+    {% if t.informes_todos or docente %}<a href="{% url 'informes' %}" class="{% if '/informes/' in p %}activo{% endif %}"><i class="bi bi-file-earmark-text"></i> Informes</a>{% endif %}
     <div class="titulo">Gestión</div>
     {% if mod_asistente %}<a href="{% url 'asistente' %}" class="{% if p == '/asistente/' %}activo{% endif %}"><i class="bi bi-stars"></i> Asistente{% if n_avisos %}<span class="badge bg-warning">{{ n_avisos }}</span>{% endif %}</a>
     <a href="{% url 'calendario' %}" class="{% if '/calendario/' in p %}activo{% endif %}"><i class="bi bi-calendar3"></i> Calendario</a>{% endif %}
     {% if ve_alertas %}<a href="{% url 'alertas' %}" class="{% if '/alertas/' in p %}activo{% endif %}"><i class="bi bi-bell"></i> Alertas</a>{% endif %}
-    {% if ve_funcionarios and mod_funcionarios %}<a href="{% url 'funcionarios' %}" class="{% if '/funcionarios/' in p %}activo{% endif %}"><i class="bi bi-person-vcard"></i> Funcionarios</a>{% endif %}
-    {% if ve_administrativo and mod_asistencia_personal %}<a href="{% url 'asistencia_personal' %}" class="{% if '/asistencia-personal/' in p %}activo{% endif %}"><i class="bi bi-person-check"></i> Asistencia del personal</a>{% endif %}
-    {% if ve_administrativo and mod_sep %}<a href="{% url 'pme' %}" class="{% if '/pme/' in p and '/pme/revision/' not in p %}activo{% endif %}"><i class="bi bi-clipboard-data"></i> PME / SEP</a>
-    {% endif %}{% if ve_administrativo and mod_revision_pme %}<a href="{% url 'pme_revision' %}" class="{% if '/pme/revision/' in p %}activo{% endif %}"><i class="bi bi-clipboard-check"></i> Revisión del PME</a>{% endif %}
-    {% if ve_funcionarios and mod_funcionarios %}
-    {% if not de_sostenedor %}<a href="{% url 'personal' %}" class="{% if '/personal/' in p %}activo{% endif %}"><i class="bi bi-person-badge"></i> Gestión de personal</a>{% endif %}{% endif %}
+    {% if t.funcionarios %}<a href="{% url 'funcionarios' %}" class="{% if '/funcionarios/' in p %}activo{% endif %}"><i class="bi bi-person-vcard"></i> Funcionarios</a>{% endif %}
+    {% if t.asistencia_personal %}<a href="{% url 'asistencia_personal' %}" class="{% if '/asistencia-personal/' in p %}activo{% endif %}"><i class="bi bi-person-check"></i> Asistencia del personal</a>{% endif %}
+    {% if t.pme_sep %}<a href="{% url 'pme' %}" class="{% if '/pme/' in p and '/pme/revision/' not in p %}activo{% endif %}"><i class="bi bi-clipboard-data"></i> PME / SEP</a>{% endif %}
+    {% if t.prioritarios %}<a href="{% url 'prioritarios' %}" class="{% if '/prioritarios/' in p %}activo{% endif %}"><i class="bi bi-star"></i> Prioritarios y preferentes</a>{% endif %}
+    {% if t.pme_revision %}<a href="{% url 'pme_revision' %}" class="{% if '/pme/revision/' in p %}activo{% endif %}"><i class="bi bi-clipboard-check"></i> Revisión del PME</a>{% endif %}
+    {% if t.personal and not de_sostenedor %}<a href="{% url 'personal' %}" class="{% if '/personal/' in p %}activo{% endif %}"><i class="bi bi-person-badge"></i> Gestión de personal</a>{% endif %}
+    {% if t.importar_excel %}<a href="{% url 'importar' %}" class="{% if '/importar/' in p %}activo{% endif %}"><i class="bi bi-cloud-arrow-up"></i> Importar Excel</a>{% endif %}
+    {% if t.solicitudes_resolver or es_profesor_jefe or puede_editar_contacto or gestiona_convivencia %}<a href="{% url 'solicitudes' %}" class="{% if '/solicitudes/' in p %}activo{% endif %}"><i class="bi bi-inbox"></i> Solicitudes{% if solicitudes_pendientes %}<span class="badge bg-warning">{{ solicitudes_pendientes }}</span>{% endif %}</a>{% endif %}
+    {% if t.configuracion or t.comentarios or respaldos_disponibles %}<div class="titulo">Técnica</div>{% endif %}
+    {% if t.configuracion %}<a href="{% url 'configuracion' %}" class="{% if '/configuracion/' in p %}activo{% endif %}"><i class="bi bi-gear"></i> Configuración y permisos</a>{% endif %}
+    {% if t.comentarios %}<a href="{% url 'comentarios' %}" class="{% if '/comentarios/' in p %}activo{% endif %}"><i class="bi bi-chat-square-heart"></i> Comentarios</a>{% endif %}
     {% if respaldos_disponibles %}<a href="{% url 'respaldos' %}" class="{% if '/respaldos/' in p %}activo{% endif %}"><i class="bi bi-shield-check"></i> Respaldos</a>{% endif %}
-    {% if not solo_lectura %}<a href="{% url 'importar' %}" class="{% if '/importar/' in p %}activo{% endif %}"><i class="bi bi-cloud-arrow-up"></i> Importar Excel</a>{% endif %}
-    {% if es_gestion or es_profesor_jefe or gestiona_convivencia %}<a href="{% url 'solicitudes' %}" class="{% if '/solicitudes/' in p %}activo{% endif %}"><i class="bi bi-inbox"></i> Solicitudes{% if solicitudes_pendientes %}<span class="badge bg-warning">{{ solicitudes_pendientes }}</span>{% endif %}</a>{% endif %}
-    {% if es_gestion %}<a href="{% url 'comentarios' %}" class="{% if '/comentarios/' in p %}activo{% endif %}"><i class="bi bi-chat-square-heart"></i> Comentarios</a>
-    <a href="{% url 'configuracion' %}" class="{% if '/configuracion/' in p %}activo{% endif %}"><i class="bi bi-gear"></i> Configuración</a>{% endif %}
     {% endif %}
   </nav>
   <div class="p-usuario">

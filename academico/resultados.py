@@ -43,9 +43,10 @@ def rendimiento_interno(anio):
 
 @login_required
 def resultados(request):
-    exigir(ve_todo(request.user))
+    from .tareas import puede as _puede
+    exigir(_puede(request.user, "resultados_ver"))
     est = Establecimiento.actual()
-    puede = es_gestion(request.user) and not es_solo_lectura(request.user)
+    puede = es_gestion(request.user) and not es_solo_lectura(request.user)  # cargar resultados: Dirección y UTP
     pestana = request.GET.get("ver", "interno")
     simce_form = SimceForm(prefix="s")
     paes_form = PaesForm(prefix="p")

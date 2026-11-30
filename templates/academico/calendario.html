@@ -34,12 +34,25 @@
   <div class="col-xl-3">
     {% if puede_crear %}
     <div class="card p-3 mb-3">
-      <h6>{% if publica %}Agregar evento{% else %}Agregar recordatorio personal{% endif %}</h6>
-      {% if not publica %}<p class="small text-muted mb-2">Los eventos para toda la comunidad los publican Dirección, UTP, Inspectoría y Convivencia.</p>{% endif %}
+      <h6>Agregar evento</h6>
+      {% if not publica %}<p class="small text-muted mb-2">Puede agregar eventos de sus niveles, cursos y asignaturas, o recordatorios personales. Los eventos de todo el establecimiento los publican los cargos directivos.</p>{% else %}<p class="small text-muted mb-2">Usted ve el calendario completo: establecimiento, niveles, cursos y aulas.</p>{% endif %}
       <form method="post">{% csrf_token %}
-        {% for f in form %}<div class="mb-2">{% if f.name == "roles" %}<div class="form-label small mb-0">{{ f.label }}</div><div class="d-flex flex-wrap gap-2 small">{% for c in f %}<label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="{{ c.data.name }}" value="{{ c.data.value }}"{% if c.data.selected %} checked{% endif %}>{{ c.choice_label }}</label>{% endfor %}</div>{% elif f.name == "privado" %}<label class="form-check-label small"><input type="checkbox" class="form-check-input me-1" name="privado"{% if f.value %} checked{% endif %}> {{ f.label|capfirst }}</label>{% else %}<label class="form-label small mb-0">{{ f.label }}</label>{{ f }}{% endif %}{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+        {% for f in form %}<div class="mb-2" data-campo="{{ f.name }}">{% if f.name == "roles" %}<div class="form-label small mb-0">{{ f.label }}</div><div class="d-flex flex-wrap gap-2 small">{% for c in f %}<label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="{{ c.data.name }}" value="{{ c.data.value }}"{% if c.data.selected %} checked{% endif %}>{{ c.choice_label }}</label>{% endfor %}</div>{% elif f.name == "privado" %}<label class="form-check-label small"><input type="checkbox" class="form-check-input me-1" name="privado"{% if f.value %} checked{% endif %}> {{ f.label|capfirst }}</label>{% else %}<label class="form-label small mb-0">{{ f.label }}</label>{{ f }}{% endif %}{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
         <button class="btn btn-primary btn-sm w-100"><i class="bi bi-plus-lg"></i> Guardar</button>
       </form>
+      <script>
+      (function () {
+        var sel = document.querySelector('[name=alcance]'); if (!sel) return;
+        var mapa = {NIVEL: 'nivel', CURSO: 'curso', AULA: 'asignatura_curso'};
+        function ver() {
+          ['nivel', 'curso', 'asignatura_curso'].forEach(function (c) {
+            var d = document.querySelector('[data-campo=' + c + ']'); if (d) d.style.display = mapa[sel.value] === c ? '' : 'none'; });
+          ['roles', 'privado'].forEach(function (c) {
+            var d = document.querySelector('[data-campo=' + c + ']'); if (d) d.style.display = sel.value === 'ESTABLECIMIENTO' ? '' : 'none'; });
+        }
+        sel.addEventListener('change', ver); ver();
+      })();
+      </script>
     </div>
     {% endif %}
     <div class="card p-3">
@@ -47,7 +60,7 @@
       {% for d, x in proximos %}
         <div class="small border-bottom py-1 d-flex justify-content-between gap-2">
           <div><span class="badge bg-{{ x.color }}-subtle text-{{ x.color }}-emphasis">{{ d|date:"D d/m" }}{% if x.hora %} {{ x.hora|time:"H:i" }}{% endif %}</span> {{ x.titulo }}<div class="text-muted">{{ x.tipo }}</div></div>
-          {% if x.evento and x.evento.creado_por_id == request.user.id or x.evento and es_gestion %}
+          {% if x.evento and x.evento.creado_por_id == request.user.id or x.evento and t.calendario_institucional %}
           <form method="post" action="{% url 'evento_eliminar' x.evento.pk %}" onsubmit="return confirm('¿Eliminar este evento?')">{% csrf_token %}<button class="btn btn-link btn-sm text-danger p-0" aria-label="Eliminar"><i class="bi bi-trash"></i></button></form>
           {% endif %}
         </div>

@@ -21,7 +21,7 @@ from .models import (
     Anotacion, Asignatura, AsignaturaCurso, Calificacion, Comentario, Curso, Establecimiento, Estudiante, Evaluacion,
     Entrevista, Funcionario, RedApoyo, SolicitudCambio, anio_actual,
 )
-from .permisos import (
+from .permisos import (requiere, puede, es_docente, 
     asignaturas_curso_visibles, cursos_visibles, es_gestion, estudiantes_visibles, exigir, puede_editar_notas,
     es_solo_lectura, gestiona_convivencia, puede_anotar, puede_editar_contacto, puede_eliminar_anotacion,
     puede_solicitar_cambio, puede_ver_funcionarios, ve_todo, puede_ver_asignatura_curso, puede_ver_curso, puede_ver_estudiante, puede_ver_informe_curso, solo_gestion,
@@ -90,7 +90,7 @@ def curso_detalle(request, pk):
     asignaturas = [ac for ac in curso.asignaturas_curso.select_related("asignatura", "profesor")
                    if puede_ver_asignatura_curso(request.user, ac)]
     _, _, resumenes = resumen_curso(curso, asignaturas)
-    gestion = es_gestion(request.user)
+    gestion = puede(request.user, "plan_estudios") and not es_solo_lectura(request.user)
     del_plan = [ac for ac in asignaturas if ac.asignatura.tipo == Asignatura.Tipo.ASIGNATURA]
     diferenciado = [ac for ac in asignaturas if ac.asignatura.tipo == Asignatura.Tipo.DIFERENCIADA]
     modulos_tp = [ac for ac in asignaturas if ac.asignatura.tipo == Asignatura.Tipo.MODULO_TP]
@@ -246,11 +246,13 @@ def estudiante_detalle(request, pk):
         informes = puede_ver_informe_curso(request.user, est.curso)
     return render(request, "academico/estudiante_detalle.html", {
         "est": est, "resumen": resumen, "informes": informes,
+        "ve_notas": bool(est.curso and (puede(request.user, "notas_ver_todas") or est.curso.profesor_jefe_id == request.user.id
+                                        or est.curso.asignaturas_curso.filter(profesor=request.user).exists())),
         "conceptos": usa_conceptos(est.curso) if est.curso_id else False,
         "anotaciones": _con_doc_protocolo(est.anotaciones.select_related("asignatura", "autor")),
         "puede_solicitar": puede_solicitar_cambio(request.user, est),
         "solicitudes": (est.solicitudes.select_related("solicitante", "revisor")[:10]
-                        if es_gestion(request.user) or puede_solicitar_cambio(request.user, est) else []),
+                        if puede(request.user, "solicitudes_resolver") or puede_solicitar_cambio(request.user, est) else []),
         "puede_anotar": puede_anotar(request.user, est),
         "sensibles": ve_datos_sensibles(request.user, est),
         "redes": est.redes_apoyo.all() if ve_datos_sensibles(request.user, est) else [],
@@ -263,7 +265,7 @@ def estudiante_detalle(request, pk):
 
 
 @login_required
-@solo_gestion
+@requiere("estudiantes_editar")
 def estudiante_form(request, pk=None):
     est = get_object_or_404(Estudiante, pk=pk) if pk else Estudiante()
     form = EstudianteForm(request.POST or None, instance=est)
@@ -324,7 +326,7 @@ def solicitud_crear(request, est_pk):
 @login_required
 def solicitudes(request):
     qs = SolicitudCambio.objects.select_related("estudiante__curso__nivel", "solicitante", "revisor")
-    if not es_gestion(request.user):
+    if not puede(request.user, "solicitudes_resolver"):
         qs = qs.filter(solicitante=request.user)
     estado = request.GET.get("estado", SolicitudCambio.Estado.PENDIENTE)
     if estado in SolicitudCambio.Estado.values:
@@ -335,7 +337,7 @@ def solicitudes(request):
 
 
 @login_required
-@solo_gestion
+@requiere("solicitudes_resolver")
 @require_POST
 def solicitud_resolver(request, pk):
     from django.core.exceptions import ValidationError
@@ -569,7 +571,7 @@ def _procesar_importacion(request, funcion, *args):
 @require_POST
 def importar_estudiantes(request):
     """Dirección/UTP: cualquier archivo. Profesor(a) jefe: nómina SIGE de sus cursos."""
-    if es_gestion(request.user):
+    if puede(request.user, "importar_excel"):
         r = _procesar_importacion(request, importacion.importar_estudiantes)
     else:
         jefaturas = list(Curso.objects.filter(profesor_jefe=request.user))
@@ -609,7 +611,7 @@ def importar_anotaciones(request):
 @login_required
 def plantilla(request, tipo, pk=None):
     if tipo == "estudiantes":
-        exigir(es_gestion(request.user))
+        exigir(puede(request.user, "importar_excel"))
         return _descarga(importacion.plantilla_estudiantes(), "plantilla_estudiantes.xlsx", XLSX)
     if tipo == "anotaciones":
         exigir(not es_solo_lectura(request.user))
@@ -695,7 +697,7 @@ def comentario_enviar(request):
 
 
 @login_required
-@solo_gestion
+@requiere("comentarios")
 def comentarios(request):
     qs = Comentario.objects.select_related("usuario__perfil")
     if request.GET.get("exportar") == "excel":
@@ -758,7 +760,7 @@ def funcionarios(request):
 
 
 @login_required
-@solo_gestion
+@requiere("funcionarios")
 def funcionario_form(request, pk=None):
     from django.contrib.auth.models import User
 
@@ -780,7 +782,7 @@ def funcionario_form(request, pk=None):
 
 
 @login_required
-@solo_gestion
+@requiere("prioritarios")
 @require_POST
 def prioritarios(request):
     est = Establecimiento.actual()
@@ -800,7 +802,7 @@ def _profesores():
 
 
 @login_required
-@solo_gestion
+@requiere("plan_estudios")
 @require_POST
 def curso_asignatura_agregar(request, pk):
     curso = get_object_or_404(Curso.objects.select_related("nivel"), pk=pk)
@@ -829,7 +831,7 @@ def curso_asignatura_agregar(request, pk):
 
 
 @login_required
-@solo_gestion
+@requiere("plan_estudios")
 @require_POST
 def curso_carga_guardar(request, pk):
     """Guarda profesor(a) y horas de cada asignatura o taller del curso."""
@@ -855,7 +857,7 @@ def curso_carga_guardar(request, pk):
 
 
 @login_required
-@solo_gestion
+@requiere("plan_estudios")
 @require_POST
 def curso_asignatura_quitar(request, pk):
     ac = get_object_or_404(AsignaturaCurso.objects.select_related("asignatura"), pk=pk)
@@ -868,7 +870,7 @@ def curso_asignatura_quitar(request, pk):
 
 
 @login_required
-@solo_gestion
+@requiere("plan_estudios")
 @require_POST
 def cargar_plan_oficial(request, pk=None):
     """Agrega el plan de estudios oficial de Enseñanza Básica a un curso o a todos los del año."""
@@ -939,7 +941,7 @@ def bienvenida(request):
 # --------------------------------------------------------------------------- Respaldos (instalación local)
 
 @login_required
-@solo_gestion
+@requiere("respaldos")
 def respaldos_vista(request):
     from django import forms as dj_forms
 
@@ -979,7 +981,7 @@ def respaldos_vista(request):
 
 
 @login_required
-@solo_gestion
+@requiere("respaldos")
 def respaldo_descargar(request, nombre):
     from django.http import FileResponse, Http404
 
@@ -1004,7 +1006,7 @@ def logo(request):
 
 
 @login_required
-@solo_gestion
+@requiere("configuracion")
 def configuracion(request):
     from django.forms import modelformset_factory
 
@@ -1020,6 +1022,11 @@ def configuracion(request):
     for tipo, titulo in OpcionCatalogo.Tipo.choices:
         listas[tipo] = (titulo, Listas(post if seccion == tipo else None, prefix=tipo.lower(),
                                        queryset=OpcionCatalogo.objects.filter(tipo=tipo)))
+    if seccion == "permisos":
+        from .tareas import guardar_matriz
+        guardar_matriz(est, request.POST)
+        messages.success(request, "Tareas por cargo guardadas.")
+        return redirect(f"{request.path}#permisos")
     if seccion == "escuela" and form.is_valid():
         form.save()
         messages.success(request, "Datos del establecimiento guardados.")
@@ -1047,4 +1054,6 @@ def configuracion(request):
         for f in fs.forms:
             f.fields["nombre"].widget.attrs["class"] = "form-control form-control-sm"
             f.fields["activo"].widget.attrs["class"] = "form-check-input"
-    return render(request, "academico/configuracion.html", {"form": form, "listas": listas, "est": est})
+    from .tareas import CARGOS, matriz
+    return render(request, "academico/configuracion.html", {"form": form, "listas": listas, "est": est,
+                                                             "matriz": matriz(est), "cargos": CARGOS})

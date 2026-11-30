@@ -11,7 +11,10 @@ USUARIOS_DEMO = [
     ("Escuela Gabriela Mistral · Básica", [
         ("admin.escuela", "Administrador(a) de plataforma"), ("sostenedor", "Sostenedor(a)"), ("director", "Director(a)"), ("utp", "Jefe(a) de UTP"),
         ("inspector", "Inspector(a) general"), ("convivencia", "Encargado(a) de convivencia"),
-        ("profe.historia", "Profesor(a) de asignatura"), ("profe.lenguaje", "Profesor(a) jefe")]),
+        ("profe.historia", "Profesor(a) de asignatura"), ("profe.lenguaje", "Profesor(a) jefe"),
+        ("profe.parvularia", "Educador(a) de párvulos"), ("orientador", "Orientador(a)"),
+        ("dupla", "Dupla psicosocial"), ("coord.pie", "Coordinador(a) PIE"), ("encargado.sep", "Encargado(a) SEP"),
+        ("coord.ciclo", "Coordinador(a) de ciclo"), ("secretaria", "Secretaría")]),
     ("Liceo Científico-Humanista", [("director.hc", "Director(a)"), ("utp.hc", "Jefe(a) de UTP"),
                                     ("profe.hc", "Profesor(a) jefe")]),
     ("Liceo Técnico-Profesional", [("director.tp", "Director(a)"), ("utp.tp", "Jefe(a) de UTP"),
@@ -49,19 +52,22 @@ def rol(request):
         est = Establecimiento(nombre=perfil.sostenedor.nombre)
     extra = {"es_superadmin": superadmin, "de_sostenedor": de_sostenedor,
              "nombre_sostenedor": perfil.sostenedor.nombre if de_sostenedor else "",
-             **{f"mod_{m}": (est.tiene_modulo(m) and est.rol_puede(m, rol_de(request.user))) if est.pk else True
+             **{f"mod_{m}": est.tiene_modulo(m) if est.pk else True
                 for m in ("convivencia", "funcionarios", "asistencia_personal", "sep", "revision_pme", "protocolos",
                           "asistente")},
              "ve_administrativo": _ve_administrativo(request.user)}
+    from .tareas import TAREAS, es_docente, puede
+
     gestion = es_gestion(request.user)
-    if gestion:
+    t = {c: puede(request.user, c, est if est.pk else None) for c in TAREAS}
+    if t["solicitudes_resolver"]:
         pendientes = SolicitudCambio.objects.filter(estado=SolicitudCambio.Estado.PENDIENTE).count()
     else:
         pendientes = None
     return {
         **extra,
         "modo_demo": settings.MODO_DEMO,
-        "es_gestion": gestion,
+        "es_gestion": gestion, "t": t, "docente": es_docente(request.user),
         "solicitudes_pendientes": pendientes,
         "es_profesor_jefe": not gestion and request.user.jefaturas.exists(),
         "ve_todo": ve_todo(request.user),
@@ -73,7 +79,7 @@ def rol(request):
         "es_convivencia": rol_de(request.user) == Perfil.Rol.CONVIVENCIA,
         "establecimiento": est, **_marca(est),
         "ve_alertas": _ve_alertas(request.user),
-        "respaldos_disponibles": gestion and settings.DATABASES["default"]["ENGINE"].endswith("sqlite3"),
+        "respaldos_disponibles": t["respaldos"] and settings.DATABASES["default"]["ENGINE"].endswith("sqlite3"),
         **_asistente(request),
     }
 
@@ -87,8 +93,7 @@ def _asistente(request):
     if not hasattr(request, "session"):
         return {}
     est = getattr(request, "establecimiento", None)
-    if est is not None and est.pk and not (est.tiene_modulo("asistente")
-                                           and est.rol_puede("asistente", rol_de(request.user))):
+    if est is not None and est.pk and not est.tiene_modulo("asistente"):
         return {"asistente_off": True}
     avisos = avisos_de(request)
     hoy = timezone.localdate().isoformat()

@@ -2,7 +2,7 @@
 {% block titulo %}Solicitudes{% endblock %}
 {% block contenido %}
 <div class="p-encabezado"><div><h3>Solicitudes de modificación de datos</h3></div></div>
-<p class="text-muted">{% if es_gestion %}Profesores jefe, Inspectoría y Convivencia solicitan cambios en los datos de los estudiantes. Revise y apruebe o rechace: al aprobar, los cambios se aplican de inmediato.{% else %}Sus solicitudes de cambio de datos de estudiantes y su estado.{% endif %}</p>
+<p class="text-muted">{% if t.solicitudes_resolver %}Profesores jefe, Inspectoría y Convivencia solicitan cambios en los datos de los estudiantes. Revise y apruebe o rechace: al aprobar, los cambios se aplican de inmediato.{% else %}Sus solicitudes de cambio de datos de estudiantes y su estado.{% endif %}</p>
 <ul class="nav nav-pills mb-3">
   {% for v, t in estados %}<li class="nav-item"><a class="nav-link {% if v == estado %}active{% endif %}" href="?estado={{ v }}">{{ t }}s</a></li>{% endfor %}
   <li class="nav-item"><a class="nav-link {% if estado == 'todas' %}active{% endif %}" href="?estado=todas">Todas</a></li>
@@ -19,7 +19,7 @@
     {% for etiqueta, antes, despues in s.cambios_legibles %}<tr><td>{{ etiqueta }}</td><td class="text-muted">{{ antes }}</td><td class="fw-semibold">{{ despues }}</td></tr>{% endfor %}
   </table>
   {% if s.motivo %}<div class="small"><b>Motivo:</b> {{ s.motivo }}</div>{% endif %}
-  {% if s.estado == 'PENDIENTE' and es_gestion %}
+  {% if s.estado == 'PENDIENTE' and t.solicitudes_resolver %}
   <form method="post" action="{% url 'solicitud_resolver' s.pk %}" class="d-flex gap-2 mt-2">{% csrf_token %}
     <input name="comentario" class="form-control form-control-sm" placeholder="Comentario (opcional; recomendado al rechazar)">
     <button name="accion" value="aprobar" class="btn btn-success btn-sm text-nowrap"><i class="bi bi-check-lg"></i> Aprobar</button>

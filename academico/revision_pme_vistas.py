@@ -12,7 +12,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from . import revision_pme as rv
-from .asistencia_personal import puede_ver
+from .tareas import puede as _puede
+
+
+def puede_ver(user):
+    return _puede(user, "pme_revision")
 from .asistente import ia_disponible
 from .forms import BootstrapMixin
 from .models import (DIMENSIONES_PME, AccionPME, ComentarioPME, DocumentoPME, Establecimiento, PlanMejoramiento,
@@ -24,7 +28,7 @@ DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
 def puede_editar(user):
-    return es_gestion(user) and not es_solo_lectura(user)
+    return _puede(user, "pme_revision") and not es_solo_lectura(user)
 
 
 def _pei():

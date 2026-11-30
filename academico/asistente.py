@@ -20,6 +20,7 @@ from django.views.decorators.http import require_POST
 
 from .models import (AccionPME, Anotacion, AsignaturaCurso, Clase, Curso, Establecimiento, EstadoDerivacion,
                      Funcionario, AsistenciaFuncionario, HorarioClase, Perfil, Evaluacion, SolicitudCambio, anio_actual)
+from .tareas import puede
 from .permisos import _perfil, es_gestion, exigir, rol_de
 
 log = logging.getLogger(__name__)
@@ -157,7 +158,7 @@ def _gestion(user, rol, hoy, ahora):
         if sin_firma and rol in (R.UTP, R.DIRECTOR):
             avisos.append(_aviso("info", "bi-pen", f"{_plural(sin_firma, 'clase')} de la última semana sin firma docente",
                                  "Puede revisarlas y visarlas desde el libro de clases.", reverse("libro")))
-    if es_gestion(user):
+    if puede(user, "solicitudes_resolver"):
         pendientes = SolicitudCambio.objects.filter(estado=SolicitudCambio.Estado.PENDIENTE).count()
         if pendientes:
             avisos.append(_aviso("warning", "bi-inbox", f"{_plural(pendientes, 'solicitud', 'solicitudes')} de cambio de datos por revisar", "",
@@ -185,7 +186,7 @@ def _gestion(user, rol, hoy, ahora):
                 and not AsistenciaFuncionario.objects.filter(fecha=hoy).exists()):
             avisos.append(_aviso("warning", "bi-person-badge", "Aún no se registra la asistencia del personal de hoy",
                                  "", reverse("asistencia_personal")))
-    if est.pk and est.tiene_modulo("sep") and puede_ver(user):
+    if est.pk and est.tiene_modulo("sep") and puede(user, "pme_sep"):
         acciones = AccionPME.objects.filter(plan__anio=anio_actual()).exclude(estado=AccionPME.Estado.EJECUTADA)
         atrasadas = [a for a in acciones if a.atrasada]
         por_vencer = acciones.filter(termino__gte=hoy, termino__lte=hoy + datetime.timedelta(days=DIAS_PME)).count()
@@ -348,7 +349,7 @@ def asistente(request):
         ia = None
     return render(request, "academico/asistente.html", {
         "grupos": grupos, "n": len(avisos), "ia_disponible": ia_disponible(est), "ia": ia,
-        "ia_configurable": bool(est and est.pk) and es_gestion(request.user),
+        "ia_configurable": bool(est and est.pk) and puede(request.user, "configuracion"),
         "ia_activada": bool(est and est.pk and est.asistente_ia), "clave_ia": bool(os.environ.get("ANTHROPIC_API_KEY")),
     })
 

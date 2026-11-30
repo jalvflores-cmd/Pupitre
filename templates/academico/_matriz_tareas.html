@@ -1,0 +1,12 @@
+<div class="table-responsive matriz-tareas" style="max-height:70vh">
+<table class="table table-sm align-middle mb-0" style="font-size:.82rem">
+  <thead class="sticky-top bg-white"><tr><th style="min-width:18rem">Tarea</th>
+    {% for c, n in cargos %}<th class="text-center" style="writing-mode:vertical-rl;transform:rotate(180deg);height:8.5rem;font-weight:600">{{ n }}</th>{% endfor %}</tr></thead>
+  {% for bloque in matriz %}
+  <tr class="table-light"><th colspan="{{ cargos|length|add:1 }}" class="text-uppercase small text-primary pt-3">{{ bloque.area }}</th></tr>
+  {% for f in bloque.filas %}
+  <tr class="{% if not f.activo %}text-muted{% endif %}"><td>{{ f.nombre }}{% if not f.activo %} <span class="badge bg-secondary-subtle text-secondary-emphasis">módulo inactivo</span>{% endif %}</td>
+    {% for c, marcado in f.celdas %}<td class="text-center"><input type="checkbox" class="form-check-input" name="t__{{ f.codigo }}__{{ c }}"{% if marcado %} checked{% endif %}{% if solo_ver %} disabled{% endif %} aria-label="{{ f.nombre }} · {{ c }}"></td>{% endfor %}</tr>
+  {% endfor %}{% endfor %}
+</table></div>
+<div class="small text-muted mt-1">El superadministrador puede todo. El sostenedor solo consulta. El profesor(a) jefe, además de lo marcado para Profesor(a), ve todo lo de su curso.</div>

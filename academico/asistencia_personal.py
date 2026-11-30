@@ -24,13 +24,13 @@ def _perfil(user):
 
 
 def puede_ver(user):
-    perfil = _perfil(user)
-    return es_gestion(user) or bool(perfil and perfil.rol in (Perfil.Rol.INSPECTOR, Perfil.Rol.SOSTENEDOR))
+    from .tareas import puede
+    return puede(user, "asistencia_personal")
 
 
 def puede_registrar(user):
-    perfil = _perfil(user)
-    return (es_gestion(user) or bool(perfil and perfil.rol == Perfil.Rol.INSPECTOR)) and not es_solo_lectura(user)
+    from .tareas import puede
+    return puede(user, "asistencia_personal") and not es_solo_lectura(user)
 
 
 def _fecha(texto, defecto):

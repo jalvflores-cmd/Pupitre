@@ -49,8 +49,8 @@ def nivel_logro(pct, tipo):
 def puede_crear(user, curso):
     if es_solo_lectura(user):
         return False
-    return es_gestion(user) or AsignaturaCurso.objects.filter(curso=curso, profesor=user).exists() \
-        or curso.profesor_jefe_id == user.id
+    from .tareas import puede
+    return puede(user, "ensayos")
 
 
 class EnsayoForm(BootstrapMixin, forms.ModelForm):
@@ -564,7 +564,8 @@ class MaterialForm(BootstrapMixin, forms.ModelForm):
 
 
 def puede_subir_material(user):
-    return es_gestion(user) and not es_solo_lectura(user)
+    from .tareas import puede
+    return puede(user, "ensayos") and not es_solo_lectura(user)
 
 
 @login_required

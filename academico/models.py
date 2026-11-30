@@ -83,6 +83,8 @@ class Establecimiento(models.Model):
     modulos = models.JSONField("módulos activos", default=modulos_por_defecto, blank=True)
     permisos_roles = models.JSONField("cargos con acceso a cada módulo", default=dict, blank=True,
                                       help_text="{módulo: [cargos]}. Un módulo sin entrada queda para todos los cargos.")
+    permisos_tareas = models.JSONField("cargos autorizados para cada tarea", default=dict, blank=True,
+                                       help_text="{tarea: [cargos]}. Una tarea sin entrada usa los cargos por defecto.")
     rbd = models.CharField("RBD", max_length=20, blank=True)
     direccion = models.CharField("dirección", max_length=200, blank=True)
     comuna = models.CharField(max_length=100, blank=True)
@@ -167,7 +169,14 @@ class Perfil(models.Model):
         UTP = "UTP", "Jefe(a) de UTP"
         INSPECTOR = "INSPECTOR", "Inspector(a) general"
         CONVIVENCIA = "CONVIVENCIA", "Encargado(a) de convivencia"
+        ORIENTADOR = "ORIENTADOR", "Orientador(a)"
+        DUPLA = "DUPLA", "Dupla psicosocial (psicólogo/a o trabajador/a social)"
+        PIE = "PIE", "Coordinador(a) PIE"
+        SEP = "SEP", "Encargado(a) SEP"
+        CICLO = "CICLO", "Coordinador(a) de ciclo"
+        SECRETARIA = "SECRETARIA", "Secretaría / administrativo(a)"
         PROFESOR = "PROFESOR", "Profesor(a)"
+        EDUCADORA = "EDUCADORA", "Educador(a) de párvulos"
 
     usuario = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="perfil")
     rol = models.CharField(max_length=20, choices=Rol.choices, default=Rol.PROFESOR)
@@ -188,9 +197,17 @@ class Perfil(models.Model):
 
     @property
     def es_gestion(self):
-        """Dirección y UTP: editan todo y configuran la plataforma."""
-        return self.rol in (self.Rol.DIRECTOR, self.Rol.UTP, self.Rol.SUPERADMIN, self.Rol.ADMIN,
-                            self.Rol.ADMIN_SOSTENEDOR)
+        """Equipo directivo pedagógico (Dirección y UTP). Lo técnico (configuración, cuentas) es del administrador."""
+        return self.rol in (self.Rol.DIRECTOR, self.Rol.UTP, self.Rol.SUPERADMIN)
+
+    @property
+    def es_tecnico(self):
+        """Administración técnica de la plataforma."""
+        return self.rol in (self.Rol.ADMIN, self.Rol.ADMIN_SOSTENEDOR, self.Rol.SUPERADMIN)
+
+    @property
+    def es_docente(self):
+        return self.rol in (self.Rol.PROFESOR, self.Rol.EDUCADORA)
 
     @property
     def es_superadmin(self):
@@ -209,7 +226,7 @@ class Perfil(models.Model):
     @property
     def ve_todo(self):
         """Roles que consultan todos los cursos y niveles."""
-        return self.rol != self.Rol.PROFESOR
+        return self.rol not in (self.Rol.PROFESOR, self.Rol.EDUCADORA)
 
     @property
     def gestiona_convivencia(self):
@@ -226,7 +243,7 @@ class Perfil(models.Model):
             self.establecimiento = establecimiento_por_defecto()
         super().save(*args, **kwargs)
         # Director(a) y Jefe(a) de UTP pueden entrar al panel de administración.
-        debe_ser_staff = self.es_gestion or self.usuario.is_superuser
+        debe_ser_staff = self.es_gestion or self.es_tecnico or self.usuario.is_superuser
         if self.usuario.is_staff != debe_ser_staff:
             self.usuario.is_staff = debe_ser_staff
             self.usuario.save(update_fields=["is_staff"])
@@ -392,6 +409,11 @@ class Estudiante(DeEstablecimiento):
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
         help_text="Asistencia anual; se puede cargar desde la nómina SIGE.")
     activo = models.BooleanField(default=True, help_text="Desmarcar si el estudiante se retiró")
+    # Programa de Integración Escolar (lo registra la coordinación PIE)
+    pie = models.CharField("Programa de Integración (PIE)", max_length=12, blank=True, choices=[
+        ("TRANSITORIA", "NEE transitoria"), ("PERMANENTE", "NEE permanente")])
+    pie_diagnostico = models.CharField("diagnóstico PIE", max_length=200, blank=True)
+    pie_apoyos = models.TextField("apoyos y adecuaciones PIE", blank=True)
 
     class Meta:
         ordering = ["apellido_paterno", "apellido_materno", "nombres"]
@@ -1482,6 +1504,13 @@ class EventoCalendario(DeEstablecimiento):
     descripcion = models.TextField("descripción", blank=True)
     roles = models.JSONField("dirigido a", default=list, blank=True, help_text="Vacío = toda la comunidad.")
     privado = models.BooleanField("solo para mí", default=False)
+    alcance = models.CharField(max_length=15, default="ESTABLECIMIENTO", choices=[
+        ("ESTABLECIMIENTO", "Todo el establecimiento"), ("NIVEL", "Un nivel"), ("CURSO", "Un curso"),
+        ("AULA", "Una asignatura de un curso (aula)")])
+    nivel = models.ForeignKey("Nivel", on_delete=models.CASCADE, null=True, blank=True, related_name="+")
+    curso = models.ForeignKey("Curso", on_delete=models.CASCADE, null=True, blank=True, related_name="+")
+    asignatura_curso = models.ForeignKey("AsignaturaCurso", on_delete=models.CASCADE, null=True, blank=True,
+                                         related_name="+", verbose_name="asignatura")
     creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name="+")
 

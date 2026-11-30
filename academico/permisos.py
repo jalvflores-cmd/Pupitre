@@ -1,7 +1,10 @@
 """Reglas de acceso.
 
-- Director(a) y Jefe(a) de UTP ("gestión") ven y editan todo: todos los niveles y cursos,
-  configuran la plataforma y aprueban solicitudes de modificación de datos.
+Las tareas de cada cargo están en tareas.py (catálogo editable por establecimiento). Aquí quedan las reglas que
+dependen además del curso o del estudiante.
+
+- Director(a) y Jefe(a) de UTP ("gestión"): equipo directivo pedagógico. La parte técnica (configuración,
+  cuentas, respaldos) es del administrador de plataforma.
 - Sostenedor(a): ve todo (cursos, notas, estudiantes, convivencia, informes) en modo solo lectura.
 - Inspector(a) general y Encargado(a) de convivencia: ven todos los cursos y notas (sin editar),
   registran y eliminan anotaciones en cualquier curso, importan anotaciones, actualizan los datos
@@ -16,6 +19,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 
 from .models import AsignaturaCurso, Curso, Estudiante, Perfil
+from .tareas import es_docente, puede  # noqa: F401  (se reexportan)
 
 
 def es_gestion(user) -> bool:
@@ -39,10 +43,7 @@ def ve_todo(user) -> bool:
 
 
 def gestiona_convivencia(user) -> bool:
-    if es_gestion(user):
-        return True
-    perfil = _perfil(user)
-    return bool(perfil and perfil.gestiona_convivencia)
+    return puede(user, "convivencia")
 
 
 def es_solo_lectura(user) -> bool:
@@ -101,30 +102,30 @@ def puede_ver_curso(user, curso) -> bool:
 
 
 def puede_ver_asignatura_curso(user, ac) -> bool:
-    return ve_todo(user) or ac.profesor_id == user.id or ac.curso.profesor_jefe_id == user.id
+    return puede(user, "notas_ver_todas") or ac.profesor_id == user.id or ac.curso.profesor_jefe_id == user.id
 
 
 def puede_editar_notas(user, ac) -> bool:
-    return es_gestion(user) or ac.profesor_id == user.id
+    return puede(user, "notas_editar_todas") or ac.profesor_id == user.id
 
 
 def puede_ver_informe_curso(user, curso) -> bool:
     """Informes completos del curso (todas las asignaturas): gestión o profesor jefe."""
-    return ve_todo(user) or curso.profesor_jefe_id == user.id
+    return puede(user, "informes_todos") or curso.profesor_jefe_id == user.id
 
 
 def puede_solicitar_cambio(user, estudiante) -> bool:
     """Profesor(a) jefe del curso, Inspectoría y Convivencia (Dirección y UTP editan directamente)."""
-    if es_gestion(user):
+    if puede(user, "estudiantes_editar"):
         return False
-    if gestiona_convivencia(user):
+    if gestiona_convivencia(user) or puede(user, "contacto_editar"):
         return True
     return estudiante.curso_id is not None and estudiante.curso.profesor_jefe_id == user.id
 
 
 def puede_editar_contacto(user) -> bool:
     """Inspectoría y Convivencia actualizan teléfonos, dirección y apoderado directamente."""
-    return gestiona_convivencia(user) and not es_gestion(user)
+    return puede(user, "contacto_editar") and not es_solo_lectura(user)
 
 
 def puede_anotar(user, estudiante) -> bool:
@@ -132,7 +133,7 @@ def puede_anotar(user, estudiante) -> bool:
 
 
 def puede_eliminar_anotacion(user, anotacion) -> bool:
-    return gestiona_convivencia(user) or anotacion.autor_id == user.id
+    return puede(user, "anotaciones_eliminar") or anotacion.autor_id == user.id
 
 
 def ve_datos_sensibles(user, estudiante) -> bool:
@@ -140,7 +141,7 @@ def ve_datos_sensibles(user, estudiante) -> bool:
     Convivencia y el profesor(a) jefe del curso del estudiante."""
     if not user.is_authenticated:
         return False
-    if gestiona_convivencia(user):
+    if puede(user, "datos_sensibles"):
         return True
     return bool(estudiante.curso_id and estudiante.curso.profesor_jefe_id == user.id)
 
@@ -150,7 +151,7 @@ def puede_registrar_entrevista(user, estudiante) -> bool:
 
 
 def puede_editar_entrevista(user, entrevista) -> bool:
-    return gestiona_convivencia(user) or (entrevista.entrevistador_id == user.id
+    return puede(user, "datos_sensibles") or (entrevista.entrevistador_id == user.id
                                          and ve_datos_sensibles(user, entrevista.estudiante))
 
 
@@ -168,10 +169,24 @@ def solo_gestion(vista):
     return envoltura
 
 
+def requiere(tarea):
+    """Decorador: la vista exige una tarea del catálogo (y no ser de solo lectura en peticiones POST)."""
+    def decorador(vista):
+        @wraps(vista)
+        def envoltura(request, *args, **kwargs):
+            if not puede(request.user, tarea) or (request.method == "POST" and es_solo_lectura(request.user)):
+                raise PermissionDenied("Su cargo no tiene habilitada esta tarea.")
+            return vista(request, *args, **kwargs)
+
+        return envoltura
+
+    return decorador
+
+
 def exigir(condicion: bool):
     if not condicion:
         raise PermissionDenied("No tiene acceso a esta información.")
 
 
 def puede_ver_funcionarios(user) -> bool:
-    return es_gestion(user) or es_solo_lectura(user)
+    return puede(user, "funcionarios")

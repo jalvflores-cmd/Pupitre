@@ -453,7 +453,8 @@ def curriculum(request):
         qs = qs.filter(grado=int(grado))
     if q:
         qs = qs.filter(texto__icontains=q)
-    puede = es_gestion(request.user) and not es_solo_lectura(request.user)
+    from .tareas import puede as _puede
+    puede = _puede(request.user, "curriculum_editar") and not es_solo_lectura(request.user)
     form = ObjetivoForm(request.POST or None, initial={
         "asignatura": asig if asig and not asig.startswith("p") else None, "grado": grado or None,
         "asignatura_propia": asig[1:] if asig.startswith("p") else None})

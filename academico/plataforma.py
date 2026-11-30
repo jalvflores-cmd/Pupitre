@@ -40,23 +40,7 @@ class EstablecimientoForm(BootstrapMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["modulos"].widget.attrs.pop("class", None)
         self.fields["sostenedor"].empty_label = "Sin sostenedor (establecimiento independiente)"
-        roles = [(r, Perfil.Rol(r).label) for r in ROLES_CON_PERMISOS]
-        actuales = self.instance.permisos_roles if self.instance.pk else {}
-        for codigo, nombre, _ in MODULOS_DISPONIBLES:  # matriz de permisos: qué cargos usan cada módulo
-            self.fields[f"perm_{codigo}"] = forms.MultipleChoiceField(
-                label=nombre.split(" (")[0], required=False, choices=roles, widget=forms.CheckboxSelectMultiple,
-                initial=(actuales or {}).get(codigo, ROLES_CON_PERMISOS))
 
-    def matriz(self):
-        return [self[f"perm_{c}"] for c, _, _ in MODULOS_DISPONIBLES]
-
-    def save(self, commit=True):
-        est = super().save(commit=False)
-        est.permisos_roles = {c: self.cleaned_data[f"perm_{c}"] for c, _, _ in MODULOS_DISPONIBLES
-                              if set(self.cleaned_data[f"perm_{c}"]) != set(ROLES_CON_PERMISOS)}
-        if commit:
-            est.save()
-        return est
 
 
 class NuevoAdministradorForm(BootstrapMixin, forms.Form):
@@ -101,6 +85,8 @@ def establecimiento_form(request, pk=None):
     if request.method == "POST" and form.is_valid() and (admin_form is None or admin_form.is_valid()):
         with transaction.atomic():
             nuevo = form.save()
+            from .tareas import guardar_matriz
+            guardar_matriz(nuevo, request.POST)
             if admin_form is not None:
                 d = admin_form.cleaned_data
                 with en_establecimiento(nuevo):
@@ -112,7 +98,9 @@ def establecimiento_form(request, pk=None):
                         asegurar_catalogo()
         messages.success(request, f"Establecimiento «{nuevo}» guardado.")
         return redirect("plataforma")
-    return render(request, "academico/plataforma_form.html", {"form": form, "admin_form": admin_form, "est": est})
+    from .tareas import CARGOS, matriz
+    return render(request, "academico/plataforma_form.html", {"form": form, "admin_form": admin_form, "est": est,
+                                                               "matriz": matriz(est), "cargos": CARGOS})
 
 
 @solo_superadmin

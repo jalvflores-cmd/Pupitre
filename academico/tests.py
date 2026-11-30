@@ -159,7 +159,7 @@ class ImportacionTests(BaseDatos):
     def test_importar_estudiantes_con_error_no_guarda_nada(self):
         archivo = xlsx([["RUT", "Nombres", "Apellido paterno"], ["9.876.543-3", "Pedro", "Rojas"],
                         ["12.345.678-0", "Malo", "Rut"]])
-        self.client.force_login(self.director)
+        self.client.force_login(self.utp)
         r = self.client.post(reverse("importar_estudiantes"), {"archivo": archivo}, follow=True)
         self.assertContains(r, "no válido")
         self.assertFalse(Estudiante.objects.filter(rut="9876543-3").exists())
@@ -170,7 +170,7 @@ class ImportacionTests(BaseDatos):
         self.assertEqual(r.status_code, 403)
 
     def test_plantilla_de_notas_ida_y_vuelta(self):
-        self.client.force_login(self.profe_mat)
+        self.client.force_login(self.utp)  # Importar Excel: solo UTP
         r = self.client.get(reverse("plantilla_notas", args=["notas", self.mat.pk]))
         libro = load_workbook(BytesIO(r.content))
         hoja = libro.worksheets[0]
@@ -191,14 +191,17 @@ class ImportacionTests(BaseDatos):
         self.assertEqual(Calificacion.objects.get(evaluacion=nueva).nota, Decimal("6.8"))
 
     def test_importar_notas_de_estudiante_ajeno_falla(self):
-        self.client.force_login(self.profe_mat)
+        self.client.force_login(self.utp)
         archivo = xlsx([["RUT", "Estudiante", "Prueba 1"], ["Semestre", "", 1], ["Ponderación", "", 1],
                         ["11.111.111-1", "Luis", 7]])
         r = self.client.post(reverse("importar_notas", args=[self.mat.pk]), {"archivo": archivo}, follow=True)
         self.assertContains(r, "no corresponde a un estudiante del curso")
 
     def test_importar_anotaciones(self):
+        self.assertEqual(self.client.get(reverse("importar")).status_code, 302)  # sin sesión
         self.client.force_login(self.profe_mat)
+        self.assertEqual(self.client.get(reverse("importar")).status_code, 403)  # Importar Excel: solo UTP
+        self.client.force_login(self.utp)
         archivo = xlsx([["RUT", "Fecha", "Tipo", "Gravedad", "Asignatura", "Descripción"],
                         ["12.345.678-5", "20-05-2026", "Negativa", "Leve", "Matemática", "Interrumpe la clase"],
                         ["12.345.678-5", "21-05-2026", "positiva", "", "", "Ayuda a sus compañeros"]])
@@ -311,10 +314,14 @@ class RolesAdicionalesTests(BaseDatos):
     def test_convivencia_e_inspector(self):
         for u in (self.inspector, self.convivencia):
             self.client.force_login(u)
-            # Ven notas de todos los cursos, sin editarlas
+            # Inspectoría ve notas de todos los cursos, sin editarlas; Convivencia no ve notas ni libro de clases
             r = self.client.get(reverse("libro_notas", args=[self.mat.pk]))
-            self.assertEqual(r.status_code, 200)
-            self.assertNotContains(r, 'name="n_')
+            if u == self.inspector:
+                self.assertEqual(r.status_code, 200)
+                self.assertNotContains(r, 'name="n_')
+            else:
+                self.assertEqual(r.status_code, 403)
+                self.assertNotContains(self.client.get(reverse("inicio")), 'href="/libro/"')
             # Anotan en cualquier curso
             self.client.post(reverse("anotacion_crear", args=[self.est_b.pk]),
                              {"fecha": "2026-05-01", "tipo": "NEGATIVA", "gravedad": "GRAVE", "descripcion": "Pelea"})
@@ -452,10 +459,10 @@ class SigeYFormatosTests(BaseDatos):
         self.assertContains(r, "no corresponde a este establecimiento")
         self.assertFalse(Estudiante.objects.filter(rut="22222222-2").exists())
 
-    def test_profesor_jefe_solo_su_curso(self):
-        r = self.subir(SIGE_HTML.encode("latin-1"), "nomina.xls", self.profe_len)  # jefe del 5° A (2026)
-        self.assertContains(r, "no es de su jefatura")
-        self.assertEqual(self.subir(b"x", "a.csv", self.profe_mat).status_code, 403)  # no es jefe
+    def test_profesor_jefe_no_importa(self):
+        # Importar Excel quedó solo para UTP (también para el profesor jefe)
+        self.assertEqual(self.subir(SIGE_HTML.encode("latin-1"), "nomina.xls", self.profe_len).status_code, 403)
+        self.assertEqual(self.subir(b"x", "a.csv", self.profe_mat).status_code, 403)
 
     def test_csv_y_docx(self):
         csv_txt = "RUT;Nombres;Apellido paterno;Nivel;Letra;Año\n9.876.543-3;Pedro;Rojas;6° Básico;A;2026\n"
@@ -683,7 +690,7 @@ class ConfiguracionEditableTests(BaseDatos):
 
     def test_logo_color_y_listas(self):
         from .models import Establecimiento, OpcionCatalogo
-        self.client.force_login(self.utp)
+        self.client.force_login(self.director)  # la configuración es técnica: Dirección o administración
         r = self.client.post(reverse("configuracion"), {
             "seccion": "escuela", "nombre": "Escuela Los Aromos", "color_principal": "#7A1F3D",
             "pie_documentos": "Educar con cariño", "logo_archivo": self._logo()})
@@ -1039,7 +1046,7 @@ class NivelesSostenedorTests(VariosEstablecimientosTests):
         self.client.post(reverse("red"), {"destino": str(self.c.pk), "rol": "ADMIN", "nombres": "A", "apellidos": "B",
                                           "usuario": "adm.c", "clave": "clave12345"})
         p = Perfil.objects.get(usuario__username="adm.c")
-        self.assertEqual((p.establecimiento, p.sostenedor, p.es_gestion), (self.c, None, True))
+        self.assertEqual((p.establecimiento, p.sostenedor, p.es_gestion, p.es_tecnico), (self.c, None, False, True))
         r = self.client.post(reverse("red"), {"destino": "", "rol": "PROFESOR", "nombres": "A", "apellidos": "B",
                                               "usuario": "malo", "clave": "clave12345"})
         self.assertContains(r, "trabajan en todos")
@@ -1259,7 +1266,7 @@ class DotacionTests(BaseDatos):
         estados = {x["f"].nombres: x["estado"] for x in d["filas"]}
         self.assertEqual(estados, {"Mate": "sobrecarga", "Sin": "sin_carga"})  # 40 h > 38,1 lectivas
         self.assertEqual([u for u, _ in d["sin_ficha"]], [self.profe_len])
-        self.client.force_login(self.utp)
+        self.client.force_login(self.director)
         r = self.client.get(reverse("dotacion"))
         self.assertContains(r, "Sobrecargado")
         self.client.post(reverse("personal_nuevo"), {"establecimiento_destino": Establecimiento.actual().pk,
@@ -1304,16 +1311,30 @@ class AsistenteCalendarioTests(BaseDatos):
         self.client.force_login(self.profe_mat)
         r = self.client.get(reverse("calendario") + "?mes=2026-05")
         self.assertContains(r, "Consejo técnico")
-        self.assertContains(r, "Agregar recordatorio personal")
-        # un profesor solo crea recordatorios propios, aunque intente publicarlos
+        self.assertContains(r, "Solo para mí (recordatorio)")
+        # un profesor no publica para todo el establecimiento: sin alcance queda como recordatorio propio
         self.client.post(reverse("calendario"), {"titulo": "Llamar apoderado", "tipo": "CONSEJO", "fecha": "2026-05-07",
                                                  "roles": [], "privado": ""}, follow=True)
         rec = EventoCalendario.todos.get(titulo="Llamar apoderado")
         self.assertTrue(rec.privado)
         self.assertEqual(rec.tipo, "RECORDATORIO")
-        self.client.force_login(self.utp)
+        # evento de curso: lo ven los profesores de ese curso y los cargos directivos, no otros
+        self.client.post(reverse("calendario"), {"titulo": "Salida pedagógica", "tipo": "ACTIVIDAD", "fecha": "2026-05-08",
+                                                 "alcance": "CURSO", "curso": self.curso.pk})
+        self.assertEqual(EventoCalendario.todos.get(titulo="Salida pedagógica").alcance, "CURSO")
+        self.client.post(reverse("calendario"), {"titulo": "Para todos", "tipo": "ACTIVIDAD", "fecha": "2026-05-08",
+                                                 "alcance": "ESTABLECIMIENTO"})
+        self.assertFalse(EventoCalendario.todos.filter(titulo="Para todos").exists())  # no es cargo directivo
+        self.client.force_login(self.profe_len)  # jefe del mismo curso
+        self.assertContains(self.client.get(reverse("calendario") + "?mes=2026-05"), "Salida pedagógica")
+        otro = User.objects.create_user("otro.profe", password="x")
+        Perfil.objects.create(usuario=otro, rol=Perfil.Rol.PROFESOR)
+        self.client.force_login(otro)
+        self.assertNotContains(self.client.get(reverse("calendario") + "?mes=2026-05"), "Salida pedagógica")
+        self.client.force_login(self.utp)  # cargos directivos: calendario completo, sin recordatorios ajenos
         r = self.client.get(reverse("calendario") + "?mes=2026-05")
-        self.assertNotContains(r, "Consejo técnico")
+        self.assertContains(r, "Consejo técnico")
+        self.assertContains(r, "Salida pedagógica")
         self.assertNotContains(r, "Llamar apoderado")
         self.assertContains(r, "Glorias Navales")  # feriado fijo del 21 de mayo
 
@@ -1747,20 +1768,35 @@ class PermisosPorEstablecimientoTests(BaseDatos):
         self.client.force_login(sa)
         datos = {"nombre": est.nombre, "oferta": est.oferta, "activo": "on",
                  "modulos": ["curricular", "convivencia", "protocolos", "asistente", "sep", "revision_pme"]}
-        for c in ("curricular", "convivencia", "funcionarios", "asistencia_personal", "sep", "revision_pme", "asistente"):
-            datos[f"perm_{c}"] = ["ADMIN", "DIRECTOR", "UTP", "INSPECTOR", "CONVIVENCIA", "PROFESOR"]
-        datos["perm_protocolos"] = ["DIRECTOR", "CONVIVENCIA"]  # el profesor no ve los protocolos
-        datos["perm_asistente"] = ["DIRECTOR", "UTP"]
+        from .tareas import TAREAS
+        for codigo, tarea in TAREAS.items():  # casillas tal como vienen por defecto
+            for rol in tarea["roles"]:
+                datos[f"t__{codigo}__{rol}"] = "on"
+        for rol in ("PROFESOR", "EDUCADORA", "SECRETARIA", "ADMIN", "PIE", "CICLO", "UTP", "ORIENTADOR", "DUPLA",
+                    "INSPECTOR"):
+            datos.pop(f"t__protocolos_ver__{rol}", None)  # el profesor no ve los protocolos
+        datos["t__ensayos__DIRECTOR"] = "on"  # y Dirección también usa Ensayos
         r = self.client.post(reverse("plataforma_editar", args=[est.pk]), datos)
         self.assertEqual(r.status_code, 302)
         est.refresh_from_db()
-        self.assertEqual(est.permisos_roles, {"protocolos": ["DIRECTOR", "CONVIVENCIA"], "asistente": ["DIRECTOR", "UTP"]})
+        self.assertEqual(est.permisos_tareas["protocolos_ver"], ["DIRECTOR", "CONVIVENCIA", "SOSTENEDOR", "ADMIN_SOSTENEDOR"])
+        self.assertEqual(est.permisos_tareas["ensayos"], ["DIRECTOR", "UTP"])
+        self.assertEqual(set(est.permisos_tareas), {"protocolos_ver", "ensayos"})
         self.client.force_login(conv)
         self.assertEqual(self.client.get(reverse("convivencia_documentos")).status_code, 200)
-        self.assertEqual(self.client.get(reverse("calendario")).status_code, 403)
-        self.assertNotContains(self.client.get(reverse("inicio")), 'href="/calendario/"')
+        self.assertEqual(self.client.get(reverse("ensayos")).status_code, 403)
         self.client.force_login(self.profe_mat)
         self.assertEqual(self.client.get(reverse("convivencia_documentos")).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("inicio")), 'href="/convivencia/documentos/"')
+        self.client.force_login(self.director)
+        self.assertEqual(self.client.get(reverse("ensayos")).status_code, 200)
+        # la Dirección también ajusta las casillas desde Configuración
+        datos_conf = {"seccion": "permisos", **{k: v for k, v in datos.items() if k.startswith("t__")}}
+        datos_conf.pop("t__ensayos__DIRECTOR")
+        self.client.post(reverse("configuracion"), datos_conf)
+        est.refresh_from_db()
+        self.assertNotIn("ensayos", est.permisos_tareas)
+        self.assertEqual(self.client.get(reverse("ensayos")).status_code, 403)
         # el sostenedor puede quitar un módulo a todos sus establecimientos
         sost = Sostenedor.objects.create(nombre="Red", modulos=["curricular", "convivencia"])
         est.sostenedor = sost
@@ -1773,7 +1809,7 @@ class EnsayosTests(BaseDatos):
     def test_crear_ensayo_respuestas_excel_y_analisis(self):
         from openpyxl import load_workbook
         from .models import Ensayo, ResultadoSimce
-        self.client.force_login(self.profe_mat)
+        self.client.force_login(self.utp)  # Ensayos: solo UTP
         r = self.client.post(reverse("ensayos"), {"tipo": "SIMCE", "prueba": "MAT", "curso": self.curso.pk,
                                                   "nombre": "Ensayo 1", "fecha": "2026-06-01", "n_preguntas": 4,
                                                   "pauta": "a b c d"})
@@ -1851,7 +1887,7 @@ class CuadernilloEnsayoTests(BaseDatos):
         from .models import Ensayo
         e = Ensayo.objects.create(tipo="SIMCE", prueba="LEC", curso=self.curso, nombre="Ensayo lectura",
                                   preguntas=[{"clave": "", "habilidad": "", "oa": ""}] * 2)
-        self.client.force_login(self.profe_len)
+        self.client.force_login(self.utp)
         url = reverse("ensayo_detalle", args=[e.pk])
         cuad = ("Lee el texto y responde.\n\nTEXTO 1\nEl zorro y el cuervo.\nUn zorro vio un queso.\n\n"
                 "1. ¿Qué vio el zorro?\nA) Un queso\nB) Un cuervo\nC) Un árbol\nD) Un río\n"
@@ -1920,3 +1956,51 @@ class MaterialYPropiedadTests(BaseDatos):
         with mock.patch.dict("os.environ", {"PIE_PROPIEDAD": ""}):
             pdf = self.client.get(reverse("ensayo_imprimir", args=[e.pk])).content
             self.assertNotIn(PIE_POR_DEFECTO, PdfReader(BytesIO(pdf)).pages[0].extract_text())
+
+
+class NuevosCargosTests(BaseDatos):
+    def _usuario(self, nombre, rol):
+        u = User.objects.create_user(nombre, password="x")
+        Perfil.objects.create(usuario=u, rol=rol)
+        return u
+
+    def test_herramientas_de_cada_cargo(self):
+        pie = self._usuario("pie", Perfil.Rol.PIE)
+        orient = self._usuario("orient", Perfil.Rol.ORIENTADOR)
+        secre = self._usuario("secre", Perfil.Rol.SECRETARIA)
+        sep = self._usuario("sep", Perfil.Rol.SEP)
+        admin = self._usuario("adm", Perfil.Rol.ADMIN)
+        Anotacion.objects.bulk_create([Anotacion(estudiante=self.est, tipo="NEGATIVA", descripcion="x")] * 3)
+        # PIE: marca estudiantes y ve su panel; no ve Seguimiento de convivencia en el menú si no corresponde
+        self.client.force_login(pie)
+        self.client.post(reverse("pie"), {"estudiante": self.est.pk, "pie": "TRANSITORIA", "pie_diagnostico": "TEL"})
+        self.est.refresh_from_db()
+        self.assertEqual(self.est.pie, "TRANSITORIA")
+        self.assertContains(self.client.get(reverse("pie")), "TEL")
+        self.assertEqual(self.client.get(reverse("ensayos")).status_code, 403)
+        # Orientación: seguimiento con los factores de riesgo
+        self.client.force_login(orient)
+        r = self.client.get(reverse("seguimiento"))
+        self.assertContains(r, "Conducta")
+        self.assertContains(r, "NEE transitoria")
+        self.assertEqual(self.client.get(reverse("pie")).status_code, 403)
+        # Secretaría: matrícula sí, notas no
+        self.client.force_login(secre)
+        self.assertEqual(self.client.get(reverse("estudiante_editar", args=[self.est.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("libro_notas", args=[self.mat.pk])).status_code, 403)
+        # Encargado SEP: PME/SEP; el inspector ya no
+        self.client.force_login(sep)
+        self.assertEqual(self.client.get(reverse("pme")).status_code, 200)
+        insp = self._usuario("insp", Perfil.Rol.INSPECTOR)
+        self.client.force_login(insp)
+        self.assertEqual(self.client.get(reverse("pme")).status_code, 403)
+        # Administrador técnico: configuración sí, notas de otros no
+        self.client.force_login(admin)
+        self.assertEqual(self.client.get(reverse("configuracion")).status_code, 200)
+        self.assertEqual(self.client.post(reverse("libro_notas", args=[self.mat.pk]),
+                                          {f"n_{self.est.pk}_{self.ev.pk}": "2,0"}).status_code, 403)
+        # UTP: ya no configura, pero sí Ensayos e Importar
+        self.client.force_login(self.utp)
+        self.assertEqual(self.client.get(reverse("configuracion")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("ensayos")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("importar")).status_code, 200)

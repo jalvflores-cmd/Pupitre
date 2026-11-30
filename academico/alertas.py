@@ -26,7 +26,8 @@ ROLES_ALERTAS = {Perfil.Rol.DIRECTOR, Perfil.Rol.UTP, Perfil.Rol.INSPECTOR, Perf
 
 def ve_todas_las_alertas(user):
     perfil = _perfil(user)
-    return es_gestion(user) or bool(perfil and perfil.rol in ROLES_ALERTAS)
+    from .tareas import puede
+    return puede(user, "alertas_todas")
 
 
 def ve_alertas(user):

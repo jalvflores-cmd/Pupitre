@@ -9,7 +9,16 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from . import graficos
-from .asistencia_personal import puede_registrar, puede_ver
+from .permisos import es_solo_lectura
+from .tareas import puede as _puede
+
+
+def puede_ver(user):
+    return _puede(user, "pme_sep")
+
+
+def puede_registrar(user):
+    return _puede(user, "pme_sep") and not es_solo_lectura(user)
 from .forms import BootstrapMixin
 from .models import DIMENSIONES_PME, AccionPME, GastoSEP, PlanMejoramiento, anio_actual
 from .permisos import exigir
