@@ -2310,3 +2310,35 @@ class InformeAvancePIETests(BaseDatos):
         self.client.post(reverse("pie"), {"estudiante": self.est_b.pk, "en_pie": "1"})
         self.est_b.refresh_from_db()
         self.assertFalse(self.est_b.en_pie)
+
+
+class NoticiasRespaldoTests(BaseDatos):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def test_si_el_sitio_rechaza_se_usa_el_respaldo(self):
+        google = b"""<?xml version="1.0"?><rss version="2.0"><channel><item>
+<title>Abren postulaciones a la Beca Vocacion de Profesor - Ministerio de Educaci\xc3\xb3n</title>
+<link>https://news.google.com/rss/articles/abc</link><pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate>
+<source url="https://www.mineduc.cl">Ministerio de Educaci\xc3\xb3n</source></item></channel></rss>"""
+
+        def descargar(url):
+            if "news.google.com" in url:
+                return google
+            raise OSError("HTTP Error 403: Forbidden")
+
+        self.client.force_login(self.director)
+        with mock.patch("academico.noticias._descargar", side_effect=descargar):
+            r = self.client.get(reverse("noticias"))
+        self.assertContains(r, "Abren postulaciones a la Beca Vocacion de Profesor</span>")
+        self.assertContains(r, "https://news.google.com/rss/articles/abc")
+
+    def test_detalle_tecnico_solo_para_administracion(self):
+        with mock.patch("academico.noticias._descargar", side_effect=OSError("HTTP Error 403: Forbidden")):
+            self.client.force_login(self.director)
+            r = self.client.get(reverse("noticias"))
+            self.assertContains(r, "Detalle técnico")
+            self.assertContains(r, "403")
+            self.client.force_login(self.profe_mat)
+            self.assertNotContains(self.client.get(reverse("noticias")), "Detalle técnico")

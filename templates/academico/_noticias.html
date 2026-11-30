@@ -20,6 +20,7 @@
 <div class="p-noticias-cinta">
   <span class="p-noticias-etiqueta"><i class="bi bi-megaphone"></i> Noticias</span>
   <div class="p-noticias-items"><span class="small text-muted">Las noticias no están disponibles en este momento. Puede verlas en
-    {% for nombre, url in sitios %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ nombre }}</a>{% if not forloop.last %} y {% endif %}{% endfor %}.</span></div>
+    {% for nombre, url in sitios %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ nombre }}</a>{% if not forloop.last %} y {% endif %}{% endfor %}.</span>
+    {% if detalle %}<details class="small text-muted mt-1"><summary>Detalle técnico (solo administración)</summary>{% for d in detalle %}<div><code>{{ d }}</code></div>{% endfor %}</details>{% endif %}</div>
 </div>
 {% endif %}
