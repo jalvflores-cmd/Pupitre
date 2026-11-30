@@ -387,6 +387,7 @@ def pdf_informe_notas(curso, estudiantes, asignaturas_curso=None):
     conceptos = usa_conceptos(curso)
     fmt = (lambda v: concepto(v) if v is not None else "") if conceptos else formato_nota
     historia = []
+    horizontal = False
     for i, r in enumerate(resumenes):
         if i:
             historia.append(PageBreak())
@@ -397,27 +398,46 @@ def pdf_informe_notas(curso, estudiantes, asignaturas_curso=None):
             ("Curso", f"{curso.nombre_corto} · {_tipo_ensenanza(curso.nivel, curso)}", "Profesor(a) jefe", jefe or "—"),
         ], [2.6 * cm, 7 * cm, 2.8 * cm, 4.6 * cm]))
         historia.append(Spacer(1, 10))
-        datos = [["Asignatura", "Calificaciones 1er semestre", "Prom.\n1er sem.", "Calificaciones 2do semestre",
-                  "Prom.\n2do sem.", "Prom.\nfinal"]]
-        for pa in [p for p in r.asignaturas if p.aplica]:
-            evs = evaluaciones[pa.asignatura_curso.id]
-            notas_sem = []
+        filas_asig = [pa for pa in r.asignaturas if pa.aplica]
+        por_sem = {}
+        for pa in filas_asig:
             for sem in (1, 2):
-                partes = []
-                for ev in evs:
-                    n = pa.notas.get(ev.id)
-                    if ev.semestre == sem and n is not None:
-                        txt = fmt(n)
-                        partes.append(f'<font color="#C00000">{txt}</font>' if n < NOTA_APROBACION else txt)
-                notas_sem.append(Paragraph("&nbsp;&nbsp;".join(partes) or "", E_CELDA_C))
-            final = concepto(pa.final) if pa.con_concepto else fmt(pa.final)
-            nombre = str(pa.asignatura_curso.asignatura) + ("" if pa.incide else " *")
-            datos.append([Paragraph(nombre, E_CELDA), notas_sem[0], fmt(pa.s1),
-                          notas_sem[1], fmt(pa.s2), final])
-        datos.append(["Promedio general", "", fmt(r.promedio_s1), "", fmt(r.promedio_s2),
-                      fmt(r.promedio_general)])
-        t = Table(datos, colWidths=[4.2 * cm, 4.4 * cm, 1.4 * cm, 4.4 * cm, 1.4 * cm, 1.4 * cm], repeatRows=1)
-        t.setStyle(_estilo_oficial(datos, 1, filas_pie=1))
+                por_sem[(pa.asignatura_curso.id, sem)] = [ev for ev in evaluaciones[pa.asignatura_curso.id]
+                                                          if ev.semestre == sem]
+        k = {sem: max([len(v) for (_, s_), v in por_sem.items() if s_ == sem] + [1]) for sem in (1, 2)}
+        horizontal = horizontal or k[1] + k[2] > 12
+        ancho_total = (25.7 if horizontal else 17.0) * cm
+        ancho_nota = min(1.0 * cm, (ancho_total - 4.2 * cm - 3 * 1.25 * cm) / (k[1] + k[2]))
+        encabezado1 = ["Asignatura", "1er semestre"] + [""] * k[1] + ["2do semestre"] + [""] * k[2] + ["Prom.\nfinal"]
+        encabezado2 = [""] + [f"N{i + 1}" for i in range(k[1])] + ["Prom."] + [f"N{i + 1}" for i in range(k[2])] \
+            + ["Prom.", ""]
+        datos = [encabezado1, encabezado2]
+        for pa in filas_asig:
+            fila = [Paragraph(str(pa.asignatura_curso.asignatura) + ("" if pa.incide else " *"), E_CELDA)]
+            for sem in (1, 2):
+                evs = por_sem[(pa.asignatura_curso.id, sem)]
+                notas = [pa.notas.get(ev.id) for ev in evs]
+                fila += [fmt(n) if n is not None else "" for n in notas] + [""] * (k[sem] - len(notas))
+                fila.append(fmt(pa.s1 if sem == 1 else pa.s2))
+            fila.append(concepto(pa.final) if pa.con_concepto else fmt(pa.final))
+            datos.append(fila)
+        datos.append(["Promedio general"] + [""] * k[1] + [fmt(r.promedio_s1)] + [""] * k[2]
+                     + [fmt(r.promedio_s2), fmt(r.promedio_general)])
+        anchos = [ancho_total - ancho_nota * (k[1] + k[2]) - 3 * 1.25 * cm] + [ancho_nota] * k[1] + [1.25 * cm] + [ancho_nota] * k[2] + [1.25 * cm, 1.25 * cm]
+        t = Table(datos, colWidths=anchos, repeatRows=2)
+        estilo = _estilo_oficial(datos, 1, filas_encabezado=2, filas_pie=1)
+        c_p1, c_p2 = 1 + k[1], 2 + k[1] + k[2]
+        for comando in [("SPAN", (0, 0), (0, 1)), ("SPAN", (1, 0), (c_p1, 0)), ("SPAN", (c_p1 + 1, 0), (c_p2, 0)),
+                        ("SPAN", (-1, 0), (-1, 1)), ("SPAN", (0, -1), (c_p1 - 1, -1)),
+                        ("SPAN", (c_p1 + 1, -1), (c_p2 - 1, -1)),
+                        ("BACKGROUND", (c_p1, 1), (c_p1, -1), GRIS_FONDO), ("BACKGROUND", (c_p2, 1), (c_p2, -1), GRIS_FONDO),
+                        ("BACKGROUND", (-1, 1), (-1, -1), GRIS_FONDO),
+                        ("FONTNAME", (c_p1, 2), (c_p1, -1), "Helvetica-Bold"), ("FONTNAME", (c_p2, 2), (c_p2, -1), "Helvetica-Bold"),
+                        ("FONTNAME", (-1, 2), (-1, -1), "Helvetica-Bold"),
+                        ("LINEAFTER", (c_p1, 0), (c_p1, -1), 1.2, colors.HexColor("#7A8794")),
+                        ("LINEAFTER", (c_p2, 0), (c_p2, -1), 1.2, colors.HexColor("#7A8794"))]:
+            estilo.add(*comando)
+        t.setStyle(estilo)
         historia += [t, Spacer(1, 8)]
         historia.append(_tabla_datos([("Asistencia", _asistencia_txt(e), "Escala",
                                        "Conceptos MB, B, S, I" if conceptos else "1,0 a 7,0 · aprobación 4,0")],
@@ -430,7 +450,8 @@ def pdf_informe_notas(curso, estudiantes, asignaturas_curso=None):
         historia.append(Paragraph("Observaciones: ____________________________________________________________"
                                   "______________________________", E_NORMAL))
         historia += _firmas([f"{jefe}<br/>Profesor(a) jefe", "Apoderado(a)"])
-    return _construir_pdf(historia or _sin_estudiantes("Informe de calificaciones"), titulo="Informe de calificaciones")
+    return _construir_pdf(historia or _sin_estudiantes("Informe de calificaciones"), horizontal=horizontal,
+                          titulo="Informe de calificaciones")
 
 
 def pdf_informe_final(curso, estudiantes=None):
