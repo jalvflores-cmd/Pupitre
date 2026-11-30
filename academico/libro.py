@@ -16,6 +16,7 @@ from django.db import transaction
 from django.db.models import Count, F, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_POST
@@ -405,10 +406,11 @@ def asistente_clase(request, ac_pk):
     """Propuesta de clase y evaluaciones para un OA (JSON, sin internet ni IA)."""
     ac = get_object_or_404(AsignaturaCurso.objects.select_related("curso__nivel", "asignatura"), pk=ac_pk)
     exigir(puede_ver_asignatura_curso(request.user, ac))
-    texto = ""
+    texto, recursos = "", []
     if request.GET.get("oa"):
         oa = get_object_or_404(curriculo.oas_para(ac, anteriores=True), pk=request.GET["oa"])
         texto = f"OA {oa.numero}: {oa.texto}"
+        recursos = [{"titulo": r["titulo"], "url": reverse("recurso_3d", args=[r["slug"]])} for r in recursos3d.para(oa)]
     texto = texto or request.GET.get("texto", "").strip()
     if not texto:
         return JsonResponse({"error": "Elija un OA o escriba el objetivo de la clase."}, status=400)
@@ -418,6 +420,10 @@ def asistente_clase(request, ac_pk):
         bloques = 2
     propuesta = curriculo.proponer_clase(texto, curriculo.clave_asignatura(ac.asignatura.nombre, ac.asignatura.tipo), bloques)
     propuesta["objetivo"] = texto
+    propuesta["recursos3d"] = recursos
+    if recursos:
+        propuesta["recursos"] = "; ".join(filter(None, [propuesta.get("recursos", "")] + [
+            f"Animación 3D «{r['titulo']}» (Pupitre)" for r in recursos]))[:250]
     return JsonResponse(propuesta)
 
 
@@ -445,12 +451,11 @@ def recurso_3d(request, slug):
     """Escena 3D animada de un OA (se abre en una ventana dentro del currículum o a pantalla completa)."""
     if slug not in recursos3d.RECURSOS:
         raise Http404
-    r = recursos3d.RECURSOS[slug]
-    nombres_grado = dict(GRADOS_CURRICULUM)
-    oas = [f"{nombres_grado[g]} · OA {n}" for _, g, n in r["oas"]]
     from .propiedad import pie
-    return render(request, "academico/recurso_3d.html", {"slug": slug, "r": r, "oas": oas, "pie": pie(),
-                                                          "embebido": request.GET.get("embebido") == "1"})
+    r = recursos3d.info(slug)
+    return render(request, "academico/recurso_3d.html", {
+        "slug": slug, "r": r, "modulo": r["modulo"], "oas": recursos3d.oas_texto(slug), "pie": pie(),
+        "embebido": request.GET.get("embebido") == "1"})
 
 
 @login_required
@@ -519,7 +524,7 @@ def curriculum(request):
         clave = f"p{oa.asignatura_propia_id}" if oa.asignatura_propia_id else oa.asignatura
         if oa.asignatura_propia_id:
             nombres[clave] = f"{oa.asignatura_propia.nombre} · {oa.asignatura_propia.get_tipo_display()}"
-        oa.recurso3d = recursos3d.para(oa)
+        oa.recursos3d = recursos3d.para(oa)
         grupos.setdefault(clave, OrderedDict()).setdefault(oa.grado, []).append(oa)
     filtrado = bool(asig or grado or q)
     secciones = []

@@ -34,13 +34,15 @@ const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, rough
 const translucido = (color, opacity, extra = {}) =>
   std(color, { transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, ...extra });
 
+export const util = { azar, texturaPunto, puntos, std, translucido };
+
 function visibleReal(o) {
   for (; o; o = o.parent) if (!o.visible) return false;
   return true;
 }
 
 // ---------- marco común ----------
-export function iniciar(slug, cont) {
+export function iniciar(slug, cont, escenaExterna) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   cont.appendChild(renderer.domElement);
@@ -68,11 +70,48 @@ export function iniciar(slug, cont) {
         if (info) ctx.mostrar(`<b>${texto}:</b> ${info}`);
       });
       document.body.appendChild(div);
-      const e = { div, objeto, alto, texto };
+      const e = { div, objeto, alto, texto, mostrarSi: null };
       etiquetas.push(e);
       return e;
     },
+    util,
+    quitarEtiqueta(e) { e.div.remove(); const i = etiquetas.indexOf(e); if (i >= 0) etiquetas.splice(i, 1); },
     destacar(e) { etiquetas.forEach((x) => x.div.classList.toggle("destacada", x === e)); },
+    // panel de controles a la izquierda (deslizadores y opciones de cada escena)
+    controles() {
+      let c = document.getElementById("controles");
+      if (!c) { c = document.createElement("div"); c.id = "controles"; c.className = "controles"; document.body.appendChild(c); }
+      return c;
+    },
+    deslizador(texto, min, max, paso, valor, alCambiar, formato = (x) => x) {
+      const caja = document.createElement("label"); caja.className = "deslizador";
+      const tit = document.createElement("span"), inp = document.createElement("input");
+      inp.type = "range"; inp.min = min; inp.max = max; inp.step = paso; inp.value = valor;
+      const pintar = () => { tit.innerHTML = `${texto}: <b>${formato(Number(inp.value))}</b>`; };
+      inp.addEventListener("input", () => { pintar(); alCambiar(Number(inp.value)); });
+      pintar(); caja.append(tit, inp); ctx.controles().appendChild(caja);
+      return { fijar(x) { inp.value = x; pintar(); }, get valor() { return Number(inp.value); } };
+    },
+    opciones(lista, alElegir, inicial = 0) {  // grupo de botones excluyentes en el panel de controles
+      const g = document.createElement("div"); g.className = "opciones";
+      const bs = lista.map(([html, valor], i) => {
+        const b = document.createElement("button"); b.innerHTML = html;
+        b.addEventListener("click", () => { bs.forEach((x) => x.classList.toggle("activo", x === b)); alElegir(valor, i); });
+        g.appendChild(b); return b;
+      });
+      ctx.controles().appendChild(g);
+      if (inicial !== null) { bs[inicial].classList.add("activo"); }
+      return { elegir(i) { bs[i].click(); }, botones: bs };
+    },
+    // lienzo 2D sobre la escena (gráficos)
+    lienzo(ancho, alto, posicion = "derecha") {
+      const c = document.createElement("canvas"), r = Math.min(window.devicePixelRatio, 2);
+      c.width = ancho * r; c.height = alto * r; c.className = "grafico " + posicion;
+      c.style.width = ancho + "px"; c.style.height = alto + "px";
+      document.body.appendChild(c);
+      const g = c.getContext("2d"); g.scale(r, r);
+      return { canvas: c, g, ancho, alto };
+    },
     boton(html, alHacerClic) {
       const b = document.createElement("button");
       b.innerHTML = html; b.addEventListener("click", () => alHacerClic(b));
@@ -82,7 +121,7 @@ export function iniciar(slug, cont) {
     },
   };
 
-  const escena = ESCENAS[slug](ctx);
+  const escena = (escenaExterna || ESCENAS[slug])(ctx);
   const inicio = { pos: camera.position.clone(), obj: controls.target.clone() };
   controls.update();
 
@@ -120,7 +159,8 @@ export function iniciar(slug, cont) {
       if (e.objeto.isVector3) v.copy(e.objeto); else e.objeto.getWorldPosition(v);
       v.y += e.alto;
       v.project(camera);
-      const ver = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && (e.objeto.isVector3 || visibleReal(e.objeto));
+      const ver = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && (e.objeto.isVector3 || visibleReal(e.objeto))
+        && (!e.mostrarSi || e.mostrarSi());
       e.div.style.display = ver ? "" : "none";
       if (ver) e.div.style.transform = `translate(${(v.x + 1) / 2 * w}px, ${(1 - v.y) / 2 * h}px) translate(-50%, -130%)`;
     }

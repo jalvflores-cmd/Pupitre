@@ -21,6 +21,13 @@
     .etiqueta.destacada{background:#f59e0b;border-color:#f59e0b;color:#111}
     .panel{position:fixed;left:16px;right:16px;bottom:30px;max-width:640px;margin:0 auto;padding:10px 14px;border-radius:12px;background:#0b1526d9;border:1px solid #ffffff26;font-size:.9rem;line-height:1.4;text-align:center}
     .panel b{color:#fbbf24}
+    .controles{position:fixed;left:16px;top:84px;width:230px;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;background:#0b1526d9;border:1px solid #ffffff26;font-size:.8rem}
+    .controles:empty{display:none}
+    .deslizador{display:flex;flex-direction:column;gap:2px}.deslizador input{width:100%;accent-color:#3b82f6}
+    .opciones{display:flex;flex-wrap:wrap;gap:4px}.opciones button{font-size:.76rem;padding:4px 8px}
+    .grafico{position:fixed;top:84px;border-radius:12px;background:#0b1526e0;border:1px solid #ffffff26}
+    .grafico.derecha{right:16px}.grafico.derecha2{right:16px;top:auto;bottom:110px}
+    @media (max-width:760px){.controles{top:auto;bottom:96px;width:auto;right:16px;max-height:30vh;overflow:auto}.grafico{display:none}}
     .pie{position:fixed;left:0;right:0;bottom:6px;text-align:center;font-size:.68rem;color:#8193ad}
     @media (max-width:600px){h1{font-size:1rem}.panel{font-size:.82rem}}
   </style>
@@ -29,7 +36,7 @@
 <body>
   <div id="escena"></div>
   <div class="barra">
-    <div class="titulo">{% if not embebido %}<h1>{{ r.titulo }}</h1>{% endif %}<div class="oas">Ciencias Naturales · {{ oas|join:" · " }}</div></div>
+    <div class="titulo">{% if not embebido %}<h1>{{ r.titulo }}</h1>{% endif %}<div class="oas">{{ oas|join:" · " }}</div></div>
     <div class="botones" id="botones">
       <button id="pausa" title="Pausar o reanudar la animación"><i class="bi bi-pause-fill"></i> Pausa</button>
       <button id="vista" title="Volver a la vista inicial"><i class="bi bi-bullseye"></i> Vista inicial</button>
@@ -40,7 +47,8 @@
   <div class="pie">Arrastre para girar · rueda o pellizco para acercar{% if pie %} · {{ pie }}{% endif %}</div>
   <script type="module">
     import { iniciar } from "{% static 'pupitre/recursos3d.js' %}";
-    iniciar("{{ slug }}", document.getElementById("escena"));
+    {% if modulo %}import escena from "{% static modulo %}";{% endif %}
+    iniciar("{{ slug }}", document.getElementById("escena"){% if modulo %}, escena{% endif %});
   </script>
 </body>
 </html>

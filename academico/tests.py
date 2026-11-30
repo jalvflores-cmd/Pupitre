@@ -2022,15 +2022,36 @@ class Recursos3DTests(BaseDatos):
         from . import curriculo, recursos3d
         from .models import ObjetivoAprendizaje
         curriculo.cargar_oficiales(ObjetivoAprendizaje)
-        # cada recurso apunta a OA oficiales que existen
+        # cada recurso apunta a OA oficiales que existen y su escena (si es módulo aparte) está en static
+        from django.contrib.staticfiles import finders
         for slug, r in recursos3d.RECURSOS.items():
             for asig, grado, num in r["oas"]:
                 oa = ObjetivoAprendizaje.objects.get(establecimiento__isnull=True, asignatura=asig, grado=grado, numero=num)
-                self.assertEqual(recursos3d.para(oa)["slug"], slug)
+                self.assertIn(slug, [x["slug"] for x in recursos3d.para(oa)])
+            if r.get("modulo"):
+                self.assertTrue(finders.find(recursos3d.info(slug)["modulo"]), slug)
         self.client.force_login(self.utp)
         r = self.client.get(reverse("curriculum") + "?asignatura=ciencias&grado=5")
         self.assertContains(r, reverse("recurso_3d", args=["celula"]))
         r = self.client.get(reverse("recurso_3d", args=["celula"]) + "?embebido=1")
         self.assertContains(r, "recursos3d.js")
         self.assertEqual(r.headers["X-Frame-Options"], "SAMEORIGIN")
+        r = self.client.get(reverse("recurso_3d", args=["mru-mrua"]))
+        self.assertContains(r, "escenas/mru-mrua.js")
+        self.assertContains(r, "II medio · OA 9")
         self.assertEqual(self.client.get(reverse("recurso_3d", args=["no-existe"])).status_code, 404)
+
+    def test_sugerida_al_planificar_y_en_la_clase(self):
+        from . import curriculo
+        from .models import Clase, ObjetivoAprendizaje
+        curriculo.cargar_oficiales(ObjetivoAprendizaje)
+        oa = ObjetivoAprendizaje.objects.get(establecimiento__isnull=True, asignatura="ciencias", grado=5, numero=1)
+        cien = AsignaturaCurso.objects.create(curso=self.curso, asignatura=Asignatura.objects.create(nombre="Ciencias Naturales"),
+                                              profesor=self.profe_mat)
+        self.client.force_login(self.profe_mat)
+        p = self.client.get(reverse("asistente_clase", args=[cien.pk]) + f"?oa={oa.pk}").json()
+        self.assertEqual(p["recursos3d"][0]["url"], reverse("recurso_3d", args=["celula"]))
+        self.assertIn("Animación 3D", p["recursos"])
+        clase = Clase.objects.create(asignatura_curso=cien, objetivo="OA 1")
+        clase.oas.add(oa)
+        self.assertContains(self.client.get(reverse("clase_detalle", args=[clase.pk])), "Proyectar animación 3D")
