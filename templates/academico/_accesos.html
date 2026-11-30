@@ -1,0 +1,51 @@
+{# Accesos del inicio agrupados por área. Cada uno aparece solo si el cargo tiene permiso. Propiedad de Javier Álvarez Flores. #}
+<div class="p-areas">
+  <section class="p-area">
+    <h6><i class="bi bi-mortarboard"></i> Clases y notas</h6>
+    <div class="p-accesos">
+      {% if t.notas_ver_todas or docente %}
+      <a class="p-acceso" href="{% url 'cursos' %}"><i class="bi bi-grid-1x2"></i><span>Cursos y notas<small>Libro de notas y promedios</small></span></a>
+      <a class="p-acceso" href="{% url 'libro' %}"><i class="bi bi-journal-bookmark"></i><span>Libro de clases<small>Asistencia y leccionario</small></span></a>
+      {% endif %}
+      {% if t.notas_ver_todas or docente or t.curriculum_editar %}<a class="p-acceso" href="{% url 'curriculum' %}"><i class="bi bi-diagram-3"></i><span>Currículum (OA)<small>Objetivos y cobertura</small></span></a>{% endif %}
+      {% if t.notas_ver_todas or docente %}<a class="p-acceso" href="{% url 'horarios' %}"><i class="bi bi-calendar-week"></i><span>Horarios</span></a>{% endif %}
+      {% if t.informes_todos or docente %}<a class="p-acceso" href="{% url 'informes' %}"><i class="bi bi-file-earmark-text"></i><span>Informes<small>Notas, actas y certificados</small></span></a>{% endif %}
+      {% if t.ensayos %}<a class="p-acceso" href="{% url 'ensayos' %}"><i class="bi bi-ui-checks"></i><span>Ensayos</span></a>{% endif %}
+      {% if t.resultados_ver %}<a class="p-acceso" href="{% url 'resultados' %}"><i class="bi bi-bar-chart-line"></i><span>Resultados<small>SIMCE, PAES e internos</small></span></a>{% endif %}
+    </div>
+  </section>
+  <section class="p-area">
+    <h6><i class="bi bi-people"></i> Estudiantes y convivencia</h6>
+    <div class="p-accesos">
+      <a class="p-acceso" href="{% url 'estudiantes' %}"><i class="bi bi-people"></i><span>Estudiantes<small>Fichas y contactos</small></span></a>
+      {% if mod_convivencia %}<a class="p-acceso" href="{% url 'convivencia' %}"><i class="bi bi-journal-text"></i><span>Convivencia<small>Anotaciones y entrevistas</small></span></a>{% endif %}
+      {% if t.protocolos_ver %}<a class="p-acceso" href="{% url 'convivencia_documentos' %}"><i class="bi bi-folder2-open"></i><span>Protocolos y normativa</span></a>{% endif %}
+      {% if t.seguimiento %}<a class="p-acceso" href="{% url 'seguimiento' %}"><i class="bi bi-person-heart"></i><span>Seguimiento</span></a>{% endif %}
+      {% if t.pie %}<a class="p-acceso" href="{% url 'pie' %}"><i class="bi bi-puzzle"></i><span>Integración (PIE)</span></a>{% endif %}
+      {% if t.prioritarios %}<a class="p-acceso" href="{% url 'estudiantes_sep' %}"><i class="bi bi-star"></i><span>Prioritarios y preferentes</span></a>{% endif %}
+    </div>
+  </section>
+  <section class="p-area">
+    <h6><i class="bi bi-briefcase"></i> Gestión</h6>
+    <div class="p-accesos">
+      {% if mod_asistente %}<a class="p-acceso" href="{% url 'asistente' %}"><i class="bi bi-stars"></i><span>Asistente{% if n_avisos %} <span class="badge bg-warning text-dark">{{ n_avisos }}</span>{% endif %}<small>Pendientes del día</small></span></a>
+      <a class="p-acceso" href="{% url 'calendario' %}"><i class="bi bi-calendar3"></i><span>Calendario</span></a>{% endif %}
+      {% if ve_alertas %}<a class="p-acceso" href="{% url 'alertas' %}"><i class="bi bi-bell"></i><span>Alertas<small>Notas y asistencia</small></span></a>{% endif %}
+      {% if t.solicitudes_resolver or es_profesor_jefe or puede_editar_contacto or gestiona_convivencia %}<a class="p-acceso" href="{% url 'solicitudes' %}"><i class="bi bi-inbox"></i><span>Solicitudes{% if solicitudes_pendientes %} <span class="badge bg-warning text-dark">{{ solicitudes_pendientes }}</span>{% endif %}</span></a>{% endif %}
+      {% if t.funcionarios %}<a class="p-acceso" href="{% url 'funcionarios' %}"><i class="bi bi-person-vcard"></i><span>Funcionarios</span></a>{% endif %}
+      {% if t.asistencia_personal %}<a class="p-acceso" href="{% url 'asistencia_personal' %}"><i class="bi bi-person-check"></i><span>Asistencia del personal</span></a>{% endif %}
+      {% if t.personal and not de_sostenedor %}<a class="p-acceso" href="{% url 'personal' %}"><i class="bi bi-person-badge"></i><span>Gestión de personal</span></a>{% endif %}
+      {% if t.pme_sep %}<a class="p-acceso" href="{% url 'pme' %}"><i class="bi bi-clipboard-data"></i><span>PME / SEP</span></a>{% endif %}
+      {% if t.pme_revision %}<a class="p-acceso" href="{% url 'pme_revision' %}"><i class="bi bi-clipboard-check"></i><span>Revisión del PME</span></a>{% endif %}
+    </div>
+  </section>
+  <section class="p-area">
+    <h6><i class="bi bi-gear"></i> Administración</h6>
+    <div class="p-accesos">
+      {% if t.importar_excel %}<a class="p-acceso" href="{% url 'importar' %}"><i class="bi bi-cloud-arrow-up"></i><span>Importar Excel</span></a>{% endif %}
+      {% if t.configuracion %}<a class="p-acceso" href="{% url 'configuracion' %}"><i class="bi bi-palette"></i><span>Configuración<small>Colores, logo, inicio y permisos</small></span></a>{% endif %}
+      {% if t.comentarios %}<a class="p-acceso" href="{% url 'comentarios' %}"><i class="bi bi-chat-square-heart"></i><span>Comentarios</span></a>{% endif %}
+      {% if respaldos_disponibles %}<a class="p-acceso" href="{% url 'respaldos' %}"><i class="bi bi-shield-check"></i><span>Respaldos</span></a>{% endif %}
+    </div>
+  </section>
+</div>

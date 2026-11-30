@@ -2055,3 +2055,83 @@ class Recursos3DTests(BaseDatos):
         clase = Clase.objects.create(asignatura_curso=cien, objetivo="OA 1")
         clase.oas.add(oa)
         self.assertContains(self.client.get(reverse("clase_detalle", args=[clase.pk])), "Proyectar animación 3D")
+
+
+RSS_PRUEBA = b"""<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Mineduc</title>
+<item><title>Ministerio lanza plan de lectura &amp;#8220;Leo&amp;#8221;</title><link>https://www.mineduc.cl/plan-lectura/</link>
+<pubDate>Mon, 30 Nov 2026 12:00:00 +0000</pubDate></item>
+<item><title>Calendario escolar 2027</title><link>https://www.mineduc.cl/calendario-2027/</link>
+<pubDate>Fri, 27 Nov 2026 09:00:00 +0000</pubDate></item>
+<item><title>Enlace no permitido</title><link>javascript:alert(1)</link></item>
+</channel></rss>"""
+
+
+class InicioPersonalizadoTests(BaseDatos):
+    """Portada con colores e imagen del establecimiento, accesos por área y banner de noticias."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def test_portada_aviso_y_accesos_segun_cargo(self):
+        from .models import Establecimiento
+        est = Establecimiento.actual()
+        est.lema, est.mensaje_inicio, est.color_acento = "Aprender juntos", "Reunión de apoderados el jueves", "#1B7F4C"
+        est.save()
+        self.client.force_login(self.director)
+        r = self.client.get(reverse("inicio"))
+        self.assertContains(r, "Aprender juntos")
+        self.assertContains(r, "Reunión de apoderados el jueves")
+        self.assertContains(r, "--p-acento: #1B7F4C")
+        self.assertContains(r, 'class="p-area"', count=4)
+        self.assertContains(r, reverse("configuracion"))
+        self.client.force_login(self.profe_mat)  # el profesor no ve accesos de administración
+        r = self.client.get(reverse("inicio"))
+        self.assertContains(r, "Mis clases")
+        self.assertNotContains(r, 'class="p-acceso" href="%s"' % reverse("configuracion"))
+
+    def test_configurar_portada_y_colores(self):
+        from PIL import Image
+        from .models import Establecimiento
+        b = BytesIO()
+        Image.new("RGB", (1200, 500), (20, 80, 40)).save(b, format="PNG")
+        self.client.force_login(self.director)
+        r = self.client.post(reverse("configuracion"), {
+            "seccion": "escuela", "nombre": "Liceo Los Robles", "color_principal": "#1B4F72", "color_acento": "#F2B544",
+            "lema": "Crecer con valores", "noticias": "MINEDUC",
+            "portada_archivo": SimpleUploadedFile("foto.png", b.getvalue(), content_type="image/png")})
+        self.assertRedirects(r, reverse("configuracion"), fetch_redirect_response=False)
+        est = Establecimiento.objects.order_by("pk").first()
+        self.assertEqual((est.lema, est.noticias, est.color_acento), ("Crecer con valores", "MINEDUC", ""))
+        self.assertTrue(est.portada)
+        self.assertEqual(self.client.get(reverse("portada"))["Content-Type"], "image/jpeg")
+        self.assertContains(self.client.get(reverse("inicio")), "/portada.jpg?v=")
+
+    def test_banner_noticias_con_cache(self):
+        self.client.force_login(self.profe_len)
+        with mock.patch("academico.noticias._descargar", return_value=RSS_PRUEBA) as descarga:
+            r = self.client.get(reverse("noticias"))
+            self.client.get(reverse("noticias"))
+        self.assertContains(r, "Ministerio lanza plan de lectura “Leo”")
+        self.assertContains(r, 'href="https://www.mineduc.cl/calendario-2027/"')
+        self.assertNotContains(r, "javascript:")
+        self.assertEqual(descarga.call_count, 2)  # una por fuente (Mineduc y Comunidad Escolar); luego, caché
+
+    def test_banner_noticias_si_la_fuente_cae(self):
+        self.client.force_login(self.profe_len)
+        with mock.patch("academico.noticias._descargar", side_effect=OSError("sin red")):
+            r = self.client.get(reverse("noticias"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "no están disponibles")
+        self.assertContains(r, "https://www.mineduc.cl/noticias/")
+
+    def test_sin_noticias(self):
+        from .models import Establecimiento
+        est = Establecimiento.actual()
+        est.noticias = "NINGUNA"
+        est.save()
+        self.client.force_login(self.director)
+        self.assertNotContains(self.client.get(reverse("inicio")), 'id="p-noticias"')
+        with mock.patch("academico.noticias._descargar") as descarga:
+            self.assertNotContains(self.client.get(reverse("noticias")), "p-noticias-cinta")
+        descarga.assert_not_called()

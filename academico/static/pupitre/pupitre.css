@@ -46,8 +46,8 @@ h5 { font-size: 1.02rem; }
 .btn-outline-success { --bs-btn-color: var(--p-verde); --bs-btn-border-color: #bfdccf; --bs-btn-hover-bg: var(--p-verde);
   --bs-btn-hover-border-color: var(--p-verde); }
 .btn-success { --bs-btn-bg: var(--p-verde); --bs-btn-border-color: var(--p-verde); }
-.btn-acento { background: var(--p-acento); color: #3b2a05; border: 0; }
-.btn-acento:hover { background: #e7a52c; color: #3b2a05; }
+.btn-acento { background: var(--p-acento); color: var(--p-acento-texto, #3b2a05); border: 0; }
+.btn-acento:hover { background: color-mix(in srgb, var(--p-acento) 88%, black); color: var(--p-acento-texto, #3b2a05); }
 .btn-group > .btn { border-radius: 10px; }
 .btn-group { gap: .35rem; }
 
@@ -175,3 +175,78 @@ main.p-main { padding: .5rem 2rem 3rem; max-width: 1500px; }
 
 /* Logo institucional en el menú */
 .p-marca img.p-logo { background: #fff; border-radius: 10px; padding: 3px; object-fit: contain; }
+
+/* ---- Menú lateral por áreas (plegable) · Propiedad de Javier Álvarez Flores ---- */
+.p-grupo > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  border-radius: 8px; user-select: none; }
+.p-grupo > summary::-webkit-details-marker { display: none; }
+.p-grupo > summary::after { content: "\F282"; font-family: "bootstrap-icons"; font-size: .7rem; transition: transform .15s; }
+.p-grupo[open] > summary::after { transform: rotate(180deg); }
+.p-grupo > summary:hover { opacity: .9; background: rgba(255,255,255,.05); }
+.p-grupo:not(:has(a)) { display: none; }
+
+/* ---- Inicio: portada institucional ---- */
+.p-portada { position: relative; border-radius: var(--p-radio); color: #fff; overflow: hidden; margin: .25rem 0 1.25rem;
+  padding: 1.6rem 1.6rem; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem;
+  background: linear-gradient(120deg, var(--p-azul) 0%, color-mix(in srgb, var(--p-azul) 70%, black) 100%);
+  border-bottom: 5px solid var(--p-acento); min-height: 150px; }
+.p-portada.con-foto { background: linear-gradient(100deg, color-mix(in srgb, var(--p-azul) 92%, transparent) 0%,
+  color-mix(in srgb, var(--p-azul) 55%, transparent) 60%, color-mix(in srgb, var(--p-azul) 25%, transparent) 100%),
+  var(--portada) center / cover no-repeat; min-height: 200px; }
+.p-portada-marca { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.p-portada-logo { width: 76px; height: 76px; object-fit: contain; background: #fff; border-radius: 14px; padding: 6px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.18); flex-shrink: 0; }
+.p-portada-nombre { font-size: 1.55rem; font-weight: 700; line-height: 1.15; text-wrap: balance; }
+.p-portada-lema { opacity: .88; font-style: italic; margin-top: .2rem; }
+.p-portada-saludo { text-align: right; }
+.p-portada-saludo .hola { font-weight: 600; font-size: 1.1rem; }
+.p-portada-saludo .rol { opacity: .8; font-size: .85rem; }
+@media (max-width: 575px) {
+  .p-portada { padding: 1.2rem; }
+  .p-portada-nombre { font-size: 1.25rem; }
+  .p-portada-logo { width: 56px; height: 56px; }
+  .p-portada-saludo { text-align: left; }
+}
+
+/* Aviso del establecimiento para la comunidad */
+.p-aviso-comunidad { display: flex; gap: .8rem; align-items: flex-start; background: #fff; border: 1px solid var(--p-borde);
+  border-left: 5px solid var(--p-acento); border-radius: var(--p-radio); padding: .9rem 1.1rem; margin-bottom: 1.25rem; }
+.p-aviso-comunidad > i { color: var(--p-azul); font-size: 1.2rem; }
+
+/* Cinta de noticias */
+#p-noticias:empty { display: none; }
+.p-noticias-cinta { display: flex; align-items: center; gap: .9rem; background: #fff; border: 1px solid var(--p-borde);
+  border-radius: var(--p-radio); padding: .55rem .6rem .55rem .7rem; margin-bottom: 1.25rem; min-height: 3.2rem; }
+.p-noticias-etiqueta { background: var(--p-azul-claro); color: var(--p-azul); font-weight: 600; font-size: .78rem;
+  border-radius: 999px; padding: .3rem .75rem; white-space: nowrap; }
+.p-noticias-items { flex: 1; min-width: 0; position: relative; }
+.p-noticia { display: none; color: var(--p-texto); min-width: 0; }
+.p-noticia.visible { display: flex; gap: .6rem; align-items: baseline; animation: p-aparecer .35s ease; }
+.p-noticia .fuente { font-size: .75rem; color: var(--p-suave); white-space: nowrap; }
+.p-noticia .titulo { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-noticia:hover .titulo { color: var(--p-azul); text-decoration: underline; }
+.p-noticias-nav { display: flex; align-items: center; white-space: nowrap; }
+.p-noticias-nav .btn { color: var(--p-suave); padding: .1rem .35rem; }
+@keyframes p-aparecer { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (max-width: 575px) {
+  .p-noticias-cinta { flex-wrap: wrap; }
+  .p-noticia.visible { flex-direction: column; gap: 0; }
+  .p-noticia .titulo { white-space: normal; }
+}
+
+/* Accesos del inicio agrupados por área */
+.p-areas { display: grid; grid-template-columns: 1fr; gap: 1.25rem; margin-bottom: 1.5rem; }
+@media (min-width: 992px) { .p-areas { grid-template-columns: repeat(2, 1fr); } }
+.p-area { background: #fff; border: 1px solid var(--p-borde); border-radius: var(--p-radio); padding: 1rem 1.1rem 1.1rem; }
+.p-area:not(:has(.p-acceso)) { display: none; }
+.p-area h6 { font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; color: var(--p-suave); margin-bottom: .75rem; }
+.p-area h6 i { color: var(--p-azul); margin-right: .25rem; }
+.p-accesos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .5rem; }
+.p-acceso { display: flex; align-items: flex-start; gap: .6rem; padding: .65rem .7rem; border-radius: 10px; color: var(--p-texto);
+  border: 1px solid transparent; transition: background .15s, border-color .15s; line-height: 1.2; }
+.p-acceso > i { font-size: 1.15rem; color: var(--p-azul); background: var(--p-azul-claro); border-radius: 8px;
+  width: 2rem; height: 2rem; display: grid; place-items: center; flex-shrink: 0; }
+.p-acceso > span { font-weight: 500; font-size: .87rem; padding-top: .15rem; }
+.p-acceso small { display: block; font-weight: 400; color: var(--p-suave); font-size: .74rem; margin-top: .15rem; }
+.p-acceso:hover { background: var(--p-azul-claro); border-color: color-mix(in srgb, var(--p-azul) 18%, transparent); color: var(--p-texto); }
+@media (min-width: 992px) { .p-mis-clases { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 1.5rem; } }

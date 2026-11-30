@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (apoyo, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
+from . import (apoyo, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
                resultados, views)
 
 urlpatterns = [
@@ -57,6 +57,8 @@ urlpatterns = [
     path("personal/nuevo/", personal.nuevo, name="personal_nuevo"),
     path("personal/dotacion/", personal.dotacion_vista, name="dotacion"),
     path("logo.png", views.logo, name="logo"),
+    path("portada.jpg", views.portada, name="portada"),
+    path("noticias/", noticias.banner, name="noticias"),
     path("configuracion/", views.configuracion, name="configuracion"),
     path("respaldos/", views.respaldos_vista, name="respaldos"),
     path("respaldos/descargar/<str:nombre>", views.respaldo_descargar, name="respaldo_descargar"),

@@ -8,25 +8,43 @@
 <div class="row g-4">
   <div class="col-12">
     <div class="card p-3 p-lg-4">
-      <h5>Establecimiento e imagen institucional</h5>
       <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="seccion" value="escuela">
         {{ form.non_field_errors }}
+        <h5>Datos del establecimiento</h5>
         <div class="row g-3">
-          {% for f in form %}{% if f.name != 'quitar_logo' or est.logo %}
-          <div class="{% if f.name == 'resolucion_reconocimiento' or f.name == 'pie_documentos' or f.name == 'logo_archivo' %}col-lg-6{% else %}col-md-6 col-lg-3{% endif %}">
-            {% if f.field.widget.input_type == "checkbox" %}
-              <div class="form-check mt-md-4">{{ f }} <label class="form-check-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label></div>
-            {% else %}
-              <label class="form-label small" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>
-              {% if f.name == 'logo_archivo' and est.logo %}<div class="mb-2"><img src="{{ logo_url }}" alt="Logo actual" style="max-height:70px" class="border rounded p-1 bg-white"></div>{% endif %}
-              {{ f }}
-            {% endif %}
-            {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}
-            {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+          {% for f in form.campos_datos %}
+          <div class="{% if f.name == 'resolucion_reconocimiento' or f.name == 'pie_documentos' %}col-lg-6{% else %}col-md-6 col-lg-3{% endif %}">
+            {% include "academico/_campo_config.html" %}
           </div>
-          {% endif %}{% endfor %}
+          {% endfor %}
         </div>
-        <button class="btn btn-primary mt-3"><i class="bi bi-check-lg"></i> Guardar</button>
+        <hr class="my-4">
+        <h5 id="imagen" class="mb-1">Imagen institucional e inicio</h5>
+        <p class="small text-muted">Colores, logo y portada del establecimiento. Se aplican al menú, los botones y la página de inicio de todos los usuarios.</p>
+        <div class="row g-4">
+          <div class="col-lg-7">
+            <div class="row g-3">
+              {% for f in form.campos_imagen %}{% if f.name == 'quitar_logo' and not est.logo or f.name == 'quitar_portada' and not est.portada %}{% else %}
+              <div class="{% if f.name == 'color_principal' or f.name == 'color_acento' or f.name == 'quitar_logo' or f.name == 'quitar_portada' %}col-sm-6{% else %}col-12{% endif %}">
+                {% include "academico/_campo_config.html" %}
+              </div>
+              {% endif %}{% endfor %}
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="small text-muted mb-2">Vista previa del inicio</div>
+            <div id="vista-previa" class="p-portada{% if portada_url %} con-foto{% endif %} mb-2" style="min-height:130px;{% if portada_url %}--portada:url('{{ portada_url }}');{% endif %}">
+              <div class="p-portada-marca">
+                {% if logo_url %}<img src="{{ logo_url }}" alt="" class="p-portada-logo" style="width:56px;height:56px">{% endif %}
+                <div><div class="p-portada-nombre" style="font-size:1.15rem" data-previa="nombre">{{ est.nombre }}</div>
+                  <div class="p-portada-lema" data-previa="lema">{{ est.lema }}</div></div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-acento btn-sm" tabindex="-1">Botón destacado</button>
+            <button type="button" class="btn btn-primary btn-sm" tabindex="-1">Botón principal</button>
+          </div>
+        </div>
+        <button class="btn btn-primary mt-4"><i class="bi bi-check-lg"></i> Guardar</button>
       </form>
       <div class="alert alert-light border small mt-3 mb-0"><i class="bi bi-info-circle"></i> Los documentos oficiales (Informe de Calificaciones, Certificado Anual y Acta Final) mantienen el formato del Ministerio de Educación, sin logo ni colores.</div>
     </div>
@@ -59,4 +77,28 @@
     <button class="btn btn-primary btn-sm mt-3"><i class="bi bi-check-lg"></i> Guardar tareas por cargo</button>
   </form>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+/* Vista previa en vivo de los colores y el lema (Propiedad de Javier Álvarez Flores) */
+(function () {
+  var raiz = document.documentElement, previa = document.getElementById("vista-previa");
+  if (!previa) return;
+  function color(id, fn) { var c = document.getElementById(id); if (c) c.addEventListener("input", function () { fn(c.value); }); }
+  color("id_color_principal", function (v) {
+    raiz.style.setProperty("--p-azul", v); raiz.style.setProperty("--bs-primary", v);
+    raiz.style.setProperty("--p-azul-claro", "color-mix(in srgb, " + v + " 12%, white)");
+    document.querySelectorAll(".btn-primary").forEach(function (b) { b.style.background = v; b.style.borderColor = v; });
+  });
+  color("id_color_acento", function (v) {
+    var r = parseInt(v.substr(1, 2), 16), g = parseInt(v.substr(3, 2), 16), b = parseInt(v.substr(5, 2), 16);
+    raiz.style.setProperty("--p-acento", v);
+    raiz.style.setProperty("--p-acento-texto", (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? "#1f1a0a" : "#ffffff");
+  });
+  [["id_nombre", "nombre"], ["id_lema", "lema"]].forEach(function (par) {
+    var c = document.getElementById(par[0]), d = previa.querySelector("[data-previa=" + par[1] + "]");
+    if (c && d) c.addEventListener("input", function () { d.textContent = c.value; });
+  });
+})();
+</script>
 {% endblock %}
