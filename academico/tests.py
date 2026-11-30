@@ -1844,3 +1844,34 @@ class ParvulariaTests(BaseDatos):
         Curso.objects.all().delete()
         Curso.objects.create(nivel=Nivel.objects.create(nombre="I Medio", orden=11), letra="A", anio=2026)
         self.assertFalse(ObjetivoAprendizaje.disponibles().filter(grado=13).exists())
+
+
+class CuadernilloEnsayoTests(BaseDatos):
+    def test_cuadernillo_imprimir_e_ia(self):
+        from .models import Ensayo
+        e = Ensayo.objects.create(tipo="SIMCE", prueba="LEC", curso=self.curso, nombre="Ensayo lectura",
+                                  preguntas=[{"clave": "", "habilidad": "", "oa": ""}] * 2)
+        self.client.force_login(self.profe_len)
+        url = reverse("ensayo_detalle", args=[e.pk])
+        cuad = ("Lee el texto y responde.\n\nTEXTO 1\nEl zorro y el cuervo.\nUn zorro vio un queso.\n\n"
+                "1. ¿Qué vio el zorro?\nA) Un queso\nB) Un cuervo\nC) Un árbol\nD) Un río\n"
+                "Clave: A | Habilidad: Localizar | OA: OA 4\n"
+                "2. ¿Por qué el zorro\nhabló con el cuervo?\nA) x\nB) y\nC) z\nD) w\nClave: c\n")
+        self.client.post(url, {"accion": "cuadernillo", "cuadernillo": cuad})
+        e.refresh_from_db()
+        self.assertEqual([p["clave"] for p in e.preguntas], ["A", "C"])
+        self.assertEqual((e.preguntas[0]["habilidad"], e.preguntas[0]["oa"]), ("Localizar", "OA 4"))
+        r = self.client.get(url)
+        self.assertEqual(r.context["n_cuadernillo"], 2)
+        for parte in ("todo", "cuadernillo", "hojas"):
+            r = self.client.get(reverse("ensayo_imprimir", args=[e.pk]), {"parte": parte})
+            self.assertEqual(r["Content-Type"], "application/pdf")
+            self.assertTrue(r.content.startswith(b"%PDF"))
+        est = e.establecimiento
+        est.asistente_ia = True
+        est.save()
+        with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "x"}), \
+                mock.patch("academico.asistente.consultar_ia", return_value=("1. P\nA) a\nB) b\nClave: B", "")):
+            self.client.post(url, {"accion": "generar_ia"})
+        e.refresh_from_db()
+        self.assertEqual(e.preguntas[0]["clave"], "B")

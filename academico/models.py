@@ -1291,6 +1291,9 @@ class Ensayo(DeEstablecimiento):
     fecha = models.DateField(default=timezone.localdate)
     preguntas = models.JSONField(default=list, editable=False,
                                  help_text="[{clave, habilidad, oa}] en el orden de la prueba")
+    cuadernillo = models.TextField(
+        "cuadernillo (preguntas)", blank=True,
+        help_text="Textos y preguntas de la prueba para imprimir: «1. Enunciado» y luego «A) …» a «E) …».")
     creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, editable=False)
 
     class Meta:

@@ -71,6 +71,106 @@ class EnsayoForm(BootstrapMixin, forms.ModelForm):
         return p
 
 
+# --------------------------------------------------------------------------- cuadernillo (preguntas para imprimir)
+
+_PREGUNTA = re.compile(r"^\s*(\d{1,2})\s*[.)-]\s+(.+)$")
+_ALTERNATIVA = re.compile(r"^\s*([A-Ea-e])\s*[).]\s*(.+)$")
+_DATOS = re.compile(r"^\s*clave\s*:\s*([A-Ea-e])\b(.*)$", re.I)
+
+
+def leer_cuadernillo(texto):
+    """Texto del cuadernillo → bloques para imprimir y datos de pauta.
+
+    Bloques: {"tipo": "texto", "lineas": [...]} o {"tipo": "pregunta", "n", "enunciado", "alternativas": [(letra, txt)]}.
+    Una línea «Clave: B | Habilidad: Localizar | OA: OA 3» después de una pregunta llena la pauta y no se imprime.
+    """
+    bloques, pauta, actual = [], {}, None
+    for linea in (texto or "").splitlines():
+        if not linea.strip():
+            if actual is None and bloques and bloques[-1]["tipo"] == "texto":
+                bloques[-1]["lineas"].append("")
+            continue
+        if m := _DATOS.match(linea):
+            if actual:
+                datos = {"clave": m.group(1).upper()}
+                for parte in m.group(2).split("|"):
+                    k, _, v = parte.partition(":")
+                    k = k.strip().lower()
+                    if k.startswith("habilidad"):
+                        datos["habilidad"] = v.strip()[:80]
+                    elif k.startswith("oa"):
+                        datos["oa"] = v.strip().upper()[:20]
+                pauta[actual["n"]] = datos
+            continue
+        if m := _PREGUNTA.match(linea):
+            actual = {"tipo": "pregunta", "n": int(m.group(1)), "enunciado": m.group(2).strip(), "alternativas": []}
+            bloques.append(actual)
+        elif actual and (m := _ALTERNATIVA.match(linea)):
+            actual["alternativas"].append((m.group(1).upper(), m.group(2).strip()))
+        elif actual and not actual["alternativas"]:
+            actual["enunciado"] += "\n" + linea.strip()
+        else:  # texto de lectura, fuente o instrucción antes de las preguntas siguientes
+            actual = None
+            if not bloques or bloques[-1]["tipo"] != "texto":
+                bloques.append({"tipo": "texto", "lineas": []})
+            bloques[-1]["lineas"].append(linea.rstrip())
+    return bloques, pauta
+
+
+def _ajustar_pauta(ensayo, pauta):
+    """Copia a la pauta las claves que vienen en el cuadernillo y ajusta el N° de preguntas si hace falta."""
+    if not pauta:
+        return
+    n = max(len(ensayo.preguntas), max(pauta))
+    preguntas = list(ensayo.preguntas) + [{"clave": "", "habilidad": "", "oa": ""}] * (n - len(ensayo.preguntas))
+    for numero, datos in pauta.items():
+        actual = dict(preguntas[numero - 1])
+        actual.update({k: v for k, v in datos.items() if v})
+        preguntas[numero - 1] = actual
+    ensayo.preguntas = preguntas
+
+
+AREA_CURRICULUM = {"LEC": "lenguaje", "MAT": "matematica", "M2": "matematica", "CN": "ciencias", "HIS": "historia",
+                   "ESC": "lenguaje"}
+
+SISTEMA_ENSAYO = """Eres un(a) especialista en evaluación del sistema escolar chileno. Redactas ensayos de preparación
+originales (no copias ítems oficiales liberados ni textos con derechos de autor: los textos de lectura los escribes tú)
+para aplicarlos en papel. Responde SOLO con el cuadernillo, en texto plano y en este formato exacto:
+
+Instrucciones breves para el estudiante (2 o 3 líneas).
+
+TEXTO 1
+(Un texto de lectura o estímulo, si la prueba lo necesita, en varias líneas.)
+
+1. Enunciado de la pregunta
+A) alternativa
+B) alternativa
+C) alternativa
+D) alternativa
+Clave: B | Habilidad: <una de las habilidades indicadas> | OA: <código del OA, por ejemplo OA 4>
+
+Reglas: numera las preguntas de 1 en adelante sin saltos; usa 4 alternativas (A a D) en básica y SIMCE/DIA, y 4 en
+PAES; reparte las claves de forma equilibrada; cada pregunta mide un OA de la lista entregada; nivel de dificultad
+adecuado al curso; sin tablas ni imágenes (si necesitas un dato gráfico, descríbelo en palabras); sin Markdown."""
+
+
+def _pedido_ia(ensayo, n, indicaciones):
+    from .models import ObjetivoAprendizaje
+
+    grado = grado_de_curso(ensayo.curso)
+    oas = ObjetivoAprendizaje.objects.filter(establecimiento__isnull=True, asignatura=AREA_CURRICULUM[ensayo.prueba],
+                                             grado=grado).order_by("numero")[:40] if grado else []
+    lineas = [f"Tipo: {ensayo.get_tipo_display()}", f"Prueba: {ensayo.get_prueba_display()}",
+              f"Curso: {ensayo.curso.nivel.nombre}", f"N° de preguntas: {n}",
+              "Habilidades a usar: " + ", ".join(HABILIDADES.get(ensayo.prueba, []))]
+    if oas:
+        lineas.append("OA del nivel (síntesis):")
+        lineas += [f"- OA {o.numero}: {o.texto}" for o in oas]
+    if indicaciones:
+        lineas.append(f"Indicaciones del docente: {indicaciones}")
+    return "\n".join(lineas)
+
+
 def analizar(ensayo):
     """Logro por pregunta, habilidad, OA y estudiante."""
     preguntas = ensayo.preguntas or []
@@ -181,6 +281,26 @@ def detalle(request, pk):
                     RespuestaEnsayo.objects.filter(ensayo=ensayo, estudiante=est).delete()
             messages.success(request, f"Respuestas guardadas de {n} estudiante(s).")
             return redirect(f"{request.path}#analisis")
+        if accion == "cuadernillo":
+            ensayo.cuadernillo = request.POST.get("cuadernillo", "")[:60000]
+            _ajustar_pauta(ensayo, leer_cuadernillo(ensayo.cuadernillo)[1])
+            ensayo.save(update_fields=["cuadernillo", "preguntas"])
+            messages.success(request, "Cuadernillo guardado. Ya puede descargarlo para imprimir.")
+            return redirect(f"{request.path}#cuadernillo")
+        if accion == "generar_ia":
+            from .asistente import consultar_ia, ia_disponible
+            exigir(ia_disponible(ensayo.establecimiento))
+            n = min(len(ensayo.preguntas), 30)
+            texto, error = consultar_ia(SISTEMA_ENSAYO, _pedido_ia(ensayo, n, request.POST.get("indicaciones", "")[:500]),
+                                        "La IA no pudo generar este ensayo.")
+            if error:
+                messages.error(request, error)
+            else:
+                ensayo.cuadernillo = texto
+                _ajustar_pauta(ensayo, leer_cuadernillo(texto)[1])
+                ensayo.save(update_fields=["cuadernillo", "preguntas"])
+                messages.success(request, "Cuadernillo generado con IA y pauta completada. Revíselo y corríjalo antes de imprimir.")
+            return redirect(f"{request.path}#cuadernillo")
         if accion == "excel" and request.FILES.get("archivo"):
             try:
                 n = importar_excel(ensayo, request.FILES["archivo"], estudiantes)
@@ -194,12 +314,20 @@ def detalle(request, pk):
         "ensayo": ensayo, "editar": editar, "a": a, "oas_reforzar": [x for x in a["oas"] if x[1] < 50], "nota": NOTA, "oficial": _simce_oficial(ensayo),
         "habilidades": HABILIDADES.get(ensayo.prueba, []), "letras": LETRAS,
         "pauta": list(enumerate(ensayo.preguntas)),
+        "n_cuadernillo": sum(1 for b in leer_cuadernillo(ensayo.cuadernillo)[0] if b["tipo"] == "pregunta"),
+        "ia": editar and _ia(ensayo),
         "filas_resp": [(e, previas.get(e.pk, "")) for e in estudiantes],
         "g_habilidad": graficos.barras([(h, v) for h, v, _ in a["habilidades"]], maximo=100, sufijo=" %", dec=0,
                                        umbral=50, umbral_txt="50 %", malo=lambda v: v < 50),
         "g_oa": graficos.barras([(o, v) for o, v, _ in a["oas"]], maximo=100, sufijo=" %", dec=0,
                                 umbral=50, umbral_txt="50 %", malo=lambda v: v < 50),
     })
+
+
+def _ia(ensayo):
+    from .asistente import ia_disponible
+
+    return ia_disponible(ensayo.establecimiento)
 
 
 @login_required
@@ -219,13 +347,51 @@ def plantilla(request, pk):
 
     ensayo = get_object_or_404(Ensayo.objects.select_related("curso"), pk=pk)
     exigir(cursos_visibles(request.user).filter(pk=ensayo.curso_id).exists())
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    n = len(ensayo.preguntas)
     wb = Workbook()
     ws = wb.active
     ws.title = "Respuestas"
-    ws.append(["RUT", "Estudiante"] + [f"P{i + 1}" for i in range(len(ensayo.preguntas))])
+    ws.append(["RUT", "Estudiante"] + [f"P{i + 1}" for i in range(n)])
     previas = {r.estudiante_id: r.respuestas for r in ensayo.respuestas.all()}
-    for e in Estudiante.objects.filter(curso=ensayo.curso, activo=True).order_by("apellido_paterno", "nombres"):
-        ws.append([e.rut_formateado, str(e)] + list(previas.get(e.pk, "")))
+    estudiantes = list(Estudiante.objects.filter(curso=ensayo.curso, activo=True).order_by("apellido_paterno", "nombres"))
+    for e in estudiantes:
+        ws.append([e.rut_formateado, str(e)] + [c if c != "-" else "" for c in previas.get(e.pk, "")])
+    borde = Border(*(Side(style="thin", color="BBBBBB"),) * 4)
+    for celda in ws[1]:
+        celda.font = Font(bold=True, color="FFFFFF")
+        celda.fill = PatternFill("solid", fgColor="1F3B5C")
+        celda.alignment = Alignment(horizontal="center")
+    for fila in ws.iter_rows(min_row=1, max_row=len(estudiantes) + 1):
+        for i, celda in enumerate(fila):
+            celda.border = borde
+            if i >= 2:
+                celda.alignment = Alignment(horizontal="center")
+        if fila[0].row % 2 == 0:
+            for celda in fila:
+                celda.fill = PatternFill("solid", fgColor="F2F5F9")
+    ws.column_dimensions["A"].width = 14
+    ws.column_dimensions["B"].width = 34
+    for i in range(n):
+        ws.column_dimensions[get_column_letter(i + 3)].width = 5
+    ws.freeze_panes = "C2"
+    if estudiantes and n:
+        dv = DataValidation(type="list", formula1='"A,B,C,D,E,-"', allow_blank=True,
+                            error="Escriba A, B, C, D o E (o «-» si la omitió).", showErrorMessage=True)
+        ws.add_data_validation(dv)
+        dv.add(f"C2:{get_column_letter(n + 2)}{len(estudiantes) + 1}")
+    ayuda = wb.create_sheet("Instrucciones")
+    for linea in [f"{ensayo.nombre} · {ensayo.curso.nombre_corto}", "",
+                  "1. En la hoja «Respuestas», escriba la alternativa que marcó cada estudiante (A, B, C, D o E).",
+                  "2. Deje la celda vacía o escriba «-» si la pregunta quedó sin responder.",
+                  "3. No cambie el RUT ni el orden de las columnas.",
+                  "4. Guarde el archivo y súbalo en la página del ensayo con «Importar Excel»."]:
+        ayuda.append([linea])
+    ayuda["A1"].font = Font(bold=True, size=13)
+    ayuda.column_dimensions["A"].width = 100
     salida = BytesIO()
     wb.save(salida)
     r = HttpResponse(salida.getvalue(),
@@ -258,3 +424,83 @@ def importar_excel(ensayo, archivo, estudiantes):
             RespuestaEnsayo.objects.update_or_create(ensayo=ensayo, estudiante=est, defaults={"respuestas": letras})
             n += 1
     return n
+
+
+@login_required
+def imprimir(request, pk):
+    """PDF para imprimir: cuadernillo (si se escribió o generó) y una hoja de respuestas por estudiante."""
+    from reportlab.lib import colors
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import cm
+    from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from xml.sax.saxutils import escape
+
+    from .exportacion import E_NORMAL
+
+    ensayo = get_object_or_404(Ensayo.objects.select_related("curso__nivel"), pk=pk)
+    exigir(cursos_visibles(request.user).filter(pk=ensayo.curso_id).exists())
+    parte = request.GET.get("parte", "todo")
+    titulo = ParagraphStyle("t", parent=E_NORMAL, fontName="Helvetica-Bold", fontSize=14, leading=18)
+    negrita = ParagraphStyle("b", parent=E_NORMAL, fontName="Helvetica-Bold")
+    alt = ParagraphStyle("a", parent=E_NORMAL, leftIndent=0.8 * cm, spaceBefore=1)
+    lectura = ParagraphStyle("l", parent=E_NORMAL, fontSize=10, leading=14, spaceAfter=3)
+    encabezado = f"{ensayo.get_tipo_display()} · {ensayo.get_prueba_display()} · {ensayo.curso.nombre_corto}"
+    est = ensayo.establecimiento
+    h = []
+
+    def cabecera(nombre=""):
+        h.append(Paragraph(escape(ensayo.nombre), titulo))
+        h.append(Paragraph(escape(f"{est.nombre if est else ''} · {encabezado}"), E_NORMAL))
+        h.append(Spacer(1, 6))
+        h.append(Table([[f"Nombre: {nombre}" if nombre else "Nombre: " + "_" * 45, "Fecha: ____________"]],
+                       colWidths=[12.5 * cm, 4.5 * cm], style=[("FONT", (0, 0), (-1, -1), "Helvetica", 10)]))
+        h.append(Spacer(1, 8))
+
+    bloques, _ = leer_cuadernillo(ensayo.cuadernillo)
+    if parte in ("todo", "cuadernillo") and bloques:
+        cabecera()
+        for b in bloques:
+            if b["tipo"] == "texto":
+                for linea in b["lineas"]:
+                    h.append(Paragraph(escape(linea) or "&nbsp;", negrita if linea.isupper() else lectura))
+                h.append(Spacer(1, 6))
+            else:
+                partes = [Paragraph(f"<b>{b['n']}.</b> " + escape(b["enunciado"]).replace("\n", "<br/>"), E_NORMAL)]
+                partes += [Paragraph(f"{l}) {escape(t)}", alt) for l, t in b["alternativas"]]
+                h.append(KeepTogether(partes + [Spacer(1, 8)]))
+        h.append(PageBreak())
+    if parte in ("todo", "hojas"):
+        n = len(ensayo.preguntas)
+        letras = LETRAS[:max((len(b["alternativas"]) for b in bloques if b["tipo"] == "pregunta"), default=5) or 5]
+        por_col = 15
+        columnas = (n + por_col - 1) // por_col or 1
+        estudiantes = list(Estudiante.objects.filter(curso=ensayo.curso, activo=True).order_by("apellido_paterno", "nombres"))
+        for i, e in enumerate(estudiantes or [None]):
+            cabecera(str(e) if e else "")
+            h.append(Paragraph("<b>Hoja de respuestas.</b> Rellene el círculo de la alternativa elegida. Use lápiz grafito y "
+                               "borre bien si se equivoca.", E_NORMAL))
+            h.append(Spacer(1, 8))
+            filas = []
+            for r in range(min(por_col, n)):
+                fila = []
+                for c in range(columnas):
+                    q = c * por_col + r + 1
+                    fila += [f"{q}." if q <= n else ""] + [(f"( {l} )" if q <= n else "") for l in letras] + [""]
+                filas.append(fila)
+            ancho = [0.9 * cm] + [1.05 * cm] * len(letras) + [0.6 * cm]
+            t = Table(filas, colWidths=ancho * columnas, rowHeights=0.72 * cm)
+            t.setStyle(TableStyle([("FONT", (0, 0), (-1, -1), "Helvetica", 10), ("TEXTCOLOR", (0, 0), (-1, -1), colors.HexColor("#333333")),
+                                   ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
+            h.append(t)
+            if i < len(estudiantes) - 1:
+                h.append(PageBreak())
+    if not h:
+        cabecera()
+        h.append(Paragraph("Este ensayo aún no tiene cuadernillo.", E_NORMAL))
+    salida = BytesIO()
+    SimpleDocTemplate(salida, leftMargin=2 * cm, rightMargin=2 * cm, topMargin=1.6 * cm, bottomMargin=1.6 * cm,
+                      title=ensayo.nombre).build(h)
+    r = HttpResponse(salida.getvalue(), content_type="application/pdf")
+    nombre = {"cuadernillo": "cuadernillo", "hojas": "hojas_respuesta"}.get(parte, "ensayo")
+    r["Content-Disposition"] = f'inline; filename="{nombre}_{ensayo.pk}.pdf"'
+    return r

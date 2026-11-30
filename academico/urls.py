@@ -25,6 +25,7 @@ urlpatterns = [
     path("ensayos/<int:pk>/", ensayos.detalle, name="ensayo_detalle"),
     path("ensayos/<int:pk>/eliminar/", ensayos.eliminar, name="ensayo_eliminar"),
     path("ensayos/<int:pk>/planilla.xlsx", ensayos.plantilla, name="ensayo_plantilla"),
+    path("ensayos/<int:pk>/imprimir.pdf", ensayos.imprimir, name="ensayo_imprimir"),
     path("pme/", sep.pme, name="pme"),
     path("pme/revision/", revision_pme_vistas.revision, name="pme_revision"),
     path("pme/revision/pei/", revision_pme_vistas.pei_form, name="pme_pei"),

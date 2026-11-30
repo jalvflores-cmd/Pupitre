@@ -6,8 +6,42 @@
     <h3>{{ ensayo.nombre }}</h3>
     <div class="sub">{{ ensayo.get_tipo_display }} · {{ ensayo.get_prueba_display }} · {{ ensayo.curso.nombre_corto }} · {{ ensayo.fecha|date:"d-m-Y" }} · {{ ensayo.preguntas|length }} preguntas</div></div>
   <div class="d-flex gap-2 align-items-start">
+    <div class="dropdown"><button class="btn btn-sm btn-primary dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-printer"></i> Imprimir ensayo</button>
+      <ul class="dropdown-menu">
+        <li><a class="dropdown-item" target="_blank" href="{% url 'ensayo_imprimir' ensayo.pk %}">Cuadernillo + hojas de respuesta (PDF)</a></li>
+        <li><a class="dropdown-item{% if not n_cuadernillo %} disabled{% endif %}" target="_blank" href="{% url 'ensayo_imprimir' ensayo.pk %}?parte=cuadernillo">Solo cuadernillo</a></li>
+        <li><a class="dropdown-item" target="_blank" href="{% url 'ensayo_imprimir' ensayo.pk %}?parte=hojas">Solo hojas de respuesta (una por estudiante)</a></li>
+      </ul></div>
     <a class="btn btn-sm btn-outline-success" href="{% url 'ensayo_plantilla' ensayo.pk %}"><i class="bi bi-file-excel"></i> Planilla de respuestas</a>
     {% if editar %}<form method="post" action="{% url 'ensayo_eliminar' ensayo.pk %}" onsubmit="return confirm('¿Eliminar este ensayo y sus respuestas?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>{% endif %}
+  </div>
+</div>
+
+<div class="card p-3 mb-3"><div class="d-flex flex-wrap gap-3 small">
+  <span class="{% if n_cuadernillo %}text-success{% endif %}"><b>1.</b> Prepare el cuadernillo{% if n_cuadernillo %} <i class="bi bi-check-circle-fill"></i>{% endif %}</span>
+  <span><b>2.</b> Imprima cuadernillo y hojas de respuesta</span>
+  <span><b>3.</b> Aplique el ensayo</span>
+  <span class="{% if a.n_respuestas %}text-success{% endif %}"><b>4.</b> Ingrese las respuestas (pantalla o Excel){% if a.n_respuestas %} <i class="bi bi-check-circle-fill"></i>{% endif %}</span>
+  <span><b>5.</b> Revise el análisis</span></div></div>
+
+<div class="card p-3 mb-4" id="cuadernillo">
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div><h5 class="mb-1">Cuadernillo de preguntas {% if n_cuadernillo %}<span class="badge bg-success-subtle text-success-emphasis">{{ n_cuadernillo }} preguntas</span>{% endif %}</h5>
+      <div class="small text-muted">Pegue o escriba los textos y preguntas («1. Enunciado» y luego «A) …»). Si usa un ensayo de la Agencia (DIA) o del DEMRE (PAES), imprima ese cuadernillo y aquí solo cargue la pauta y las respuestas.</div></div>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#cuad-editor">{% if n_cuadernillo %}Ver o editar{% else %}Escribir cuadernillo{% endif %}</button>
+  </div>
+  {% if ia %}
+  <form method="post" class="d-flex gap-2 mt-2 flex-wrap" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').innerHTML='Generando (hasta 2 minutos)…';">{% csrf_token %}<input type="hidden" name="accion" value="generar_ia">
+    <input name="indicaciones" class="form-control form-control-sm" style="max-width:32rem" placeholder="Indicaciones opcionales (ej.: textos sobre medio ambiente, foco en inferencias)" aria-label="Indicaciones para la IA">
+    <button class="btn btn-sm btn-outline-primary text-nowrap"><i class="bi bi-stars"></i> {% if n_cuadernillo %}Volver a generar{% else %}Generar preguntas con IA{% endif %}</button></form>
+  <div class="form-text">La IA redacta preguntas originales con los OA del nivel y completa la pauta. Revíselas antes de imprimir.</div>
+  {% endif %}
+  <div class="collapse mt-2" id="cuad-editor">
+    <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="cuadernillo">
+      <textarea name="cuadernillo" rows="16" class="form-control font-monospace small" {% if not editar %}disabled{% endif %} aria-label="Cuadernillo" placeholder="TEXTO 1&#10;Había una vez…&#10;&#10;1. ¿Quién es el protagonista?&#10;A) …&#10;B) …&#10;C) …&#10;D) …&#10;Clave: B | Habilidad: Localizar | OA: OA 4">{{ ensayo.cuadernillo }}</textarea>
+      <div class="form-text">La línea «Clave: …» es opcional: completa la pauta y no se imprime.</div>
+      {% if editar %}<button class="btn btn-primary btn-sm mt-2"><i class="bi bi-check-lg"></i> Guardar cuadernillo</button>{% endif %}
+    </form>
   </div>
 </div>
 
