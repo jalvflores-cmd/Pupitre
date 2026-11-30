@@ -2137,6 +2137,112 @@ class InicioPersonalizadoTests(BaseDatos):
         descarga.assert_not_called()
 
 
+class EvaluacionesAtrasadasTests(BaseDatos):
+    """Estudiantes sin nota en evaluaciones ya aplicadas: motivo, asistencia y recuperación."""
+
+    def setUp(self):
+        import datetime
+
+        from django.utils import timezone
+
+        from .models import AsistenciaClase, Clase
+        self.hoy = timezone.localdate()
+        Curso.objects.filter(pk__in=[self.curso.pk, self.otro_curso.pk]).update(anio=self.hoy.year)
+        self.est2 = Estudiante.objects.create(rut="9.876.543-3", nombres="Pía", apellido_paterno="Vera", curso=self.curso)
+        self.fecha = self.hoy - datetime.timedelta(days=10)
+        Evaluacion.objects.filter(pk=self.ev.pk).update(fecha=self.hoy + datetime.timedelta(days=30))
+        self.prueba = Evaluacion.objects.create(asignatura_curso=self.mat, nombre="Prueba fracciones", fecha=self.fecha)
+        Calificacion.objects.create(evaluacion=self.prueba, estudiante=self.est, nota=Decimal("5.5"))
+        clase = Clase.objects.create(asignatura_curso=self.mat, fecha=self.fecha, objetivo="OA 1",
+                                     evaluacion=self.prueba, asistencia_registrada=True)
+        AsistenciaClase.objects.create(clase=clase, estudiante=self.est, estado="P")
+        AsistenciaClase.objects.create(clase=clase, estudiante=self.est2, estado="A")
+        # evaluación futura y evaluación aplicada sin ninguna nota: no cuentan
+        Evaluacion.objects.create(asignatura_curso=self.mat, nombre="Prueba futura",
+                                  fecha=self.hoy + datetime.timedelta(days=5))
+        Evaluacion.objects.create(asignatura_curso=self.len, nombre="Control sin notas", fecha=self.fecha)
+
+    def test_utp_ve_atrasadas_con_asistencia_y_filtros(self):
+        self.client.force_login(self.utp)
+        r = self.client.get(reverse("evaluaciones_pendientes"))
+        self.assertContains(r, "Vera, Pía")
+        self.assertContains(r, "Prueba fracciones")
+        self.assertContains(r, "Ausente")
+        self.assertNotContains(r, "Prueba futura")
+        self.assertNotContains(r, "Control sin notas")
+        filas = r.context["filas"]
+        self.assertEqual([(f["est"], f["ev"]) for f in filas], [(self.est2, self.prueba)])
+        self.assertEqual(filas[0]["sugerido"], "AUSENCIA")
+        r = self.client.get(reverse("evaluaciones_pendientes"), {"curso": self.otro_curso.pk})
+        self.assertEqual(r.context["filas"], [])
+        r = self.client.get(reverse("evaluaciones_pendientes"), {"asignatura": self.len.asignatura_id})
+        self.assertEqual(r.context["filas"], [])
+
+    def test_registrar_licencia_y_recuperacion_y_salir_al_poner_nota(self):
+        import datetime
+
+        from .models import EvaluacionPendiente
+        self.client.force_login(self.utp)
+        url = reverse("evaluacion_pendiente_registrar", args=[self.prueba.pk, self.est2.pk])
+        self.assertContains(self.client.get(url), "Motivo sugerido")
+        recupera = self.hoy + datetime.timedelta(days=3)
+        r = self.client.post(url, {"motivo": "LICENCIA", "detalle": "Licencia 5 días", "estado": "PENDIENTE",
+                                   "fecha_recuperacion": recupera.isoformat(),
+                                   "volver": reverse("evaluaciones_pendientes")})
+        self.assertRedirects(r, reverse("evaluaciones_pendientes"))
+        reg = EvaluacionPendiente.objects.get()
+        self.assertEqual((reg.motivo, reg.estado, reg.registrado_por), ("LICENCIA", "AGENDADA", self.utp))
+        r = self.client.get(reverse("evaluaciones_pendientes"))
+        self.assertContains(r, "Licencia médica")
+        self.assertEqual(r.context["r"]["agendadas"], 1)
+        Calificacion.objects.create(evaluacion=self.prueba, estudiante=self.est2, nota=Decimal("6.0"))
+        r = self.client.get(reverse("evaluaciones_pendientes"))
+        self.assertEqual(r.context["filas"], [])
+        self.assertEqual(r.context["r"]["recuperadas"], 1)
+        self.assertContains(self.client.get(reverse("evaluaciones_pendientes"), {"ver": "recuperadas"}), "Nota registrada")
+
+    def test_exportar_pdf_y_excel(self):
+        self.client.force_login(self.director)
+        r = self.client.get(reverse("evaluaciones_pendientes_exportar", args=["pdf"]))
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        from pypdf import PdfReader
+        texto = PdfReader(BytesIO(r.content)).pages[0].extract_text()
+        self.assertIn("Vera", texto)
+        self.assertIn("Propiedad de Javier", texto)
+        r = self.client.get(reverse("evaluaciones_pendientes_exportar", args=["xlsx"]))
+        hoja = load_workbook(BytesIO(r.content)).active
+        self.assertIn("Vera, Pía", [c.value for c in hoja["C"]])
+
+    def test_permisos_por_cargo_y_asignatura(self):
+        self.client.force_login(self.profe_mat)  # su asignatura: ve y registra
+        r = self.client.get(reverse("evaluaciones_pendientes"))
+        self.assertEqual(len(r.context["filas"]), 1)
+        self.assertTrue(r.context["filas"][0]["editable"])
+        Perfil.objects.create(usuario=User.objects.create_user("otro", password="x"), rol=Perfil.Rol.PROFESOR)
+        self.client.force_login(User.objects.get(username="otro"))  # sin asignaturas ni tarea
+        self.assertEqual(self.client.get(reverse("evaluaciones_pendientes")).status_code, 403)
+        self.client.force_login(self.profe_len)  # profesor jefe: ve, pero no registra en Matemática
+        r = self.client.get(reverse("evaluaciones_pendientes"))
+        self.assertFalse(r.context["filas"][0]["editable"])
+        url = reverse("evaluacion_pendiente_registrar", args=[self.prueba.pk, self.est2.pk])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        # la tarea es configurable en la matriz de permisos
+        insp = User.objects.create_user("insp", password="x")
+        Perfil.objects.create(usuario=insp, rol=Perfil.Rol.INSPECTOR)
+        self.client.force_login(insp)
+        self.assertEqual(self.client.get(reverse("evaluaciones_pendientes")).status_code, 403)
+        from .models import Establecimiento
+        est = Establecimiento.actual()
+        est.permisos_tareas = {"evaluaciones_pendientes": ["DIRECTOR", "UTP", "INSPECTOR"]}
+        est.save()
+        self.assertEqual(self.client.get(reverse("evaluaciones_pendientes")).status_code, 200)
+
+    def test_ficha_del_estudiante_muestra_pendientes(self):
+        self.client.force_login(self.utp)
+        self.assertContains(self.client.get(reverse("estudiante_detalle", args=[self.est2.pk])), "Evaluaciones atrasadas <span")
+        self.assertNotContains(self.client.get(reverse("estudiante_detalle", args=[self.est.pk])), "Evaluaciones atrasadas <span")
+
+
 class InformeAvancePIETests(BaseDatos):
     """El informe de avance PIE es solo para estudiantes diagnosticados que pertenecen al programa."""
 

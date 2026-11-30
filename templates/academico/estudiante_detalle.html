@@ -69,6 +69,16 @@
       </table>
       {% else %}<p class="text-muted mb-0">Sin calificaciones.</p>{% endif %}
     </div>
+    {% if pendientes %}
+    <div class="card p-3 p-lg-4 mt-3 border-warning">
+      <h5><i class="bi bi-hourglass-split text-warning"></i> Evaluaciones atrasadas <span class="badge bg-warning text-dark">{{ pendientes|length }}</span></h5>
+      <ul class="small mb-0">{% for x in pendientes %}
+        <li>{{ x.ac.asignatura }} · <i>{{ x.ev.nombre }}</i>{% if x.ev.fecha %} ({{ x.ev.fecha|date:"d-m-Y" }}, {{ x.asistencia|lower }}){% endif %}:
+          {{ x.motivo|default:"sin motivo registrado" }}{% if x.reg.fecha_recuperacion %} · recupera el {{ x.reg.fecha_recuperacion|date:"d-m-Y" }}{% if x.vencida %} <span class="badge bg-danger">Vencida</span>{% endif %}{% endif %}
+          {% if x.editable %}<a href="{% url 'evaluacion_pendiente_registrar' x.ev.pk est.pk %}?volver={{ request.get_full_path|urlencode }}">registrar</a>{% endif %}</li>
+      {% endfor %}</ul>
+    </div>
+    {% endif %}
     {% endif %}
   </div>
 </div>

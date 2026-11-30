@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block titulo %}Evaluaciones atrasadas{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-hourglass-split text-warning"></i> Evaluaciones atrasadas</h3>
+    <div class="sub">Estudiantes sin nota en evaluaciones que su curso ya rindió, con la asistencia de ese día, el motivo y la fecha de recuperación.
+      {% if todas %}Todo el establecimiento.{% else %}Sus asignaturas y su jefatura.{% endif %}</div></div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'evaluaciones_pendientes_exportar' 'pdf' %}?{{ consulta }}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'evaluaciones_pendientes_exportar' 'xlsx' %}?{{ consulta }}"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+  </div>
+</div>
+<form class="card p-3 mb-3"><div class="row g-2 align-items-end">
+  <div class="col-6 col-md-2"><label class="form-label small mb-1" for="f-curso">Curso</label>
+    <select id="f-curso" name="curso" class="form-select form-select-sm" onchange="this.form.asignatura.value='';this.form.submit()">
+      <option value="">Todos</option>{% for c in f.cursos %}<option value="{{ c.pk }}"{% if f.curso == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.nombre_corto }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-3"><label class="form-label small mb-1" for="f-asig">Asignatura</label>
+    <select id="f-asig" name="asignatura" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">Todas</option>{% for a in f.asignaturas %}<option value="{{ a.pk }}"{% if f.asignatura == a.pk|stringformat:"s" %} selected{% endif %}>{{ a.nombre }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1" for="f-sem">Semestre</label>
+    <select id="f-sem" name="semestre" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">Año completo</option><option value="1"{% if f.semestre == "1" %} selected{% endif %}>1er semestre</option><option value="2"{% if f.semestre == "2" %} selected{% endif %}>2do semestre</option></select></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1" for="f-ver">Mostrar</label>
+    <select id="f-ver" name="ver" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="abiertas"{% if f.ver == "abiertas" %} selected{% endif %}>Todas</option>
+      <option value="sin_motivo"{% if f.ver == "sin_motivo" %} selected{% endif %}>Sin motivo registrado</option>
+      <option value="agendadas"{% if f.ver == "agendadas" %} selected{% endif %}>Con recuperación agendada</option>
+      <option value="vencidas"{% if f.ver == "vencidas" %} selected{% endif %}>Recuperación vencida</option>
+      <option value="recuperadas"{% if f.ver == "recuperadas" %} selected{% endif %}>Ya recuperadas o cerradas</option></select></div>
+  <div class="col-9 col-md-2"><label class="form-label small mb-1" for="f-q">Estudiante</label>
+    <input id="f-q" name="q" value="{{ f.q }}" class="form-control form-control-sm" placeholder="Nombre o RUT"></div>
+  <div class="col-3 col-md-1"><button class="btn btn-sm btn-primary w-100"><i class="bi bi-search"></i></button></div>
+</div></form>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ r.total }}</div><div class="small text-muted">evaluaciones sin nota · {{ r.estudiantes }} estudiante{{ r.estudiantes|pluralize }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold text-warning-emphasis">{{ r.sin_motivo }}</div><div class="small text-muted">sin motivo registrado ({{ r.ausentes }} ausentes ese día según el libro)</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold text-primary">{{ r.agendadas }}</div><div class="small text-muted">con recuperación agendada</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold text-danger">{{ r.vencidas }}</div><div class="small text-muted">con fecha de recuperación vencida · {{ r.recuperadas }} ya recuperada{{ r.recuperadas|pluralize }}</div></div></div>
+</div>
+{% if r.por_motivo and f.ver != "recuperadas" %}<div class="mb-3 small">{% for motivo, n in r.por_motivo %}<span class="badge bg-light text-dark border me-1 mb-1">{{ motivo }}: {{ n }}</span>{% endfor %}</div>{% endif %}
+{% if f.ver == "recuperadas" %}
+<div class="card p-2 p-lg-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Estudiante</th><th>Curso</th><th>Asignatura · Evaluación</th><th>Motivo</th><th>Recuperación</th><th>Resultado</th></tr></thead>
+  {% for x in recuperadas %}
+  <tr><td><a href="{% url 'estudiante_detalle' x.est.pk %}">{{ x.est }}</a></td><td class="small">{{ x.ac.curso.nombre_corto }}</td>
+    <td class="small">{{ x.ac.asignatura }} · <i>{{ x.ev.nombre }}</i></td><td class="small">{{ x.reg.get_motivo_display|default:"—" }}{% if x.reg.detalle %}<div class="text-muted">{{ x.reg.detalle }}</div>{% endif %}</td>
+    <td class="small text-nowrap">{{ x.reg.fecha_recuperacion|date:"d-m-Y"|default:"—" }}</td>
+    <td>{% if x.cerrada %}<span class="badge bg-secondary">Cerrada sin nota</span>{% else %}<span class="badge bg-success">Nota registrada</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="text-muted small p-3">Aún no hay evaluaciones recuperadas con registro de motivo.</td></tr>{% endfor %}
+</table></div></div>
+{% else %}
+<div class="card p-2 p-lg-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Estudiante</th><th>Curso</th><th>Asignatura · Evaluación</th><th class="text-nowrap">Fecha</th><th class="text-center">Días</th><th>Asistencia ese día</th><th>Motivo</th><th>Recuperación</th><th></th></tr></thead>
+  {% for x in filas %}
+  <tr{% if x.vencida %} class="table-danger"{% endif %}>
+    <td><a href="{% url 'estudiante_detalle' x.est.pk %}">{{ x.est }}</a>{% if x.est.en_pie %} <span class="badge bg-secondary-subtle text-secondary-emphasis" title="Programa de Integración">PIE</span>{% endif %}</td>
+    <td class="small">{{ x.curso.nombre_corto }}</td>
+    <td class="small"><a href="{% url 'libro_notas' x.ac.pk %}">{{ x.ac.asignatura }}</a> · <i>{{ x.ev.nombre }}</i>{% if x.ac.profesor %}<div class="text-muted">{{ x.ac.profesor.get_full_name|default:x.ac.profesor.username }}</div>{% endif %}</td>
+    <td class="small text-nowrap">{{ x.ev.fecha|date:"d-m-Y"|default:"Sin fecha" }}</td>
+    <td class="text-center small">{{ x.dias|default_if_none:"—" }}</td>
+    <td class="small">{% if x.estado_asistencia == "A" %}<span class="badge bg-danger-subtle text-danger-emphasis">Ausente</span>{% elif x.estado_asistencia == "P" or x.estado_asistencia == "T" %}<span class="badge bg-success-subtle text-success-emphasis" title="Estuvo en clases: revisar con el docente">{{ x.asistencia }}</span>{% elif x.estado_asistencia %}<span class="badge bg-warning-subtle text-warning-emphasis">{{ x.asistencia }}</span>{% else %}<span class="text-muted">Sin registro</span>{% endif %}</td>
+    <td class="small">{% if x.motivo %}{{ x.motivo }}{% if x.reg.detalle %}<div class="text-muted">{{ x.reg.detalle }}</div>{% endif %}{% else %}<span class="text-muted fst-italic">Sin registrar</span>{% endif %}</td>
+    <td class="small text-nowrap">{% if x.reg.fecha_recuperacion %}{{ x.reg.fecha_recuperacion|date:"d-m-Y" }}{% if x.vencida %} <span class="badge bg-danger">Vencida</span>{% endif %}{% else %}—{% endif %}</td>
+    <td class="text-end">{% if x.editable %}<a class="btn btn-sm btn-outline-primary text-nowrap" href="{% url 'evaluacion_pendiente_registrar' x.ev.pk x.est.pk %}?volver={{ volver|urlencode }}"><i class="bi bi-pencil-square"></i> {% if x.reg %}Editar{% else %}Registrar{% endif %}</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="9" class="text-muted small p-3">No hay evaluaciones atrasadas con estos filtros. 🎉</td></tr>{% endfor %}
+</table></div></div>
+{% endif %}
+<div class="small text-muted mt-2"><i class="bi bi-info-circle"></i> Una evaluación cuenta como aplicada cuando ya pasó su fecha y el docente registró al menos una nota. La asistencia sale de la clase del libro asociada a la evaluación o, si no hay, de la asistencia diaria del curso. Al ingresar la nota en el libro de notas, el estudiante sale de este listado.</div>
+{% endblock %}

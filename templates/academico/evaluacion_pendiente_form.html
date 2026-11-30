@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Evaluación atrasada{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="row justify-content-center"><div class="col-lg-8"><div class="card p-4">
+  <h4 class="mb-1"><i class="bi bi-hourglass-split text-warning"></i> Evaluación atrasada</h4>
+  <p class="text-muted mb-3"><a href="{% url 'estudiante_detalle' est.pk %}">{{ est }}</a> · {{ ev.asignatura_curso.curso.nombre_corto }} · {{ ev.asignatura_curso.asignatura }} · <i>{{ ev.nombre }}</i>{% if ev.fecha %} ({{ ev.fecha|date:"d-m-Y" }}){% endif %}</p>
+  {% if sugerido %}<div class="alert alert-info py-2 small"><i class="bi bi-lightbulb"></i> Motivo sugerido según el libro de clases: <b>{{ form.instance.get_motivo_display }}</b>. Corríjalo si el apoderado presentó licencia médica o justificativo.</div>{% endif %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="volver" value="{{ volver }}">
+    {{ form.non_field_errors }}
+    <div class="row">
+    {% for f in form %}
+      <div class="{% if f.name == 'detalle' %}col-12{% else %}col-md-6{% endif %} mb-3">
+        <label class="form-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}{% if f.field.required %} *{% endif %}</label>{{ f }}
+        {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}
+        {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    </div>
+    {% if reg %}<p class="small text-muted">Última actualización: {{ reg.actualizado|date:"d-m-Y H:i" }}{% if reg.registrado_por %} por {{ reg.registrado_por.get_full_name|default:reg.registrado_por.username }}{% endif %}.</p>{% endif %}
+    <button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button>
+    <a class="btn btn-link" href="{{ volver }}">Volver</a>
+    <a class="btn btn-link" href="{% url 'libro_notas' ev.asignatura_curso.pk %}"><i class="bi bi-journal-check"></i> Ir al libro de notas para ingresar la nota</a>
+  </form>
+</div></div></div>
+{% endblock %}

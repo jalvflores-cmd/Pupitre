@@ -902,6 +902,77 @@ def pdf_horarios(paginas):
                           titulo="Horario de clases", interno=True)
 
 
+# --------------------------------------------------------------------------- Evaluaciones atrasadas
+
+def _fila_pendiente(f):
+    reg = f["reg"]
+    return {
+        "curso": f["curso"].nombre_corto, "rut": f["est"].rut_formateado, "estudiante": f["est"].nombre_completo,
+        "asignatura": f["ac"].asignatura.nombre, "evaluacion": f["ev"].nombre,
+        "fecha": f"{f['ev'].fecha:%d-%m-%Y}" if f["ev"].fecha else "Sin fecha",
+        "dias": "" if f["dias"] is None else str(f["dias"]), "asistencia": f["asistencia"],
+        "motivo": f["motivo"] or "Sin registrar", "detalle": reg.detalle if reg else "",
+        "recuperacion": f"{reg.fecha_recuperacion:%d-%m-%Y}" if reg and reg.fecha_recuperacion else "",
+        "estado": (reg.get_estado_display() if reg else "Pendiente") + (" (vencida)" if f["vencida"] else ""),
+        "profesor": f["ac"].profesor.get_full_name() if f["ac"].profesor else "",
+    }
+
+
+def excel_evaluaciones_pendientes(filas, subtitulo):
+    libro = Workbook()
+    hoja = libro.active
+    hoja.title = "Evaluaciones atrasadas"
+    _xl_titulo(hoja, "Evaluaciones atrasadas de estudiantes", subtitulo)
+    claves = ["curso", "rut", "estudiante", "asignatura", "evaluacion", "fecha", "dias", "asistencia", "motivo",
+              "detalle", "recuperacion", "estado", "profesor"]
+    _xl_encabezado(hoja, 5, ["Curso", "RUT", "Estudiante", "Asignatura", "Evaluación", "Fecha evaluación",
+                             "Días de atraso", "Asistencia ese día", "Motivo", "Detalle", "Fecha de recuperación",
+                             "Estado", "Profesor(a)"])
+    for f in filas:
+        d = _fila_pendiente(f)
+        hoja.append([d[k] for k in claves])
+    for col, ancho in zip("ABCDEFGHIJKLM", (10, 14, 32, 20, 26, 14, 10, 16, 30, 40, 16, 22, 26)):
+        hoja.column_dimensions[col].width = ancho
+    return _bytes(libro)
+
+
+def pdf_evaluaciones_pendientes(filas, resumen, subtitulo):
+    """Listado para UTP: estudiantes con evaluaciones aplicadas sin nota, motivo y recuperación."""
+    historia = _membrete("Evaluaciones atrasadas de estudiantes", escape(subtitulo), decreto=False)
+    historia.append(Paragraph(
+        f"<b>{resumen['total']}</b> evaluaciones sin nota de <b>{resumen['estudiantes']}</b> estudiantes · "
+        f"{resumen['sin_motivo']} sin motivo registrado · {resumen['agendadas']} con recuperación agendada · "
+        f"{resumen['vencidas']} con fecha de recuperación vencida.", E_NORMAL))
+    historia.append(Spacer(1, 8))
+    enc = ["Curso", "Estudiante", "Asignatura · Evaluación", "Fecha", "Días", "Asistencia", "Motivo y detalle",
+           "Recupera", "Estado"]
+    datos = [[Paragraph(f"<b>{t}</b>", E_CELDA_C) for t in enc]]
+    estilo = [("GRID", (0, 0), (-1, -1), 0.5, GRIS_LINEA), ("BACKGROUND", (0, 0), (-1, 0), GRIS_FONDO),
+              ("VALIGN", (0, 0), (-1, -1), "TOP")]
+    for i, f in enumerate(filas, 1):
+        d = _fila_pendiente(f)
+        motivo = escape(d["motivo"]) + (f"<br/><i>{escape(d['detalle'])}</i>" if d["detalle"] else "")
+        datos.append([
+            Paragraph(escape(d["curso"]), E_CELDA_C),
+            Paragraph(f"{escape(d['estudiante'])}<br/><font size=7>{d['rut']}</font>", E_CELDA),
+            Paragraph(f"{escape(d['asignatura'])}<br/><i>{escape(d['evaluacion'])}</i>", E_CELDA),
+            Paragraph(d["fecha"], E_CELDA_C), Paragraph(d["dias"] or "—", E_CELDA_C),
+            Paragraph(escape(d["asistencia"]), E_CELDA_C), Paragraph(motivo, E_CELDA),
+            Paragraph(d["recuperacion"] or "—", E_CELDA_C), Paragraph(escape(d["estado"]), E_CELDA_C),
+        ])
+        if f["vencida"]:
+            estilo.append(("TEXTCOLOR", (7, i), (8, i), ROJO))
+    if len(datos) == 1:
+        datos.append([Paragraph("No hay evaluaciones atrasadas con estos filtros.", E_CELDA)] + [""] * 8)
+        estilo.append(("SPAN", (0, 1), (-1, 1)))
+    t = Table(datos, colWidths=[1.4 * cm, 4.0 * cm, 4.2 * cm, 1.8 * cm, 1.0 * cm, 1.8 * cm, 5.2 * cm, 1.8 * cm,
+                                2.7 * cm], repeatRows=1)
+    t.setStyle(TableStyle(estilo))
+    historia.append(t)
+    historia += _firmas(["Jefe(a) de UTP", "Director(a)"], ancho_total=23.9 * cm, espacio=40)
+    return _construir_pdf(historia, horizontal=True, titulo="Evaluaciones atrasadas", interno=True)
+
+
 # --------------------------------------------------------------------------- Informe de avance PIE
 
 def _edad(fecha_nac, al):

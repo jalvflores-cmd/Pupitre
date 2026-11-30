@@ -21,6 +21,7 @@ AREAS = OrderedDict([
     ("Pedagógica", [
         ("notas_ver_todas", "Ver notas, libros de clases y horarios de todos los cursos", [D, U, I, O, PIE, CI, S, AS], "curricular"),
         ("notas_editar_todas", "Ingresar y corregir notas de cualquier asignatura", [D, U], "curricular"),
+        ("evaluaciones_pendientes", "Evaluaciones atrasadas de todos los cursos: motivo (ausencia, licencia) y recuperación", [D, U], "curricular"),
         ("plan_estudios", "Plan de estudios: asignaturas, carga horaria y profesores de cada curso", [D, U], "curricular"),
         ("curriculum_editar", "Currículum: agregar o importar OA propios", [U], "curricular"),
         ("horarios_editar", "Armar y editar horarios", [D, U], "curricular"),
