@@ -59,6 +59,43 @@ RECURSOS = {
         "oas": [("ciencias", 4, 16), ("ciencias", 7, 9), ("historia", 5, 12), ("ciencias_ciudadania", 0, 5)],
         "modulo": True,
     },
+    "deriva-continental": {
+        "titulo": "Deriva continental: de Pangea a hoy",
+        "descripcion": "Los continentes se separan desde Pangea hasta su posición actual (esquema simplificado). "
+                       "Mueva el tiempo con el deslizador o deje que se anime.",
+        "oas": [("ciencias", 7, 9), ("historia", 3, 7)],
+        "modulo": True,
+    },
+    # --- Matemática ---
+    "fracciones": {
+        "titulo": "Fracciones: comparar y encontrar equivalentes",
+        "descripcion": "Dos fracciones como pizza y como barra: elija numerador y denominador, compárelas y vea "
+                       "cuándo son equivalentes (amplificar y simplificar).",
+        "oas": [("matematica", 3, 11), ("matematica", 4, 8), ("matematica", 5, 7), ("matematica", 6, 5)],
+        "modulo": True,
+    },
+    "cuerpos-geometricos": {
+        "titulo": "Cuerpos geométricos, redes y volumen",
+        "descripcion": "Cubo, paralelepípedo, prismas, pirámide, cilindro, cono y esfera: caras, aristas y vértices; "
+                       "su red desplegada y el volumen contado con cubos unidad.",
+        "oas": [("matematica", 1, 14), ("matematica", 4, 24), ("matematica", 6, 13), ("matematica", 6, 19),
+                ("matematica", 12, 4), ("e_geometria_3d", 0, 2)],
+        "modulo": True,
+    },
+    "transformaciones": {
+        "titulo": "Transformaciones isométricas",
+        "descripcion": "Traslación, reflexión y rotación de una figura en el plano cartesiano, con las coordenadas "
+                       "de cada vértice y de su imagen.",
+        "oas": [("matematica", 5, 18), ("matematica", 8, 13), ("e_geometria_3d", 0, 3)],
+        "modulo": True,
+    },
+    "pitagoras": {
+        "titulo": "Teorema de Pitágoras",
+        "descripcion": "Los cuadraditos de los cuadrados de los catetos llenan exactamente el cuadrado de la "
+                       "hipotenusa: a² + b² = c².",
+        "oas": [("matematica", 8, 12)],
+        "modulo": True,
+    },
 }
 
 _POR_OA = {}
