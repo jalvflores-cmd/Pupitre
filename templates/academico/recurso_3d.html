@@ -1,0 +1,46 @@
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ r.titulo }} · Pupitre</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+  <style>
+    @font-face{font-family:Inter;src:url("{% static 'vendor/inter/inter-latin-wght-normal.woff2' %}") format("woff2");font-weight:100 900}
+    html,body{margin:0;height:100%;overflow:hidden;background:#0b1526;color:#e8eef8;font-family:Inter,system-ui,sans-serif}
+    #escena{position:fixed;inset:0}
+    #escena canvas{display:block}
+    .barra{position:fixed;top:0;left:0;right:0;display:flex;gap:.75rem;align-items:flex-start;justify-content:space-between;padding:12px 16px;pointer-events:none;background:linear-gradient(#0b1526e6,#0b152600)}
+    .barra>*{pointer-events:auto}
+    .titulo{background:#0b1526b3;border-radius:10px;padding:6px 10px}
+    h1{font-size:1.15rem;margin:0 0 2px;font-weight:700}
+    .oas{font-size:.78rem;color:#9fb3cf}
+    .botones{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+    button{font:inherit;font-size:.82rem;border:1px solid #ffffff33;background:#ffffff14;color:#e8eef8;border-radius:8px;padding:5px 10px;cursor:pointer}
+    button:hover{background:#ffffff26}button.activo{background:#3b82f6;border-color:#3b82f6}
+    .etiqueta{position:fixed;left:0;top:0;transform:translate(-50%,-130%);font-size:.78rem;font-weight:600;white-space:nowrap;padding:2px 8px;border-radius:999px;background:#0b1526cc;border:1px solid #ffffff40;color:#fff;cursor:pointer;user-select:none;transition:opacity .3s, background .3s}
+    .etiqueta.destacada{background:#f59e0b;border-color:#f59e0b;color:#111}
+    .panel{position:fixed;left:16px;right:16px;bottom:30px;max-width:640px;margin:0 auto;padding:10px 14px;border-radius:12px;background:#0b1526d9;border:1px solid #ffffff26;font-size:.9rem;line-height:1.4;text-align:center}
+    .panel b{color:#fbbf24}
+    .pie{position:fixed;left:0;right:0;bottom:6px;text-align:center;font-size:.68rem;color:#8193ad}
+    @media (max-width:600px){h1{font-size:1rem}.panel{font-size:.82rem}}
+  </style>
+  <script type="importmap">{"imports":{"three":"{% static 'vendor/three/three.module.min.js' %}","three/addons/OrbitControls.js":"{% static 'vendor/three/OrbitControls.js' %}"}}</script>
+</head>
+<body>
+  <div id="escena"></div>
+  <div class="barra">
+    <div class="titulo">{% if not embebido %}<h1>{{ r.titulo }}</h1>{% endif %}<div class="oas">Ciencias Naturales · {{ oas|join:" · " }}</div></div>
+    <div class="botones" id="botones">
+      <button id="pausa" title="Pausar o reanudar la animación"><i class="bi bi-pause-fill"></i> Pausa</button>
+      <button id="vista" title="Volver a la vista inicial"><i class="bi bi-bullseye"></i> Vista inicial</button>
+      {% if not embebido %}<button id="completa" title="Pantalla completa"><i class="bi bi-arrows-fullscreen"></i></button>{% endif %}
+    </div>
+  </div>
+  <div class="panel" id="panel">{{ r.descripcion }}</div>
+  <div class="pie">Arrastre para girar · rueda o pellizco para acercar{% if pie %} · {{ pie }}{% endif %}</div>
+  <script type="module">
+    import { iniciar } from "{% static 'pupitre/recursos3d.js' %}";
+    iniciar("{{ slug }}", document.getElementById("escena"));
+  </script>
+</body>
+</html>

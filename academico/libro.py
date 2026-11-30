@@ -14,14 +14,15 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Count, F, Q
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_POST
 
 from django.http import JsonResponse
 
-from . import curriculo
+from . import curriculo, recursos3d
 from .forms import ClaseForm, ObjetivoForm, VisadoForm
 from .models import (
     GRADOS_CURRICULUM, AsignaturaCurso, Establecimiento, AsistenciaClase, Clase, Curso, Estudiante, Evaluacion, ObjetivoAprendizaje,
@@ -439,6 +440,20 @@ def evaluacion_unidad(request, ac_pk):
 
 
 @login_required
+@xframe_options_sameorigin
+def recurso_3d(request, slug):
+    """Escena 3D animada de un OA (se abre en una ventana dentro del currículum o a pantalla completa)."""
+    if slug not in recursos3d.RECURSOS:
+        raise Http404
+    r = recursos3d.RECURSOS[slug]
+    nombres_grado = dict(GRADOS_CURRICULUM)
+    oas = [f"{nombres_grado[g]} · OA {n}" for _, g, n in r["oas"]]
+    from .propiedad import pie
+    return render(request, "academico/recurso_3d.html", {"slug": slug, "r": r, "oas": oas, "pie": pie(),
+                                                          "embebido": request.GET.get("embebido") == "1"})
+
+
+@login_required
 def curriculum(request):
     """Catálogo de OA: oficiales precargados y los propios del establecimiento."""
     qs = ObjetivoAprendizaje.disponibles()
@@ -504,6 +519,7 @@ def curriculum(request):
         clave = f"p{oa.asignatura_propia_id}" if oa.asignatura_propia_id else oa.asignatura
         if oa.asignatura_propia_id:
             nombres[clave] = f"{oa.asignatura_propia.nombre} · {oa.asignatura_propia.get_tipo_display()}"
+        oa.recurso3d = recursos3d.para(oa)
         grupos.setdefault(clave, OrderedDict()).setdefault(oa.grado, []).append(oa)
     filtrado = bool(asig or grado or q)
     secciones = []
