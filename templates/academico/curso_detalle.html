@@ -6,13 +6,16 @@
   <div><div class="miga"><a href="{% url 'cursos' %}">Cursos</a> / {{ curso.nombre_corto }}</div><h3>{{ curso }}</h3>
     {% if curso.modalidad %}<div class="mb-1"><span class="badge {% if curso.modalidad == 'TP' %}bg-warning-subtle text-warning-emphasis{% else %}bg-info-subtle text-info-emphasis{% endif %}">{{ curso.descripcion_modalidad }}</span></div>{% endif %}
     <div class="sub">Profesor(a) jefe: {{ curso.profesor_jefe.get_full_name|default:"sin asignar" }} · {{ resumenes|length }} estudiantes · <a href="{% url 'convivencia' %}?curso={{ curso.pk }}">{{ n_anotaciones }} anotaciones</a></div></div>
-  {% if informes %}
-  <div class="d-flex gap-2"><a class="btn btn-primary btn-sm" href="{% url 'libro_curso' curso.pk %}"><i class="bi bi-journal-bookmark"></i> Libro de clases</a>
-  <div class="btn-group">
+  {% if informes or informe_pie %}
+  <div class="d-flex flex-wrap gap-2">{% if informes %}<a class="btn btn-primary btn-sm" href="{% url 'libro_curso' curso.pk %}"><i class="bi bi-journal-bookmark"></i> Libro de clases</a>{% endif %}
+  <div class="btn-group flex-wrap">
+    {% if informes %}
     <a class="btn btn-outline-primary btn-sm" href="{% url 'informe_notas_pdf' curso.pk %}"><i class="bi bi-file-pdf"></i> Informes de notas</a>
     <a class="btn btn-outline-primary btn-sm" href="{% url 'informe_final_pdf' curso.pk %}"><i class="bi bi-file-pdf"></i> Informes finales</a>
     <a class="btn btn-outline-primary btn-sm" href="{% url 'acta_final_pdf' curso.pk %}"><i class="bi bi-file-pdf"></i> Acta final</a>
-    <a class="btn btn-outline-success btn-sm" href="{% url 'informe_final_excel' curso.pk %}"><i class="bi bi-file-excel"></i> Excel final</a>
+    {% endif %}
+    {% if informe_pie %}<a class="btn btn-outline-primary btn-sm" href="{% url 'informe_pie_curso' curso.pk %}" title="Solo estudiantes con diagnóstico que pertenecen al PIE"><i class="bi bi-puzzle"></i> Informe de avance PIE{% if n_pie %} <span class="badge text-bg-primary">{{ n_pie }}</span>{% endif %}</a>{% endif %}
+    {% if informes %}<a class="btn btn-outline-success btn-sm" href="{% url 'informe_final_excel' curso.pk %}"><i class="bi bi-file-excel"></i> Excel final</a>{% endif %}
   </div></div>
   {% endif %}
 </div>

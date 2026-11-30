@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}Informe de avance PIE · {{ est }}{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><div class="miga"><a href="{% url 'curso_detalle' curso.pk %}">{{ curso.nombre_corto }}</a> / <a href="{% url 'informe_pie_curso' curso.pk %}?periodo={{ periodo }}">Informe de avance PIE</a> / {{ est }}</div>
+    <h3>Informe de avance PIE · {{ nombre_periodo }} {{ curso.anio }}</h3>
+    <div class="sub">{{ est }} · {{ est.rut_formateado }} · {{ est.get_pie_display|default:"NEE" }}{% if est.pie_diagnostico %}: {{ est.pie_diagnostico }}{% endif %}{% if est.pie_fecha_ingreso %} · en PIE desde {{ est.pie_fecha_ingreso|date:"d-m-Y" }}{% endif %}</div></div>
+</div>
+<form method="post">{% csrf_token %}
+{% if form.non_field_errors %}<div class="alert alert-danger small">{{ form.non_field_errors }}</div>{% endif %}
+<div class="card p-3 p-lg-4 mb-3">
+  <h5>Identificación</h5>
+  <div class="row g-3">
+    <div class="col-md-3">{{ form.fecha.label_tag }}{{ form.fecha }}</div>
+    <div class="col-md-4">{{ form.profesional.label_tag }}{{ form.profesional }}<div class="form-text">{{ form.profesional.help_text }}</div></div>
+    <div class="col-md-5">{{ form.equipo.label_tag }}{{ form.equipo }}<div class="form-text">{{ form.equipo.help_text }}</div></div>
+    <div class="col-12">{{ form.apoyos.label_tag }}{{ form.apoyos }}<div class="form-text">{{ form.apoyos.help_text }}</div></div>
+  </div>
+</div>
+<div class="card p-3 p-lg-4 mb-3">
+  <h5>Avances por asignatura</h5>
+  <p class="small text-muted mb-2">El promedio se toma del libro de notas ({% if periodo == "S1" %}1er semestre{% else %}anual{% endif %}). Deje en blanco las asignaturas sin apoyo PIE.</p>
+  <div class="table-responsive"><table class="table table-sm align-top">
+    <thead><tr><th style="min-width:10rem">Asignatura</th><th class="text-center">Prom.</th><th style="min-width:9rem">Nivel de logro</th><th style="min-width:14rem">Fortalezas y avances</th><th style="min-width:14rem">Aspectos a reforzar</th></tr></thead>
+    {% for f in filas %}
+    <tr><td class="small">{{ f.ac.asignatura }}</td><td class="text-center small">{{ f.prom }}</td>
+      <td><select name="logro_{{ f.ac.pk }}" class="form-select form-select-sm" aria-label="Nivel de logro en {{ f.ac.asignatura }}"><option value="">—</option>
+        {% for v, n in logros %}<option value="{{ v }}"{% if v == f.logro %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></td>
+      <td><textarea name="fort_{{ f.ac.pk }}" rows="2" class="form-control form-control-sm" aria-label="Fortalezas en {{ f.ac.asignatura }}">{{ f.fortalezas }}</textarea></td>
+      <td><textarea name="dif_{{ f.ac.pk }}" rows="2" class="form-control form-control-sm" aria-label="Aspectos a reforzar en {{ f.ac.asignatura }}">{{ f.dificultades }}</textarea></td></tr>
+    {% empty %}<tr><td colspan="5" class="small text-muted">El curso no tiene asignaturas.</td></tr>{% endfor %}
+  </table></div>
+</div>
+<div class="card p-3 p-lg-4 mb-3">
+  <h5>Desarrollo, sugerencias y observaciones</h5>
+  <div class="row g-3">
+    <div class="col-12">{{ form.otras_areas.label_tag }}{{ form.otras_areas }}<div class="form-text">{{ form.otras_areas.help_text }}</div></div>
+    <div class="col-md-6">{{ form.sugerencias_familia.label_tag }}{{ form.sugerencias_familia }}</div>
+    <div class="col-md-6">{{ form.sugerencias_docentes.label_tag }}{{ form.sugerencias_docentes }}</div>
+    <div class="col-12">{{ form.observaciones.label_tag }}{{ form.observaciones }}</div>
+    <div class="col-md-5">{{ form.proyeccion.label_tag }}{{ form.proyeccion }}</div>
+  </div>
+</div>
+<div class="d-flex gap-2 mb-4">
+  <button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button>
+  <button class="btn btn-outline-primary" name="pdf" value="1"><i class="bi bi-file-pdf"></i> Guardar y descargar PDF</button>
+  <a class="btn btn-link" href="{% url 'informe_pie_curso' curso.pk %}?periodo={{ periodo }}">Volver</a>
+</div>
+</form>
+{% endblock %}

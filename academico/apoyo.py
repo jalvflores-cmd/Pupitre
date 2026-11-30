@@ -67,10 +67,12 @@ def seguimiento(request):
     ultimas = dict(Entrevista.objects.filter(estudiante_id__in=filas).values("estudiante")
                    .annotate(u=Max("fecha")).values_list("estudiante", "u"))
     for x in filas.values():
-        if x["est"].pie:
-            x["factores"].append(("PIE", x["est"].get_pie_display(), "secondary"))
+        if x["est"].en_pie:
+            x["factores"].append(("PIE", x["est"].get_pie_display() or "En PIE", "secondary"))
+        elif x["est"].diagnosticado:
+            x["factores"].append(("NEE", f"{x['est'].get_pie_display() or 'Con diagnóstico'} (fuera del PIE)", "secondary"))
         x["ultima_entrevista"] = ultimas.get(x["est"].pk)
-        x["n_factores"] = len({f[0] for f in x["factores"] if f[0] != "PIE"})
+        x["n_factores"] = len({f[0] for f in x["factores"] if f[0] not in ("PIE", "NEE")})
     lista = sorted(filas.values(), key=lambda x: (-x["n_factores"], -x["puntaje"], str(x["est"])))
     return render(request, "academico/seguimiento.html", {
         "filas": lista, "cursos": Curso.objects.filter(anio=anio_actual()).select_related("nivel"), "curso": filtro,
@@ -81,33 +83,47 @@ def seguimiento(request):
 class PIEForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Estudiante
-        fields = ["pie", "pie_diagnostico", "pie_apoyos"]
-        widgets = {"pie_apoyos": forms.Textarea(attrs={"rows": 3})}
+        fields = ["pie", "pie_diagnostico", "en_pie", "pie_fecha_ingreso", "pie_apoyos"]
+        widgets = {"pie_apoyos": forms.Textarea(attrs={"rows": 3}),
+                   "pie_fecha_ingreso": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
+
+    def clean(self):
+        datos = super().clean()
+        if datos.get("en_pie") and not (datos.get("pie") or datos.get("pie_diagnostico")):
+            raise forms.ValidationError("Para incorporar al PIE registre el tipo de NEE o el diagnóstico.")
+        return datos
 
 
 @login_required
 @requiere("pie")
 def pie(request):
-    """Estudiantes del Programa de Integración: diagnóstico, apoyos, asistencia y alertas."""
+    """Estudiantes con diagnóstico de NEE: los que pertenecen al Programa de Integración y los que no."""
     editable = not es_solo_lectura(request.user)
     if request.method == "POST" and editable:
         est = get_object_or_404(Estudiante, pk=request.POST.get("estudiante"))
         form = PIEForm(request.POST, instance=est)
         if form.is_valid():
             form.save()
-            messages.success(request, f"Datos PIE de {est} guardados.")
-            return redirect("pie")
+            messages.success(request, f"Datos de NEE y PIE de {est} guardados.")
+        else:
+            for e in form.non_field_errors() + [m for c in form.errors.values() for m in c]:
+                messages.error(request, e)
+        return redirect("pie")
     cursos = list(Curso.objects.filter(anio=anio_actual()).select_related("nivel"))
-    estudiantes = list(Estudiante.objects.filter(activo=True).exclude(pie="").select_related("curso__nivel")
-                       .order_by("curso__nivel__orden", "curso__letra", "apellido_paterno"))
+    estudiantes = list(Estudiante.objects.filter(activo=True).filter(Q(en_pie=True) | ~Q(pie="") | ~Q(pie_diagnostico=""))
+                       .select_related("curso__nivel")
+                       .order_by("-en_pie", "curso__nivel__orden", "curso__letra", "apellido_paterno"))
     riesgo_notas = {f["est"].pk for f in bajo_rendimiento([c for c in cursos if any(e.curso_id == c.pk for e in estudiantes)])}
     ultimas = dict(Entrevista.objects.filter(estudiante__in=estudiantes).values("estudiante")
                    .annotate(u=Max("fecha")).values_list("estudiante", "u"))
     filas = [{"est": e, "riesgo_notas": e.pk in riesgo_notas, "ultima": ultimas.get(e.pk)} for e in estudiantes]
+    en_programa = [e for e in estudiantes if e.en_pie]
     return render(request, "academico/pie.html", {
         "filas": filas, "editable": editable,
-        "transitorias": sum(1 for e in estudiantes if e.pie == "TRANSITORIA"),
-        "permanentes": sum(1 for e in estudiantes if e.pie == "PERMANENTE"),
+        "n_en_pie": len(en_programa),
+        "n_fuera": sum(1 for e in estudiantes if not e.en_pie),
+        "transitorias": sum(1 for e in en_programa if e.pie == "TRANSITORIA"),
+        "permanentes": sum(1 for e in en_programa if e.pie == "PERMANENTE"),
         "todos": Estudiante.objects.filter(activo=True).select_related("curso__nivel").order_by("apellido_paterno", "nombres"),
         "opciones": Estudiante._meta.get_field("pie").choices,
     })

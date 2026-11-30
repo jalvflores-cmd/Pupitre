@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (apoyo, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
+from . import (apoyo, informe_pie, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
                resultados, views)
 
 urlpatterns = [
@@ -129,4 +129,7 @@ urlpatterns = [
     path("informes/curso/<int:pk>/final.pdf", views.informe_final_pdf, name="informe_final_pdf"),
     path("informes/curso/<int:pk>/final.xlsx", views.informe_final_excel, name="informe_final_excel"),
     path("informes/curso/<int:pk>/acta.pdf", views.acta_final_pdf, name="acta_final_pdf"),
+    path("informes/pie/curso/<int:pk>/", informe_pie.curso, name="informe_pie_curso"),
+    path("informes/pie/curso/<int:pk>/avance.pdf", informe_pie.pdf, name="informe_pie_pdf"),
+    path("informes/pie/estudiante/<int:est_pk>/<str:periodo>/", informe_pie.editar, name="informe_pie_editar"),
 ]

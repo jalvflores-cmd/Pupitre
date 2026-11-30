@@ -12,7 +12,7 @@ from openpyxl import Workbook, load_workbook
 from . import importacion
 from .calculos import promedio_ponderado, redondear, situacion_final
 from .models import (
-    Anotacion, Asignatura, AsignaturaCurso, Calificacion, Curso, Estudiante, Evaluacion, Nivel, Perfil,
+    Anotacion, Asignatura, AsignaturaCurso, Calificacion, Curso, Estudiante, Evaluacion, InformeAvancePIE, Nivel, Perfil,
 )
 from .rut import calcular_dv, formatear_rut, normalizar_rut, rut_es_valido
 
@@ -2135,3 +2135,72 @@ class InicioPersonalizadoTests(BaseDatos):
         with mock.patch("academico.noticias._descargar") as descarga:
             self.assertNotContains(self.client.get(reverse("noticias")), "p-noticias-cinta")
         descarga.assert_not_called()
+
+
+class InformeAvancePIETests(BaseDatos):
+    """El informe de avance PIE es solo para estudiantes diagnosticados que pertenecen al programa."""
+
+    def setUp(self):
+        from .models import Estudiante as E
+        self.pie_user = User.objects.create_user("coord-pie", password="x")
+        Perfil.objects.create(usuario=self.pie_user, rol=Perfil.Rol.PIE)
+        E.objects.filter(pk=self.est.pk).update(pie="TRANSITORIA", pie_diagnostico="Trastorno específico del lenguaje",
+                                                en_pie=True)
+        # diagnosticado(a) fuera del programa: no debe recibir informe
+        self.fuera = E.objects.create(rut="9.876.543-3", nombres="Pía", apellido_paterno="Rojas", curso=self.curso,
+                                      pie="PERMANENTE", pie_diagnostico="TEA", en_pie=False)
+
+    def _pdf_texto(self, r):
+        from pypdf import PdfReader
+        return "".join(p.extract_text() for p in PdfReader(BytesIO(r.content)).pages)
+
+    def test_solo_diagnosticados_en_pie(self):
+        self.client.force_login(self.pie_user)
+        r = self.client.get(reverse("informe_pie_curso", args=[self.curso.pk]))
+        self.assertContains(r, "Pérez")
+        self.assertNotContains(r, "Rojas")
+        self.assertContains(r, "no pertenece")
+        r = self.client.get(reverse("informe_pie_pdf", args=[self.curso.pk]) + "?periodo=S1")
+        self.assertEqual(r.status_code, 200)
+        texto = self._pdf_texto(r)
+        self.assertIn("PÉREZ", texto)
+        self.assertNotIn("ROJAS", texto)
+        self.assertIn("Propiedad de Javier Álvarez Flores", texto)
+        self.assertEqual(self.client.get(reverse("informe_pie_pdf", args=[self.curso.pk])
+                                         + f"?estudiante={self.fuera.pk}").status_code, 404)
+        r = self.client.get(reverse("informe_pie_editar", args=[self.fuera.pk, "S1"]))
+        self.assertRedirects(r, reverse("informe_pie_curso", args=[self.curso.pk]))
+
+    def test_completar_y_descargar(self):
+        self.client.force_login(self.pie_user)
+        url = reverse("informe_pie_editar", args=[self.est.pk, "S1"])
+        self.assertContains(self.client.get(url), "6,0")  # promedio de Matemática del libro de notas
+        self.client.post(url, {"fecha": "2026-07-10", "profesional": "Educadora diferencial", "apoyos": "Aula de recursos",
+                               f"logro_{self.mat.pk}": "ED", f"fort_{self.mat.pk}": "Resuelve sumas con apoyo concreto",
+                               "observaciones": "Buen avance", "proyeccion": "CONTINUA"})
+        inf = InformeAvancePIE.objects.get(estudiante=self.est, periodo="S1")
+        self.assertEqual(inf.avances[str(self.mat.pk)]["logro"], "ED")
+        texto = self._pdf_texto(self.client.get(reverse("informe_pie_pdf", args=[self.curso.pk])
+                                                + f"?periodo=S1&estudiante={self.est.pk}"))
+        self.assertIn("Resuelve sumas", texto)
+        self.assertIn("En desarrollo", texto)
+
+    def test_permisos_por_cargo(self):
+        r_curso = reverse("informe_pie_curso", args=[self.curso.pk])
+        for u in (self.director, self.utp, self.profe_len):  # profe_len es profesor(a) jefe del curso
+            self.client.force_login(u)
+            self.assertEqual(self.client.get(r_curso).status_code, 200, u.username)
+            self.assertContains(self.client.get(reverse("curso_detalle", args=[self.curso.pk])), "Informe de avance PIE")
+        self.client.force_login(self.profe_mat)  # profesor(a) de asignatura, no jefe
+        self.assertEqual(self.client.get(r_curso).status_code, 403)
+        self.assertEqual(self.client.get(reverse("informe_pie_pdf", args=[self.curso.pk])).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("curso_detalle", args=[self.curso.pk])), "Informe de avance PIE")
+
+    def test_ficha_distingue_diagnostico_y_pie(self):
+        self.client.force_login(self.pie_user)
+        self.assertContains(self.client.get(reverse("estudiante_detalle", args=[self.fuera.pk])), "no pertenece al PIE")
+        self.assertContains(self.client.get(reverse("estudiante_detalle", args=[self.est.pk])), "pertenece al PIE")
+        # no se puede marcar en PIE sin diagnóstico
+        self.client.post(reverse("pie"), {"estudiante": self.est_b.pk, "en_pie": "1"})
+        self.est_b.refresh_from_db()
+        self.assertFalse(self.est_b.en_pie)
