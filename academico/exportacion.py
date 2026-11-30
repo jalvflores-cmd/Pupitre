@@ -971,3 +971,119 @@ def pdf_evaluaciones_pendientes(filas, resumen, subtitulo):
     historia.append(t)
     historia += _firmas(["Jefe(a) de UTP", "Director(a)"], ancho_total=23.9 * cm, espacio=40)
     return _construir_pdf(historia, horizontal=True, titulo="Evaluaciones atrasadas", interno=True)
+
+
+# --------------------------------------------------------------------------- Informe de avance PIE
+
+def _edad(fecha_nac, al):
+    if not fecha_nac:
+        return ""
+    anios = al.year - fecha_nac.year - ((al.month, al.day) < (fecha_nac.month, fecha_nac.day))
+    meses = (al.month - fecha_nac.month - (al.day < fecha_nac.day)) % 12
+    return f"{anios} años {meses} meses"
+
+
+def pdf_informe_avance_pie(curso, estudiantes, periodo, informes):
+    """Informe de avance del Programa de Integración Escolar, una sección por estudiante.
+
+    informes: {estudiante_id: InformeAvancePIE}. Un estudiante sin informe sale como formato para completar a mano.
+    Las notas y la asistencia se toman de la plataforma; diagnóstico y avances, de lo que registró el equipo PIE.
+    """
+    from .calculos import usa_conceptos
+    from .models import InformeAvancePIE
+
+    nombre_periodo = dict(InformeAvancePIE.Periodo.choices)[periodo]
+    est_inst = Establecimiento.actual()
+    _, _, resumenes = resumen_curso(curso, None, estudiantes)
+    conceptos = usa_conceptos(curso)
+    fmt = (lambda v: concepto(v) if v is not None else "") if conceptos else formato_nota
+    jefe = curso.profesor_jefe.get_full_name() if curso.profesor_jefe else ""
+    logros = dict(InformeAvancePIE.Logro.choices)
+    historia = []
+    for i, r in enumerate(resumenes):
+        e = r.estudiante
+        inf = informes.get(e.pk)
+        if i:
+            historia.append(PageBreak())
+        historia += _membrete("Informe de avance PIE",
+                              f"Programa de Integración Escolar · {nombre_periodo} {curso.anio} · Documento confidencial",
+                              decreto=False)
+        fecha = inf.fecha if inf else None
+        linea = "_" * 24
+        historia.append(_tabla_datos([
+            ("Estudiante", escape(_nombre_mayus(e)), "RUN", e.rut_formateado),
+            ("Curso", escape(" · ".join(x for x in (curso.nombre_corto, _tipo_ensenanza(curso.nivel, curso)) if x)),
+             "Profesor(a) jefe", escape(jefe) or "—"),
+            ("Fecha de nacimiento", (f"{e.fecha_nacimiento:%d-%m-%Y}" if e.fecha_nacimiento else "—"),
+             "Edad", _edad(e.fecha_nacimiento, fecha or timezone.localdate()) or "—"),
+            ("Tipo de NEE", e.get_pie_display() or "—", "Ingreso al PIE",
+             f"{e.pie_fecha_ingreso:%d-%m-%Y}" if e.pie_fecha_ingreso else "—"),
+            ("Diagnóstico", escape(e.pie_diagnostico) or "—", "Asistencia anual", _asistencia_txt(e)),
+            ("Profesional responsable", escape(inf.profesional) if inf and inf.profesional else linea,
+             "Fecha del informe", f"{fecha:%d-%m-%Y}" if fecha else "____ / ____ / ________"),
+        ], [3.4 * cm, 5.4 * cm, 3 * cm, 5.2 * cm]))
+        if inf and inf.equipo:
+            historia.append(Spacer(1, 3))
+            historia.append(Paragraph(f"<b>Equipo de aula:</b> {escape(inf.equipo)}", E_CELDA))
+        historia.append(Spacer(1, 8))
+        historia += _seccion("1. Apoyos entregados en el período (modalidad, horas y adecuaciones)",
+                             (inf.apoyos if inf else None), 3)
+
+        # 2. Avances por asignatura
+        col_prom = "Prom. 1er sem." if periodo == "S1" else "Prom. anual"
+        datos = [[Paragraph(f"<b>{t}</b>", E_CELDA) for t in
+                  ("Asignatura", col_prom, "Nivel de logro", "Fortalezas y avances", "Aspectos a reforzar")]]
+        avances = (inf.avances or {}) if inf else {}
+        for pa in r.asignaturas:
+            if not pa.aplica:
+                continue
+            ac = pa.asignatura_curso
+            a = avances.get(str(ac.pk), {})
+            prom = pa.s1 if periodo == "S1" else pa.final
+            datos.append([Paragraph(escape(str(ac.asignatura)), E_CELDA), fmt(prom) or "—",
+                          Paragraph(escape(logros.get(a.get("logro", ""), "")), E_CELDA),
+                          Paragraph(_texto(a.get("fortalezas", "")), E_CELDA),
+                          Paragraph(_texto(a.get("dificultades", "")), E_CELDA)])
+        t = Table(datos, colWidths=[3.6 * cm, 1.7 * cm, 2.3 * cm, 4.7 * cm, 4.7 * cm], repeatRows=1)
+        estilo = _estilo_oficial(datos, 1)
+        estilo.add("ALIGN", (2, 0), (-1, -1), "LEFT")
+        estilo.add("VALIGN", (0, 0), (-1, -1), "TOP")
+        if not inf:
+            for f in range(1, len(datos)):
+                estilo.add("BOTTOMPADDING", (0, f), (-1, f), 14)
+        t.setStyle(estilo)
+        historia.append(Paragraph("<b>2. Avances por asignatura</b>", E_CELDA))
+        historia.append(Spacer(1, 3))
+        historia += [t, Spacer(1, 2)]
+        historia.append(Paragraph("Nivel de logro: " + " · ".join(logros.values())
+                                  + ". Los promedios se toman del libro de notas de la plataforma.", E_MINI))
+        historia.append(Spacer(1, 7))
+        historia += _seccion("3. Otras áreas del desarrollo (comunicación, socioemocional, autonomía, otras)",
+                             (inf.otras_areas if inf else None), 3)
+        historia += _seccion("4. Sugerencias a la familia", (inf.sugerencias_familia if inf else None), 3)
+        historia += _seccion("5. Sugerencias al equipo docente", (inf.sugerencias_docentes if inf else None), 3)
+        historia += _seccion("6. Observaciones del equipo PIE", (inf.observaciones if inf else None), 3)
+        marcas = "    ".join(("[X] " if inf and inf.proyeccion == v else "[  ] ") + n
+                             for v, n in InformeAvancePIE.Proyeccion.choices)
+        historia.append(Paragraph(f"<b>Proyección:</b> {marcas}", E_CELDA))
+        historia.append(Spacer(1, 6))
+        historia.append(Paragraph(
+            "Documento confidencial del Programa de Integración Escolar (Decreto N° 170 de 2009 y Decreto N° 83 de 2015, "
+            "Mineduc). Contiene datos sensibles del estudiante (Ley N° 19.628). Uso exclusivo del establecimiento y la familia.",
+            E_MINI))
+        profesional = escape(inf.profesional) + "<br/>" if inf and inf.profesional else ""
+        firmas = Table([[Paragraph(f"_______________________________<br/>{profesional}Profesional responsable PIE", E_FIRMA),
+                         Paragraph(f"_______________________________<br/>{escape(jefe) + '<br/>' if jefe else ''}Profesor(a) jefe", E_FIRMA)],
+                        [Paragraph("_______________________________<br/>Coordinador(a) PIE", E_FIRMA),
+                         Paragraph("_______________________________<br/>Apoderado(a)", E_FIRMA)]],
+                       colWidths=[8.5 * cm, 8.5 * cm])
+        firmas.setStyle(TableStyle([("TOPPADDING", (0, 1), (-1, 1), 26)]))
+        historia += [Spacer(1, 30), KeepTogether([firmas])]
+        historia.append(Spacer(1, 6))
+        lugar = f"{escape(est_inst.comuna)}, " if est_inst.comuna else ""
+        historia.append(Paragraph(f"{lugar}{_fecha_larga(fecha) if fecha else '____ de ______________ de ________'}.",
+                                  ParagraphStyle("f", parent=E_NORMAL, alignment=2)))
+    if not historia:
+        historia = _membrete("Informe de avance PIE", decreto=False) + [
+            Paragraph("No hay estudiantes con diagnóstico que pertenezcan al PIE en este curso.", E_NORMAL)]
+    return _construir_pdf(historia, titulo="Informe de avance PIE", interno=True)

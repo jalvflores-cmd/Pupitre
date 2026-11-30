@@ -46,7 +46,11 @@
     </div>
   </div>
   <div class="col-lg-8">
-    {% if sensibles and est.pie %}<div class="alert alert-info small py-2"><i class="bi bi-puzzle"></i> <b>PIE · {{ est.get_pie_display }}</b>{% if est.pie_diagnostico %}: {{ est.pie_diagnostico }}{% endif %}{% if est.pie_apoyos %}<div>{{ est.pie_apoyos }}</div>{% endif %}</div>{% endif %}
+    {% if sensibles and est.diagnosticado or sensibles and est.en_pie %}<div class="alert alert-info small py-2"><i class="bi bi-puzzle"></i>
+      <b>Diagnóstico:</b> {{ est.get_pie_display|default:"NEE" }}{% if est.pie_diagnostico %} · {{ est.pie_diagnostico }}{% endif %}
+      · <b>Programa de Integración:</b> {% if est.en_pie %}pertenece al PIE{% if est.pie_fecha_ingreso %} desde {{ est.pie_fecha_ingreso|date:"d-m-Y" }}{% endif %}{% else %}no pertenece al PIE{% endif %}
+      {% if est.pie_apoyos %}<div>{{ est.pie_apoyos }}</div>{% endif %}
+      {% if informe_pie %}<div class="mt-1"><a href="{% url 'informe_pie_editar' est.pk periodo_pie %}"><i class="bi bi-pencil"></i> Informe de avance PIE</a> · <a href="{% url 'informe_pie_pdf' est.curso_id %}?periodo={{ periodo_pie }}&estudiante={{ est.pk }}"><i class="bi bi-file-pdf"></i> PDF</a></div>{% endif %}</div>{% endif %}
     {% if ve_notas %}
     <div class="card p-3 p-lg-4">
       <h5>Calificaciones</h5>

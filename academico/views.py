@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
+from .informe_pie import estudiantes_con_informe, periodo_por_defecto, puede_informe_pie
 from . import exportacion, importacion
 from .calculos import resumen_curso, usa_conceptos
 from .convivencia_docs import FORMATOS as FORMATOS_CONVIVENCIA, POR_PROTOCOLO, PROTOCOLOS as PROTOCOLOS_CONVIVENCIA
@@ -108,6 +109,8 @@ def curso_detalle(request, pk):
         "form_agregar": AgregarAsignaturaCursoForm(curso=curso, profesores=_profesores()) if gestion else None,
         "profesores": _profesores() if gestion else None,
         "informes": puede_ver_informe_curso(request.user, curso),
+        "informe_pie": puede_informe_pie(request.user, curso),
+        "n_pie": len(estudiantes_con_informe(curso)),
         "n_anotaciones": Anotacion.objects.filter(estudiante__curso=curso).count(),
     })
 
@@ -250,6 +253,8 @@ def estudiante_detalle(request, pk):
             x["editable"] = puede_registrar(request.user, x["ac"])
     return render(request, "academico/estudiante_detalle.html", {
         "est": est, "resumen": resumen, "informes": informes,
+        "informe_pie": bool(est.curso and est.con_informe_pie and puede_informe_pie(request.user, est.curso)),
+        "periodo_pie": periodo_por_defecto(),
         "ve_notas": bool(est.curso and (puede(request.user, "notas_ver_todas") or est.curso.profesor_jefe_id == request.user.id
                                         or est.curso.asignaturas_curso.filter(profesor=request.user).exists())),
         "conceptos": usa_conceptos(est.curso) if est.curso_id else False,

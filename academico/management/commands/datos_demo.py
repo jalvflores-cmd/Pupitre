@@ -203,8 +203,11 @@ class Command(BaseCommand):
             for i, est in enumerate(Estudiante.objects.filter(rut__regex=r"^21[0-9]{6}-[0-9K]$",
                                                                  curso__nivel__nombre__contains="Básico")[:12:3]):
                 est.pie, est.pie_diagnostico = diagnosticos[i % len(diagnosticos)]
-                est.pie_apoyos = "Apoyo en aula de recursos 3 horas semanales y co-docencia en Lenguaje."
-                est.save(update_fields=["pie", "pie_diagnostico", "pie_apoyos"])
+                est.en_pie = i != 3  # el último tiene diagnóstico pero no está en el programa
+                est.pie_fecha_ingreso = date(anio, 3, 15) if est.en_pie else None
+                est.pie_apoyos = ("Apoyo en aula de recursos 3 horas semanales y co-docencia en Lenguaje."
+                                  if est.en_pie else "")
+                est.save(update_fields=["pie", "pie_diagnostico", "en_pie", "pie_fecha_ingreso", "pie_apoyos"])
         # Solo estudiantes ficticios de la demo (RUT 21.xxx.xxx); nunca se inventa el credo de estudiantes reales
         for est in Estudiante.objects.filter(religion="", rut__regex=r"^21[0-9]{6}-[0-9K]$"):
             est.religion = random.choices([Religion.CATOLICA, Religion.EVANGELICA, Religion.NO_OPTA], [65, 25, 10])[0]

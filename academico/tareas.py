@@ -36,6 +36,7 @@ AREAS = OrderedDict([
         ("datos_sensibles", "Ver datos sensibles y registrar entrevistas", [D, U, I, C, O, PS, PIE], "curricular"),
         ("solicitudes_resolver", "Resolver solicitudes de cambio de datos", [D, U, SE], "curricular"),
         ("pie", "Programa de Integración (PIE): estudiantes, diagnósticos y apoyos", [D, U, PIE], "curricular"),
+        ("informe_pie", "Informe de avance PIE: completar y descargar (el profesor(a) jefe lo tiene en su curso)", [D, U, PIE], "curricular"),
         ("prioritarios", "Estudiantes prioritarios y preferentes (SEP)", [D, SEP], "sep"),
     ]),
     ("Convivencia y apoyo", [
@@ -71,7 +72,7 @@ RUTAS = {
 }
 RUTAS_DOCENTE = {"/cursos/": "notas_ver_todas", "/notas/": "notas_ver_todas", "/libro/": "notas_ver_todas",
                  "/clases/": "notas_ver_todas", "/evaluaciones/": "notas_ver_todas", "/horarios/": "notas_ver_todas",
-                 "/informes/": "informes_todos"}
+                 "/informes/": "informes_todos", "/informes/pie/": "informe_pie"}
 
 
 def roles_de(est, codigo):
