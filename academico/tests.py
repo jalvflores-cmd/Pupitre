@@ -1338,6 +1338,66 @@ class AsistenteCalendarioTests(BaseDatos):
         self.assertNotContains(r, "Llamar apoderado")
         self.assertContains(r, "Glorias Navales")  # feriado fijo del 21 de mayo
 
+    def test_destinatarios_y_jerarquia(self):
+        """Primero se elige el destinatario; cada cargo convoca a su nivel y a los inferiores, nunca hacia arriba."""
+        from .models import Establecimiento, EventoCalendario, Sostenedor
+        est = Establecimiento.actual()
+        est.sostenedor = Sostenedor.objects.create(nombre="Corporación")
+        est.save()
+        sost = User.objects.create_user("sost", password="x")
+        Perfil.objects.create(usuario=sost, rol=Perfil.Rol.SOSTENEDOR, sostenedor=est.sostenedor)
+        # el director no ve ni puede marcar al sostenedor
+        self.client.force_login(self.director)
+        r = self.client.get(reverse("calendario"))
+        self.assertContains(r, 'value="DIRECTOR"')
+        self.assertNotContains(r, 'value="SOSTENEDOR"')
+        self.client.post(reverse("calendario"), {"titulo": "Reunión con sostenedor", "tipo": "REUNION",
+                                                 "fecha": "2026-05-07", "destinatario": "FUNCIONARIOS",
+                                                 "roles": ["SOSTENEDOR", "UTP"]})
+        self.assertFalse(EventoCalendario.todos.filter(titulo="Reunión con sostenedor").exists())
+        # sin marcar = todos los cargos que puede convocar (sin el sostenedor)
+        self.client.post(reverse("calendario"), {"titulo": "Consejo general", "tipo": "CONSEJO", "fecha": "2026-05-07",
+                                                 "destinatario": "FUNCIONARIOS", "alcance": "CURSO"})
+        consejo = EventoCalendario.todos.get(titulo="Consejo general")
+        self.assertEqual(consejo.alcance, "ESTABLECIMIENTO")
+        self.assertIn("PROFESOR", consejo.roles)
+        self.assertIn("DIRECTOR", consejo.roles)
+        self.assertNotIn("SOSTENEDOR", consejo.roles)
+        # para estudiantes: no lleva cargos aunque vengan marcados
+        self.client.post(reverse("calendario"), {"titulo": "Salida al museo", "tipo": "ACTIVIDAD", "fecha": "2026-05-08",
+                                                 "destinatario": "ESTUDIANTES", "alcance": "CURSO",
+                                                 "curso": self.curso.pk, "roles": ["UTP"]})
+        salida = EventoCalendario.todos.get(titulo="Salida al museo")
+        self.assertEqual((salida.alcance, salida.roles, salida.curso), ("CURSO", [], self.curso))
+        # la UTP no convoca a la dirección
+        self.client.force_login(self.utp)
+        self.assertNotContains(self.client.get(reverse("calendario")), 'value="DIRECTOR"')
+        self.client.post(reverse("calendario"), {"titulo": "Citación", "tipo": "REUNION", "fecha": "2026-05-07",
+                                                 "destinatario": "FUNCIONARIOS", "roles": ["DIRECTOR"]})
+        self.assertFalse(EventoCalendario.todos.filter(titulo="Citación").exists())
+        # ni elimina lo que publicó la dirección
+        self.client.post(reverse("evento_eliminar", args=[consejo.pk]))
+        self.assertTrue(EventoCalendario.todos.filter(pk=consejo.pk).exists())
+        # un profesor no publica para funcionarios
+        self.client.force_login(self.profe_mat)
+        self.assertNotContains(self.client.get(reverse("calendario")), 'value="FUNCIONARIOS"')
+        self.client.post(reverse("calendario"), {"titulo": "Convoco a UTP", "tipo": "REUNION", "fecha": "2026-05-07",
+                                                 "destinatario": "FUNCIONARIOS", "roles": ["PROFESOR"]})
+        self.assertFalse(EventoCalendario.todos.filter(titulo="Convoco a UTP").exists())
+        # el sostenedor sí convoca a la dirección y solo ve lo que lo convoca
+        self.client.force_login(sost)
+        r = self.client.get(reverse("calendario") + "?mes=2026-05")
+        self.assertContains(r, 'value="SOSTENEDOR"')
+        self.assertNotContains(r, "Consejo general")
+        self.client.post(reverse("calendario"), {"titulo": "Reunión de directores", "tipo": "REUNION",
+                                                 "fecha": "2026-05-12", "destinatario": "FUNCIONARIOS",
+                                                 "roles": ["DIRECTOR"]})
+        self.assertEqual(EventoCalendario.todos.get(titulo="Reunión de directores").roles, ["DIRECTOR"])
+        self.client.force_login(self.director)
+        r = self.client.get(reverse("calendario") + "?mes=2026-05")
+        self.assertContains(r, "Reunión de directores")
+        self.assertContains(r, "(para: Dirección)")
+
     def test_avisos_del_docente(self):
         from .asistente import calcular
         from .models import EventoCalendario

@@ -23,21 +23,61 @@ FERIADOS_FIJOS = {(1, 1): "Año Nuevo", (5, 1): "Día del Trabajo", (5, 21): "D�
                   (7, 16): "Virgen del Carmen", (8, 15): "Asunción de la Virgen", (9, 18): "Independencia Nacional",
                   (9, 19): "Glorias del Ejército", (11, 1): "Todos los Santos", (12, 8): "Inmaculada Concepción",
                   (12, 25): "Navidad"}
-ROLES_DESTINO = [(Perfil.Rol.DIRECTOR, "Dirección"), (Perfil.Rol.UTP, "UTP"), (Perfil.Rol.INSPECTOR, "Inspectoría"),
-                 (Perfil.Rol.CONVIVENCIA, "Convivencia"), (Perfil.Rol.ORIENTADOR, "Orientación"),
-                 (Perfil.Rol.DUPLA, "Dupla psicosocial"), (Perfil.Rol.PIE, "PIE"), (Perfil.Rol.SEP, "SEP"),
-                 (Perfil.Rol.CICLO, "Coordinación de ciclo"), (Perfil.Rol.SECRETARIA, "Secretaría"),
-                 (Perfil.Rol.PROFESOR, "Profesores"), (Perfil.Rol.EDUCADORA, "Educadoras de párvulos"),
-                 (Perfil.Rol.SOSTENEDOR, "Sostenedor")]
+# Jerarquía para avisos y convocatorias: cada cargo publica para su nivel y los inferiores, nunca hacia arriba.
+# (nivel, nombre del nivel, [(cargo, nombre como destinatario)])
+JERARQUIA = [
+    (5, "Sostenedor", [(Perfil.Rol.SOSTENEDOR, "Sostenedor")]),
+    (4, "Dirección", [(Perfil.Rol.DIRECTOR, "Dirección")]),
+    (3, "Equipo directivo", [(Perfil.Rol.UTP, "UTP"), (Perfil.Rol.INSPECTOR, "Inspectoría general")]),
+    (2, "Coordinaciones", [(Perfil.Rol.CONVIVENCIA, "Convivencia"), (Perfil.Rol.ORIENTADOR, "Orientación"),
+                           (Perfil.Rol.PIE, "PIE"), (Perfil.Rol.SEP, "SEP"),
+                           (Perfil.Rol.CICLO, "Coordinación de ciclo")]),
+    (1, "Funcionarios", [(Perfil.Rol.PROFESOR, "Profesores"), (Perfil.Rol.EDUCADORA, "Educadoras de párvulos"),
+                         (Perfil.Rol.DUPLA, "Dupla psicosocial"), (Perfil.Rol.SECRETARIA, "Secretaría")]),
+]
+ROLES_DESTINO = [par for _, _, cargos in JERARQUIA for par in cargos]
+NIVEL_CARGO = {cargo: nivel for nivel, _, cargos in JERARQUIA for cargo, _ in cargos}
+NIVEL_CARGO.update({Perfil.Rol.SUPERADMIN: 6, Perfil.Rol.ADMIN_SOSTENEDOR: 1, Perfil.Rol.ADMIN: 1})
+NOMBRE_DESTINO = dict(ROLES_DESTINO)
+
+
+def nivel_jerarquico(user):
+    if user.is_superuser:
+        return 6
+    return NIVEL_CARGO.get(rol_de(user), 1)
+
+
+def roles_convocables(user):
+    """Cargos a los que el usuario puede dirigir avisos o convocar: su nivel y los inferiores."""
+    tope = nivel_jerarquico(user)
+    return [(c, n) for c, n in ROLES_DESTINO if NIVEL_CARGO[c] <= tope]
+
+
 COLORES = {"REUNION": "primary", "CONSEJO": "primary", "APODERADOS": "info", "PLAZO": "danger", "EVALUACION": "warning",
            "ACTIVIDAD": "success", "FERIADO": "secondary", "RECORDATORIO": "dark"}
 
 
-def publica_eventos(user):
-    """Cargos con la tarea «calendario institucional» (por defecto Dirección, UTP e Inspectoría) publican eventos
-    para todo el establecimiento y ven el calendario completo de niveles, cursos y aulas."""
+def ve_calendario_completo(user):
+    """Cargos con la tarea «calendario institucional» (por defecto Dirección, UTP e Inspectoría): publican avisos
+    para funcionarios y para todo el establecimiento, y ven el calendario completo de niveles, cursos y aulas."""
     from .tareas import puede
     return puede(user, "calendario_institucional")
+
+
+def publica_eventos(user):
+    """Publica avisos y convocatorias: los cargos con calendario institucional y el sostenedor (que, aunque solo
+    consulta el resto de la plataforma, puede convocar a la dirección y al personal de sus establecimientos)."""
+    return ve_calendario_completo(user) or rol_de(user) == Perfil.Rol.SOSTENEDOR
+
+
+def puede_eliminar(evento, user):
+    """Quien lo creó, o un cargo con calendario completo de igual o mayor nivel que quien lo creó."""
+    if evento.creado_por_id == user.id:
+        return True
+    if not ve_calendario_completo(user) or evento.privado:
+        return False
+    autor = evento.creado_por
+    return autor is None or nivel_jerarquico(autor) <= nivel_jerarquico(user)
 
 
 def cursos_del_usuario(user):
@@ -51,7 +91,11 @@ def cursos_del_usuario(user):
 def visible(evento, user, rol, completo, cursos, niveles, aulas):
     if evento.privado:
         return evento.creado_por_id == user.id
-    if completo or evento.creado_por_id == user.id:
+    if evento.creado_por_id == user.id:
+        return True
+    if rol == Perfil.Rol.SOSTENEDOR:  # al sostenedor solo le llega lo que lo convoca expresamente
+        return rol in (evento.roles or [])
+    if completo:
         return True
     if evento.alcance == "NIVEL":
         return evento.nivel_id in niveles
@@ -63,21 +107,26 @@ def visible(evento, user, rol, completo, cursos, niveles, aulas):
 
 
 ALCANCES = [("ESTABLECIMIENTO", "Todo el establecimiento"), ("NIVEL", "Un nivel"), ("CURSO", "Un curso"),
-            ("AULA", "Una asignatura de un curso (aula)")]
+            ("AULA", "Una asignatura de un curso")]
+DESTINATARIOS = [("FUNCIONARIOS", "Funcionarios (reunión, consejo o aviso al personal)"),
+                 ("ESTUDIANTES", "Estudiantes y cursos (actividad, salida, evaluación)"),
+                 ("PERSONAL", "Solo para mí (recordatorio)")]
 
 
 class EventoForm(BootstrapMixin, forms.ModelForm):
-    """Alcance: todo el establecimiento (solo cargos directivos), un nivel, un curso o una asignatura (aula)."""
-    alcance = forms.ChoiceField(label="¿Para quién?", choices=ALCANCES, required=False)
-    field_order = ["titulo", "tipo", "fecha", "hora", "alcance", "nivel", "curso", "asignatura_curso"]
-    roles = forms.MultipleChoiceField(label="Dirigido a", choices=ROLES_DESTINO, required=False,
+    """Primero se elige el destinatario: funcionarios (por cargo, según la jerarquía), estudiantes (todo el
+    establecimiento, un nivel, un curso o una asignatura) o un recordatorio personal."""
+    destinatario = forms.ChoiceField(label="¿A quién va dirigido?", choices=DESTINATARIOS, required=False)
+    alcance = forms.ChoiceField(label="¿Qué estudiantes?", choices=ALCANCES, required=False)
+    roles = forms.MultipleChoiceField(label="¿Qué funcionarios?", choices=ROLES_DESTINO, required=False,
                                       widget=forms.CheckboxSelectMultiple,
-                                      help_text="Sin marcar = toda la comunidad.")
+                                      help_text="Sin marcar = todos los cargos que usted puede convocar.")
+    field_order = ["titulo", "tipo", "fecha", "hora", "destinatario", "roles", "alcance", "nivel", "curso",
+                   "asignatura_curso", "descripcion"]
 
     class Meta:
         model = EventoCalendario
-        fields = ["titulo", "tipo", "fecha", "hora", "nivel", "curso", "asignatura_curso", "descripcion",
-                  "roles", "privado"]
+        fields = ["titulo", "tipo", "fecha", "hora", "nivel", "curso", "asignatura_curso", "descripcion"]
         widgets = {"fecha": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
                    "hora": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
                    "descripcion": forms.Textarea(attrs={"rows": 2})}
@@ -89,38 +138,73 @@ class EventoForm(BootstrapMixin, forms.ModelForm):
         if publica:
             cursos = Curso.objects.filter(anio=anio_actual()).select_related("nivel")
             aulas = AsignaturaCurso.objects.filter(curso__anio=anio_actual())
+            self.permitidos = roles_convocables(user)
+            self.fields["roles"].choices = self.permitidos
+            self.fields["destinatario"].initial = "FUNCIONARIOS"
         else:
             cursos = cursos_del_usuario(user)
             aulas = AsignaturaCurso.objects.filter(profesor=user, curso__anio=anio_actual())
-            self.fields["alcance"].choices = [("PERSONAL", "Solo para mí (recordatorio)")] + ALCANCES[1:]
-            self.fields["alcance"].initial = "PERSONAL"
-            del self.fields["roles"], self.fields["privado"]
+            self.permitidos = []
+            self.fields["destinatario"].choices = [DESTINATARIOS[2], DESTINATARIOS[1]]
+            self.fields["destinatario"].initial = "PERSONAL"
+            self.fields["alcance"].choices = ALCANCES[1:]
+            del self.fields["roles"]
         self.fields["curso"].queryset = cursos
         self.fields["nivel"].queryset = Nivel.objects.filter(cursos__in=cursos).distinct()
         self.fields["asignatura_curso"].queryset = aulas.select_related("asignatura", "curso__nivel")
         self.fields["asignatura_curso"].label_from_instance = lambda ac: f"{ac.asignatura} · {ac.curso.nombre_corto}"
-        if self.instance.pk:
-            self.fields["alcance"].initial = self.instance.alcance
         for campo in ("nivel", "curso", "asignatura_curso"):
             self.fields[campo].required = False
 
+    def _destinatario(self, datos):
+        """El elegido, o deducido de los demás campos (formularios antiguos o enviados sin él)."""
+        if datos.get("destinatario"):
+            return datos["destinatario"]
+        if datos.get("roles"):
+            return "FUNCIONARIOS"
+        if self.publica:
+            return "ESTUDIANTES"
+        return "ESTUDIANTES" if self.data.get("alcance") not in (None, "", "PERSONAL") else "PERSONAL"
+
     def clean(self):
         datos = super().clean()
-        alcance = datos.get("alcance") or ("ESTABLECIMIENTO" if self.publica else "PERSONAL")
-        datos["alcance"] = alcance
-        requerido = {"NIVEL": "nivel", "CURSO": "curso", "AULA": "asignatura_curso"}.get(alcance)
-        if requerido and not datos.get(requerido):
-            self.add_error(requerido, "Elija a quién va dirigido el evento.")
-        if alcance == "AULA" and datos.get("asignatura_curso"):
-            datos["curso"] = datos["asignatura_curso"].curso
+        destinatario = self._destinatario(datos)
+        datos["destinatario"] = destinatario
+        if destinatario == "FUNCIONARIOS":
+            if not self.publica:
+                raise forms.ValidationError("Su cargo no publica avisos para funcionarios; elija un curso o un "
+                                            "recordatorio personal.")
+            permitidos = [c for c, _ in self.permitidos]
+            elegidos = datos.get("roles") or permitidos
+            fuera = [c for c in elegidos if c not in permitidos]
+            if fuera:  # también lo valida la lista de opciones; se deja explícito por la regla jerárquica
+                self.add_error("roles", "Solo puede convocar a cargos de su nivel o inferiores.")
+            datos["roles"] = elegidos
+            datos["alcance"] = "ESTABLECIMIENTO"
+        elif destinatario == "ESTUDIANTES":
+            alcance = datos.get("alcance") or ("ESTABLECIMIENTO" if self.publica else "")
+            if alcance == "ESTABLECIMIENTO" and not self.publica:
+                self.add_error("alcance", "Los eventos de todo el establecimiento los publican los cargos directivos.")
+            if not alcance:
+                self.add_error("alcance", "Elija qué estudiantes.")
+            datos["alcance"] = alcance
+            datos["roles"] = []
+            requerido = {"NIVEL": "nivel", "CURSO": "curso", "AULA": "asignatura_curso"}.get(alcance)
+            if requerido and not datos.get(requerido):
+                self.add_error(requerido, "Elija a quién va dirigido el evento.")
+            if alcance == "AULA" and datos.get("asignatura_curso"):
+                datos["curso"] = datos["asignatura_curso"].curso
+        else:
+            datos["alcance"] = "ESTABLECIMIENTO"
+            datos["roles"] = []
         return datos
 
     def save(self, commit=True):
         evento = super().save(commit=False)
-        evento.alcance = self.cleaned_data.get("alcance") or "ESTABLECIMIENTO"
-        if evento.alcance == "PERSONAL":
-            evento.alcance = "ESTABLECIMIENTO"
-            evento.privado = True
+        evento.alcance = self.cleaned_data["alcance"]
+        evento.roles = self.cleaned_data["roles"]
+        evento.privado = self.cleaned_data["destinatario"] == "PERSONAL"
+        if evento.privado:
             evento.tipo = EventoCalendario.Tipo.RECORDATORIO
         if evento.alcance != "NIVEL":
             evento.nivel = None
@@ -138,7 +222,7 @@ class EventoForm(BootstrapMixin, forms.ModelForm):
 def eventos_visibles(user, desde, hasta):
     from .models import AsignaturaCurso
     rol = rol_de(user)
-    completo = publica_eventos(user)
+    completo = ve_calendario_completo(user)
     cursos = set() if completo else {c.pk: c for c in cursos_del_usuario(user)}
     niveles = {c.nivel_id for c in cursos.values()} if cursos else set()
     aulas = set() if completo else set(AsignaturaCurso.objects.filter(profesor=user).values_list("pk", flat=True))
@@ -154,8 +238,10 @@ def items_del_periodo(user, desde, hasta):
     for e in eventos_visibles(user, desde, hasta):
         destino = (f" · {e.nivel}" if e.alcance == "NIVEL" and e.nivel else
                    f" · {e.curso.nombre_corto}" if e.alcance in ("CURSO", "AULA") and e.curso else "")
+        para = ", ".join(NOMBRE_DESTINO.get(r, r) for r in e.roles or [])
         dias[e.fecha].append({"titulo": e.titulo + destino, "hora": e.hora, "tipo": e.get_tipo_display(),
                               "color": COLORES.get(e.tipo, "primary"), "evento": e,
+                              "para": para, "eliminable": puede_eliminar(e, user),
                               "detalle": e.descripcion})
     for ev in (Evaluacion.objects.filter(asignatura_curso__profesor=user, fecha__range=(desde, hasta))
                .select_related("asignatura_curso__asignatura", "asignatura_curso__curso__nivel")):
@@ -186,7 +272,7 @@ def calendario_vista(request):
     except ValueError:
         anio, mes = hoy.year, hoy.month
     publica = publica_eventos(request.user)
-    puede_crear = not es_solo_lectura(request.user)
+    puede_crear = publica or not es_solo_lectura(request.user)
     if request.method == "POST":
         exigir(puede_crear)
         form = EventoForm(request.POST, publica=publica, user=request.user)
@@ -208,7 +294,8 @@ def calendario_vista(request):
     siguiente = datetime.date(anio, mes, 28) + datetime.timedelta(days=7)
     return render(request, "academico/calendario.html", {
         "grilla": grilla, "mes_txt": f"{MESES[mes]} {anio}", "form": form, "publica": publica,
-        "puede_crear": puede_crear, "anterior": f"{anterior:%Y-%m}", "siguiente": f"{siguiente:%Y-%m}",
+        "puede_crear": puede_crear, "jerarquia": JERARQUIA, "mi_nivel": nivel_jerarquico(request.user),
+        "anterior": f"{anterior:%Y-%m}", "siguiente": f"{siguiente:%Y-%m}",
         "actual": f"{hoy:%Y-%m}", "proximos": proximos[:12],
         "dias_semana": ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"],
     })
@@ -218,7 +305,7 @@ def calendario_vista(request):
 @require_POST
 def evento_eliminar(request, pk):
     evento = get_object_or_404(EventoCalendario, pk=pk)
-    exigir(evento.creado_por_id == request.user.id or publica_eventos(request.user))
+    exigir(puede_eliminar(evento, request.user))
     mes = f"{evento.fecha:%Y-%m}"
     evento.delete()
     messages.success(request, "Evento eliminado del calendario.")
