@@ -1005,6 +1005,16 @@ def logo(request):
     return respuesta
 
 
+def portada(request):
+    est = getattr(request, "establecimiento", None) or Establecimiento.objects.order_by("pk").first()
+    if not est or not est.portada:
+        from django.http import Http404
+        raise Http404
+    respuesta = HttpResponse(bytes(est.portada), content_type="image/jpeg")
+    respuesta["Cache-Control"] = "max-age=86400"
+    return respuesta
+
+
 @login_required
 @requiere("configuracion")
 def configuracion(request):

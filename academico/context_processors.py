@@ -30,8 +30,15 @@ def _marca(est):
 
     color = est.color_principal or ""
     rgb = ", ".join(str(int(color[i:i + 2], 16)) for i in (1, 3, 5)) if len(color) == 7 else ""
+    acento = est.color_acento or ""
+    texto_acento = ""
+    if len(acento) == 7:  # texto oscuro o claro según la luminosidad del acento
+        r, g, b = (int(acento[i:i + 2], 16) for i in (1, 3, 5))
+        texto_acento = "#1f1a0a" if (0.299 * r + 0.587 * g + 0.114 * b) > 150 else "#ffffff"
     return {"logo_url": f"/logo.png?v={crc32(bytes(est.logo))}" if est.logo else "",
-            "color_institucional": color, "color_institucional_rgb": rgb}
+            "portada_url": f"/portada.jpg?v={crc32(bytes(est.portada))}" if est.portada else "",
+            "color_institucional": color, "color_institucional_rgb": rgb,
+            "color_acento": acento, "color_acento_texto": texto_acento}
 
 
 def rol(request):

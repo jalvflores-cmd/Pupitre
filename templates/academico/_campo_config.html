@@ -1,0 +1,10 @@
+{% if f.field.widget.input_type == "checkbox" %}
+  <div class="form-check mt-md-4">{{ f }} <label class="form-check-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label></div>
+{% else %}
+  <label class="form-label small" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>
+  {% if f.name == 'logo_archivo' and est.logo %}<div class="mb-2"><img src="{{ logo_url }}" alt="Logo actual" style="max-height:70px" class="border rounded p-1 bg-white"></div>{% endif %}
+  {% if f.name == 'portada_archivo' and est.portada %}<div class="mb-2"><img src="{{ portada_url }}" alt="Portada actual" style="max-height:90px" class="border rounded"></div>{% endif %}
+  {{ f }}
+{% endif %}
+{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}
+{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}

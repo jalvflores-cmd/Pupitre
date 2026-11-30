@@ -119,6 +119,26 @@ class Establecimiento(models.Model):
     color_principal = models.CharField(
         "color institucional", max_length=7, blank=True,
         help_text="Color del menú y los botones. Vacío = azul de Pupitre.")
+    color_acento = models.CharField(
+        "color de acento", max_length=7, blank=True,
+        help_text="Segundo color institucional: detalles del menú y botones destacados. Vacío = amarillo de Pupitre.")
+    portada = models.BinaryField("foto de portada", null=True, blank=True, editable=False)
+    lema = models.CharField("lema o sello", max_length=150, blank=True,
+                            help_text="Aparece bajo el nombre del establecimiento en la portada del inicio.")
+    mensaje_inicio = models.TextField(
+        "aviso para la comunidad", blank=True,
+        help_text="Mensaje que todos los usuarios ven en el inicio (ej.: reunión de apoderados, cambio de horario). "
+                  "Vacío = no se muestra.")
+
+    class Noticias(models.TextChoices):
+        AMBAS = "AMBAS", "Mineduc y Comunidad Escolar"
+        MINEDUC = "MINEDUC", "Solo Mineduc"
+        COMUNIDAD = "COMUNIDAD", "Solo Comunidad Escolar"
+        NINGUNA = "NINGUNA", "No mostrar noticias"
+
+    noticias = models.CharField(
+        "noticias en el inicio", max_length=10, choices=Noticias.choices, default=Noticias.AMBAS,
+        help_text="Titulares públicos del Ministerio de Educación, con enlace a la nota original.")
     pie_documentos = models.CharField(
         "texto al pie de los documentos internos", max_length=200, blank=True,
         help_text="Ej.: lema o dirección del establecimiento. Aparece en Excel y entrevistas (no en documentos oficiales).")

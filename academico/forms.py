@@ -319,21 +319,41 @@ class ConfiguracionEstablecimientoForm(BootstrapMixin, forms.ModelForm):
                                     help_text="PNG o JPG. Aparece en el menú, la pantalla de ingreso, las planillas Excel "
                                               "y las entrevistas. Los documentos oficiales Mineduc no lo llevan.")
     quitar_logo = forms.BooleanField(label="Quitar el logo actual", required=False)
+    portada_archivo = forms.ImageField(label="Foto de portada", required=False,
+                                       help_text="Opcional. Foto del establecimiento (horizontal) para la portada del "
+                                                 "inicio. Se oscurece con el color institucional para que el texto se lea.")
+    quitar_portada = forms.BooleanField(label="Quitar la foto de portada", required=False)
+
+    # Campos que se muestran en la sección «Imagen institucional e inicio» de la configuración.
+    CAMPOS_IMAGEN = ("color_principal", "color_acento", "logo_archivo", "quitar_logo", "portada_archivo",
+                     "quitar_portada", "lema", "mensaje_inicio", "noticias")
 
     class Meta:
         model = Establecimiento
         fields = ["nombre", "rbd", "direccion", "comuna", "region", "telefono", "director", "jefe_utp",
                   "resolucion_reconocimiento", "alta_concentracion", "conceptos_basica", "hora_asistencia", "asistente_ia", "color_principal",
-                  "pie_documentos"]
+                  "color_acento", "lema", "mensaje_inicio", "noticias", "pie_documentos"]
         widgets = {"color_principal": forms.TextInput(attrs={"type": "color"}),
+                   "color_acento": forms.TextInput(attrs={"type": "color"}),
+                   "mensaje_inicio": forms.Textarea(attrs={"rows": 3}),
                    "hora_asistencia": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["color_principal"].widget.attrs["class"] = "form-control form-control-color"
+        for campo in ("color_principal", "color_acento"):
+            self.fields[campo].widget.attrs["class"] = "form-control form-control-color"
         self.fields["hora_asistencia"].required = False
+        self.fields["noticias"].required = False
         if not self.instance.color_principal:
             self.initial["color_principal"] = "#24476B"
+        if not self.instance.color_acento:
+            self.initial["color_acento"] = "#F2B544"
+
+    def campos_datos(self):
+        return [f for f in self if f.name not in self.CAMPOS_IMAGEN]
+
+    def campos_imagen(self):
+        return [f for f in self if f.name in self.CAMPOS_IMAGEN]
 
     def clean_hora_asistencia(self):
         import datetime
@@ -348,12 +368,24 @@ class ConfiguracionEstablecimientoForm(BootstrapMixin, forms.ModelForm):
             raise forms.ValidationError("Color no válido.")
         return color
 
-    def clean_logo_archivo(self):
-        archivo = self.cleaned_data.get("logo_archivo")
+    def clean_noticias(self):
+        return self.cleaned_data.get("noticias") or self.instance.noticias or Establecimiento.Noticias.AMBAS
+
+    def clean_color_acento(self):
+        import re
+        color = (self.cleaned_data.get("color_acento") or "").strip()
+        if color.upper() == "#F2B544":
+            return ""
+        if color and not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            raise forms.ValidationError("Color no válido.")
+        return color
+
+    @staticmethod
+    def _imagen(archivo, nombre, tamano, formato):
         if not archivo:
             return None
         if archivo.size > 5 * 1024 * 1024:
-            raise forms.ValidationError("El logo debe pesar menos de 5 MB.")
+            raise forms.ValidationError(f"{nombre} debe pesar menos de 5 MB.")
         from io import BytesIO
 
         from PIL import Image
@@ -362,11 +394,17 @@ class ConfiguracionEstablecimientoForm(BootstrapMixin, forms.ModelForm):
             img.load()
         except Exception:
             raise forms.ValidationError("No se pudo leer la imagen. Use un archivo PNG o JPG.")
-        img = img.convert("RGBA")
-        img.thumbnail((600, 600))
+        img = img.convert("RGBA" if formato == "PNG" else "RGB")
+        img.thumbnail(tamano)
         salida = BytesIO()
-        img.save(salida, format="PNG", optimize=True)
+        img.save(salida, format=formato, optimize=True, **({"quality": 82} if formato == "JPEG" else {}))
         return salida.getvalue()
+
+    def clean_logo_archivo(self):
+        return self._imagen(self.cleaned_data.get("logo_archivo"), "El logo", (600, 600), "PNG")
+
+    def clean_portada_archivo(self):
+        return self._imagen(self.cleaned_data.get("portada_archivo"), "La foto", (1600, 900), "JPEG")
 
     def save(self, commit=True):
         est = super().save(commit=False)
@@ -374,6 +412,10 @@ class ConfiguracionEstablecimientoForm(BootstrapMixin, forms.ModelForm):
             est.logo = None
         elif self.cleaned_data.get("logo_archivo"):
             est.logo = self.cleaned_data["logo_archivo"]
+        if self.cleaned_data.get("quitar_portada"):
+            est.portada = None
+        elif self.cleaned_data.get("portada_archivo"):
+            est.portada = self.cleaned_data["portada_archivo"]
         if commit:
             est.save()
         return est
