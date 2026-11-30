@@ -2015,3 +2015,22 @@ class NuevosCargosTests(BaseDatos):
         self.est.refresh_from_db()
         self.assertEqual(self.est.sep, "PRIORITARIO")
         self.assertContains(self.client.get(reverse("estudiantes_sep")), "Prioritario(a)")
+
+
+class Recursos3DTests(BaseDatos):
+    def test_boton_junto_al_oa_y_escena(self):
+        from . import curriculo, recursos3d
+        from .models import ObjetivoAprendizaje
+        curriculo.cargar_oficiales(ObjetivoAprendizaje)
+        # cada recurso apunta a OA oficiales que existen
+        for slug, r in recursos3d.RECURSOS.items():
+            for asig, grado, num in r["oas"]:
+                oa = ObjetivoAprendizaje.objects.get(establecimiento__isnull=True, asignatura=asig, grado=grado, numero=num)
+                self.assertEqual(recursos3d.para(oa)["slug"], slug)
+        self.client.force_login(self.utp)
+        r = self.client.get(reverse("curriculum") + "?asignatura=ciencias&grado=5")
+        self.assertContains(r, reverse("recurso_3d", args=["celula"]))
+        r = self.client.get(reverse("recurso_3d", args=["celula"]) + "?embebido=1")
+        self.assertContains(r, "recursos3d.js")
+        self.assertEqual(r.headers["X-Frame-Options"], "SAMEORIGIN")
+        self.assertEqual(self.client.get(reverse("recurso_3d", args=["no-existe"])).status_code, 404)

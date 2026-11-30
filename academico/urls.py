@@ -75,6 +75,7 @@ urlpatterns = [
     path("notas/<int:ac_pk>/asistente/", libro.asistente_clase, name="asistente_clase"),
     path("notas/<int:ac_pk>/evaluacion-unidad/", libro.evaluacion_unidad, name="evaluacion_unidad"),
     path("curriculum/", libro.curriculum, name="curriculum"),
+    path("curriculum/recurso-3d/<slug:slug>/", libro.recurso_3d, name="recurso_3d"),
     path("alertas/", alertas.alertas, name="alertas"),
     path("resultados/", resultados.resultados, name="resultados"),
     path("clases/<int:pk>/", libro.clase_detalle, name="clase_detalle"),
