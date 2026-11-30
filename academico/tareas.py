@@ -35,7 +35,7 @@ AREAS = OrderedDict([
         ("datos_sensibles", "Ver datos sensibles y registrar entrevistas", [D, U, I, C, O, PS, PIE], "curricular"),
         ("solicitudes_resolver", "Resolver solicitudes de cambio de datos", [D, U, SE], "curricular"),
         ("pie", "Programa de Integración (PIE): estudiantes, diagnósticos y apoyos", [D, U, PIE], "curricular"),
-        ("prioritarios", "Estudiantes prioritarios y preferentes (SEP)", [D, U, SEP, SE], "sep"),
+        ("prioritarios", "Estudiantes prioritarios y preferentes (SEP)", [D, SEP], "sep"),
     ]),
     ("Convivencia y apoyo", [
         ("protocolos_ver", "Consultar protocolos, reglamentos y formatos de convivencia", [D, U, I, C, O, PS, PIE, CI, SE, A, P, E, S, AS], "protocolos"),
@@ -64,7 +64,7 @@ TAREAS = {codigo: {"nombre": nombre, "roles": roles, "modulo": modulo, "area": a
 # Rutas que exigen una tarea (se revisa el prefijo más largo). Las de docentes las pasa quien hace clases.
 RUTAS = {
     "/ensayos/": "ensayos", "/importar/": "importar_excel", "/resultados/": "resultados_ver",
-    "/pie/": "pie", "/convivencia/documentos/": "protocolos_ver", "/seguimiento/": "seguimiento", "/pme/revision/": "pme_revision", "/pme/": "pme_sep",
+    "/pie/": "pie", "/prioritarios/": "prioritarios", "/convivencia/documentos/": "protocolos_ver", "/seguimiento/": "seguimiento", "/pme/revision/": "pme_revision", "/pme/": "pme_sep",
     "/configuracion/": "configuracion", "/comentarios/": "comentarios", "/comentarios/enviar/": None,
     "/respaldos/": "respaldos",
 }

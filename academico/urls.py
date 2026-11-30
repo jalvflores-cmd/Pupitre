@@ -23,6 +23,7 @@ urlpatterns = [
     path("asistencia-personal/mes/", asistencia_personal.mensual, name="asistencia_personal_mes"),
     path("seguimiento/", apoyo.seguimiento, name="seguimiento"),
     path("pie/", apoyo.pie, name="pie"),
+    path("prioritarios/", apoyo.estudiantes_sep, name="estudiantes_sep"),
     path("ensayos/", ensayos.lista, name="ensayos"),
     path("ensayos/<int:pk>/", ensayos.detalle, name="ensayo_detalle"),
     path("ensayos/material/", ensayos.material, name="ensayos_material"),

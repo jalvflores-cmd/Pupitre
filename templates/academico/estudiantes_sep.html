@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Prioritarios y preferentes{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-star text-primary"></i> Estudiantes prioritarios y preferentes</h3>
+    <div class="sub">Ley SEP 20.248. Marque a los estudiantes según la nómina anual que publica el Mineduc; el % de prioritarios define la concentración del establecimiento.</div></div>
+  <div class="d-flex gap-2"><a class="btn btn-sm {% if ver != 'todos' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?">Solo SEP</a>
+    <a class="btn btn-sm {% if ver == 'todos' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?ver=todos">Todos (para marcar)</a></div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ prioritarios }}</div><div class="small text-muted">prioritarios{% if pct is not None %} · {{ pct }} % de la matrícula{% endif %}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ preferentes }}</div><div class="small text-muted">preferentes</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ total }}</div><div class="small text-muted">estudiantes activos</div></div></div>
+</div>
+<form method="post">{% csrf_token %}
+<div class="card p-2 p-lg-3"><div class="table-responsive" style="max-height:65vh"><table class="table table-sm align-middle mb-0">
+  <thead class="sticky-top bg-white"><tr>{% if editable %}<th><input type="checkbox" class="form-check-input" onclick="document.querySelectorAll('[name=estudiantes]').forEach(c => c.checked = this.checked)" aria-label="Marcar todos"></th>{% endif %}<th>Estudiante</th><th>Curso</th><th>Condición SEP</th></tr></thead>
+  {% for e in estudiantes %}
+  <tr>{% if editable %}<td><input type="checkbox" class="form-check-input" name="estudiantes" value="{{ e.pk }}" aria-label="{{ e }}"></td>{% endif %}
+    <td><a href="{% url 'estudiante_detalle' e.pk %}">{{ e }}</a></td><td class="small">{{ e.curso.nombre_corto|default:"—" }}</td>
+    <td class="small">{% if e.sep %}<span class="badge bg-{% if e.sep == 'PRIORITARIO' %}primary{% else %}info{% endif %}-subtle text-body">{{ e.get_sep_display }}</span>{% else %}—{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="text-muted small p-3">No hay estudiantes marcados. Use «Todos (para marcar)».</td></tr>{% endfor %}
+</table></div></div>
+{% if editable %}<div class="d-flex gap-2 mt-3 align-items-center"><span class="small">Marcar los seleccionados como:</span>
+  <button name="sep" value="PRIORITARIO" class="btn btn-sm btn-primary">Prioritario(a)</button>
+  <button name="sep" value="PREFERENTE" class="btn btn-sm btn-outline-primary">Preferente</button>
+  <button name="sep" value="" class="btn btn-sm btn-outline-secondary">Quitar</button></div>{% endif %}
+</form>
+{% endblock %}

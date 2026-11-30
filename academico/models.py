@@ -414,6 +414,9 @@ class Estudiante(DeEstablecimiento):
         ("TRANSITORIA", "NEE transitoria"), ("PERMANENTE", "NEE permanente")])
     pie_diagnostico = models.CharField("diagnóstico PIE", max_length=200, blank=True)
     pie_apoyos = models.TextField("apoyos y adecuaciones PIE", blank=True)
+    # Ley SEP 20.248 (lo registra Dirección o el encargado(a) SEP según la resolución anual del Mineduc)
+    sep = models.CharField("condición SEP", max_length=12, blank=True, choices=[
+        ("PRIORITARIO", "Prioritario(a)"), ("PREFERENTE", "Preferente")])
 
     class Meta:
         ordering = ["apellido_paterno", "apellido_materno", "nombres"]

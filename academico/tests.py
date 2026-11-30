@@ -2004,3 +2004,14 @@ class NuevosCargosTests(BaseDatos):
         self.assertEqual(self.client.get(reverse("configuracion")).status_code, 403)
         self.assertEqual(self.client.get(reverse("ensayos")).status_code, 200)
         self.assertEqual(self.client.get(reverse("importar")).status_code, 200)
+
+    def test_prioritarios_y_preferentes(self):
+        sep = self._usuario("sep2", Perfil.Rol.SEP)
+        self.client.force_login(self.utp)
+        self.assertEqual(self.client.get(reverse("estudiantes_sep")).status_code, 403)  # no es tarea de UTP
+        self.client.force_login(sep)
+        self.assertEqual(self.client.get(reverse("estudiantes_sep") + "?ver=todos").status_code, 200)
+        self.client.post(reverse("estudiantes_sep"), {"estudiantes": [self.est.pk], "sep": "PRIORITARIO"})
+        self.est.refresh_from_db()
+        self.assertEqual(self.est.sep, "PRIORITARIO")
+        self.assertContains(self.client.get(reverse("estudiantes_sep")), "Prioritario(a)")

@@ -61,7 +61,7 @@
     {% if t.funcionarios %}<a href="{% url 'funcionarios' %}" class="{% if '/funcionarios/' in p %}activo{% endif %}"><i class="bi bi-person-vcard"></i> Funcionarios</a>{% endif %}
     {% if t.asistencia_personal %}<a href="{% url 'asistencia_personal' %}" class="{% if '/asistencia-personal/' in p %}activo{% endif %}"><i class="bi bi-person-check"></i> Asistencia del personal</a>{% endif %}
     {% if t.pme_sep %}<a href="{% url 'pme' %}" class="{% if '/pme/' in p and '/pme/revision/' not in p %}activo{% endif %}"><i class="bi bi-clipboard-data"></i> PME / SEP</a>{% endif %}
-    {% if t.prioritarios %}<a href="{% url 'prioritarios' %}" class="{% if '/prioritarios/' in p %}activo{% endif %}"><i class="bi bi-star"></i> Prioritarios y preferentes</a>{% endif %}
+    {% if t.prioritarios %}<a href="{% url 'estudiantes_sep' %}" class="{% if '/prioritarios/' in p %}activo{% endif %}"><i class="bi bi-star"></i> Prioritarios y preferentes</a>{% endif %}
     {% if t.pme_revision %}<a href="{% url 'pme_revision' %}" class="{% if '/pme/revision/' in p %}activo{% endif %}"><i class="bi bi-clipboard-check"></i> Revisión del PME</a>{% endif %}
     {% if t.personal and not de_sostenedor %}<a href="{% url 'personal' %}" class="{% if '/personal/' in p %}activo{% endif %}"><i class="bi bi-person-badge"></i> Gestión de personal</a>{% endif %}
     {% if t.importar_excel %}<a href="{% url 'importar' %}" class="{% if '/importar/' in p %}activo{% endif %}"><i class="bi bi-cloud-arrow-up"></i> Importar Excel</a>{% endif %}

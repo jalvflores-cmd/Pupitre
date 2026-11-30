@@ -782,7 +782,7 @@ def funcionario_form(request, pk=None):
 
 
 @login_required
-@requiere("prioritarios")
+@requiere("funcionarios")
 @require_POST
 def prioritarios(request):
     est = Establecimiento.actual()

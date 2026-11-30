@@ -111,3 +111,29 @@ def pie(request):
         "todos": Estudiante.objects.filter(activo=True).select_related("curso__nivel").order_by("apellido_paterno", "nombres"),
         "opciones": Estudiante._meta.get_field("pie").choices,
     })
+
+
+@login_required
+@requiere("prioritarios")
+def estudiantes_sep(request):
+    """Estudiantes prioritarios y preferentes (Ley SEP): se marcan según la nómina anual del Mineduc."""
+    editable = not es_solo_lectura(request.user)
+    if request.method == "POST" and editable:
+        valor = request.POST.get("sep", "")
+        ids = [i for i in request.POST.getlist("estudiantes") if i.isdigit()]
+        if valor in ("", "PRIORITARIO", "PREFERENTE") and ids:
+            n = Estudiante.objects.filter(pk__in=ids).update(sep=valor)
+            messages.success(request, f"{n} estudiante(s) actualizado(s).")
+        return redirect("estudiantes_sep")
+    filtro = request.GET.get("ver", "sep")
+    qs = Estudiante.objects.filter(activo=True).select_related("curso__nivel").order_by(
+        "curso__nivel__orden", "curso__letra", "apellido_paterno", "nombres")
+    total = qs.count()
+    prioritarios = qs.filter(sep="PRIORITARIO").count()
+    preferentes = qs.filter(sep="PREFERENTE").count()
+    lista = qs if filtro == "todos" else qs.exclude(sep="")
+    return render(request, "academico/estudiantes_sep.html", {
+        "estudiantes": lista, "editable": editable, "ver": filtro, "total": total,
+        "prioritarios": prioritarios, "preferentes": preferentes,
+        "pct": round(prioritarios * 100 / total, 1) if total else None,
+    })
