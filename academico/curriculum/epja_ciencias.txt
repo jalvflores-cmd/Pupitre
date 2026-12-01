@@ -1,0 +1,23 @@
+# EPJA – Ciencias Naturales. Síntesis de los OF-CMO del Decreto Supremo N° 257 de 2009.
+1er nivel básico EPJA | OA1 | Reconocer la estructura y funciones principales del cuerpo humano y prácticas de autocuidado de la salud.
+1er nivel básico EPJA | OA2 | Describir características de los seres vivos y su relación con el ambiente de su localidad.
+1er nivel básico EPJA | OA3 | Identificar estados de la materia y cambios de la vida diaria (calentar, enfriar, mezclar) mediante la observación.
+1er nivel básico EPJA | OA4 | Valorar el cuidado del agua, la energía y el entorno natural en el hogar y la comunidad.
+2° nivel básico EPJA | OA1 | Explicar la nutrición, la digestión y la respiración humanas, relacionándolas con hábitos de vida saludable.
+2° nivel básico EPJA | OA2 | Describir las relaciones de los seres vivos en los ecosistemas (cadenas alimentarias) y los efectos de la acción humana.
+2° nivel básico EPJA | OA3 | Reconocer formas de energía y su transformación en artefactos del hogar y del trabajo, y su uso eficiente.
+2° nivel básico EPJA | OA4 | Formular preguntas e investigar en forma simple fenómenos cotidianos, registrando observaciones y conclusiones.
+3er nivel básico EPJA | OA1 | Explicar la reproducción humana, la sexualidad responsable y la prevención de infecciones de transmisión sexual.
+3er nivel básico EPJA | OA2 | Describir la célula como unidad de los seres vivos y los niveles de organización biológica.
+3er nivel básico EPJA | OA3 | Explicar fenómenos físicos cotidianos: fuerza, movimiento, calor, luz y sonido.
+3er nivel básico EPJA | OA4 | Reconocer sustancias, mezclas y reacciones químicas presentes en la vida diaria (alimentos, productos de limpieza) y su manejo seguro.
+3er nivel básico EPJA | OA5 | Analizar problemas ambientales locales y proponer acciones de cuidado y sustentabilidad.
+1er nivel medio EPJA | OA1 | Explicar los procesos de herencia, evolución y biodiversidad, y su importancia para la vida.
+1er nivel medio EPJA | OA2 | Describir el funcionamiento de los sistemas del cuerpo humano y su regulación, relacionándolos con la salud.
+1er nivel medio EPJA | OA3 | Aplicar conceptos de electricidad, magnetismo y energía en el uso seguro y eficiente de instalaciones y artefactos.
+1er nivel medio EPJA | OA4 | Explicar la estructura de la materia, el modelo atómico y la formación de compuestos de uso cotidiano.
+1er nivel medio EPJA | OA5 | Desarrollar investigaciones científicas simples: formular hipótesis, experimentar, analizar resultados y comunicarlos.
+2° nivel medio EPJA | OA1 | Analizar los efectos de la actividad humana en el ambiente (cambio climático, contaminación) y evaluar soluciones científicas y tecnológicas.
+2° nivel medio EPJA | OA2 | Explicar reacciones químicas de importancia industrial, biológica y ambiental (combustión, ácido-base, química orgánica).
+2° nivel medio EPJA | OA3 | Comprender fenómenos ondulatorios, mecánicos y la conservación de la energía en situaciones cotidianas y laborales.
+2° nivel medio EPJA | OA4 | Evaluar críticamente información científica de los medios sobre salud, alimentación y tecnología.

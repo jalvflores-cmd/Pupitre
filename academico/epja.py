@@ -1,0 +1,109 @@
+"""Módulo opcional EPJA (Educación de Personas Jóvenes y Adultas).
+
+Lo activa la Dirección de cada establecimiento. Una vez activo:
+- se pueden crear cursos de los niveles EPJA (o importarlos desde la nómina SIGE) con su plan de estudios:
+  formación general y módulos de formación instrumental;
+- esos cursos aparecen en el libro de clases digital (leccionario, asistencia y firma), igual que los demás;
+- el currículum y el asistente de planificación muestran los OA de los niveles EPJA.
+Sin activarlo, nada de EPJA se muestra.
+"""
+from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db.models import Count, Q
+from django.shortcuts import redirect, render
+
+from . import curriculo
+from .models import Curso, Establecimiento, Nivel, ObjetivoAprendizaje, anio_actual
+from .permisos import es_solo_lectura, exigir
+from .tareas import puede
+
+ENSENANZAS_EPJA = [Nivel.Ensenanza.EPJA_BASICA, Nivel.Ensenanza.EPJA_MEDIA]
+
+
+def activo(est=None):
+    est = est or Establecimiento.actual()
+    return bool(est and est.pk and est.epja)
+
+
+def cursos_epja(anio=None):
+    return (Curso.objects.filter(nivel__ensenanza__in=ENSENANZAS_EPJA, anio=anio or anio_actual())
+            .select_related("nivel", "profesor_jefe")
+            .annotate(n_est=Count("estudiantes", filter=Q(estudiantes__activo=True), distinct=True),
+                      n_asig=Count("asignaturas_curso", distinct=True))
+            .order_by("nivel__orden", "letra"))
+
+
+def nivel_de(grado):
+    from .importacion import nivel_epja
+    from .plan_oficial import DECRETO_EPJA
+
+    nombre, orden, ensenanza = nivel_epja(grado)
+    nivel, creado = Nivel.objects.get_or_create(nombre=nombre, defaults={
+        "orden": orden, "ensenanza": ensenanza, "decreto_plan_estudios": DECRETO_EPJA})
+    if not creado and nivel.ensenanza != ensenanza:
+        nivel.ensenanza, nivel.orden = ensenanza, orden
+        nivel.save(update_fields=["ensenanza", "orden"])
+    return nivel
+
+
+def crear_curso(grado, letra, anio=None):
+    """Crea (o recupera) un curso EPJA con su plan de estudios. Devuelve (curso, creado)."""
+    from .plan_oficial import aplicar_plan_epja
+
+    curso, creado = Curso.objects.get_or_create(nivel=nivel_de(grado), letra=letra.strip().upper() or "A",
+                                                anio=anio or anio_actual())
+    aplicar_plan_epja(curso)
+    return curso, creado
+
+
+class CursoEpjaForm(forms.Form):
+    grado = forms.ChoiceField(label="Nivel EPJA",
+                              choices=[(g, d) for g, (_, d, _, _) in curriculo.GRADOS_EPJA.items()],
+                              widget=forms.Select(attrs={"class": "form-select"}))
+    letra = forms.CharField(label="Letra", max_length=5, initial="A",
+                            widget=forms.TextInput(attrs={"class": "form-control", "style": "max-width:6rem"}))
+
+
+@login_required
+def panel(request):
+    est = Establecimiento.actual()
+    puede_activar = puede(request.user, "epja_activar") and not es_solo_lectura(request.user)
+    puede_plan = puede(request.user, "plan_estudios") and not es_solo_lectura(request.user)
+    exigir(puede_activar or (est.epja and (puede_plan or puede(request.user, "notas_ver_todas"))))
+    form = CursoEpjaForm(request.POST if request.POST.get("accion") == "curso" else None)
+    if request.method == "POST":
+        accion = request.POST.get("accion")
+        if accion in ("activar", "desactivar"):
+            exigir(puede_activar)
+            est.epja = accion == "activar"
+            est.save(update_fields=["epja"])
+            if est.epja:
+                messages.success(request, "Módulo EPJA activado: ya puede crear los cursos EPJA. Sus clases se "
+                                          "registran en el libro de clases y sus OA aparecen en el currículum.")
+            else:
+                messages.info(request, "Módulo EPJA desactivado. Los cursos y registros EPJA se conservan, pero "
+                                       "dejan de mostrarse en el libro de clases y el currículum.")
+            return redirect("epja")
+        if accion == "curso":
+            exigir(puede_plan and est.epja)
+            if form.is_valid():
+                curso, creado = crear_curso(int(form.cleaned_data["grado"]), form.cleaned_data["letra"])
+                if creado:
+                    messages.success(request, f"Curso {curso.nombre_corto} creado con su plan EPJA. Asigne ahora "
+                                              "los profesores de cada asignatura y módulo.")
+                else:
+                    messages.info(request, f"El curso {curso.nombre_corto} ya existía: se completó su plan EPJA.")
+                return redirect("curso_detalle", pk=curso.pk)
+    oas = (ObjetivoAprendizaje.objects.filter(establecimiento__isnull=True, grado__in=list(curriculo.GRADOS_EPJA))
+           .values("grado").annotate(n=Count("id")))
+    n_oas = {r["grado"]: r["n"] for r in oas}
+    from .plan_oficial import DECRETO_EPJA, PLAN_EPJA
+    niveles = [{"grado": g, "nombre": n, "descripcion": "Equivale a " + d.split("(")[-1].rstrip(")"), "n_oas": n_oas.get(g, 0),
+                "general": [p for p in PLAN_EPJA[g] if p[2] == "ASIGNATURA"],
+                "modulos": [p for p in PLAN_EPJA[g] if p[2] == "MODULO_EPJA"]}
+               for g, (n, d, _, _) in curriculo.GRADOS_EPJA.items()]
+    return render(request, "academico/epja.html", {
+        "est": est, "puede_activar": puede_activar, "puede_plan": puede_plan, "form": form,
+        "cursos": cursos_epja() if est.epja else [], "niveles": niveles, "decreto": DECRETO_EPJA,
+    })

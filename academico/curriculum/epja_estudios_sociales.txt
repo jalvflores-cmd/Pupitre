@@ -1,0 +1,21 @@
+# EPJA – Estudios Sociales. Síntesis de los OF-CMO del Decreto Supremo N° 257 de 2009.
+1er nivel básico EPJA | OA1 | Ubicarse en el espacio geográfico usando planos y mapas simples de su localidad, región y país.
+1er nivel básico EPJA | OA2 | Reconocer derechos y deberes de las personas y las instituciones que los resguardan en la comunidad.
+1er nivel básico EPJA | OA3 | Valorar la diversidad cultural de Chile y el aporte de los pueblos originarios y de las personas migrantes.
+1er nivel básico EPJA | OA4 | Relatar hechos de la historia personal, familiar y local, ordenándolos en el tiempo.
+2° nivel básico EPJA | OA1 | Describir las características geográficas, económicas y culturales de las regiones de Chile.
+2° nivel básico EPJA | OA2 | Explicar los principales períodos de la historia de Chile y su influencia en la sociedad actual.
+2° nivel básico EPJA | OA3 | Reconocer la organización política de Chile y las formas de participación ciudadana.
+2° nivel básico EPJA | OA4 | Analizar problemas de su comunidad y proponer soluciones mediante el trabajo colaborativo.
+3er nivel básico EPJA | OA1 | Comprender los procesos de la historia de Chile en los siglos XIX y XX y su relación con América Latina.
+3er nivel básico EPJA | OA2 | Analizar la organización del Estado, la Constitución y los derechos humanos.
+3er nivel básico EPJA | OA3 | Reconocer el funcionamiento básico de la economía: trabajo, producción, consumo y mercado.
+3er nivel básico EPJA | OA4 | Usar fuentes diversas (documentos, testimonios, prensa) para comprender hechos históricos y sociales.
+1er nivel medio EPJA | OA1 | Analizar los grandes procesos de la historia universal y su impacto en el mundo contemporáneo.
+1er nivel medio EPJA | OA2 | Explicar la relación entre sociedad, territorio y medio ambiente en Chile y el mundo.
+1er nivel medio EPJA | OA3 | Comprender el funcionamiento de la democracia, el Estado de derecho y los mecanismos de participación ciudadana.
+1er nivel medio EPJA | OA4 | Analizar el mundo del trabajo en Chile: derechos laborales, seguridad social y organización de los trabajadores.
+2° nivel medio EPJA | OA1 | Analizar la historia de Chile del siglo XX y XXI: transformaciones políticas, económicas y sociales, quiebre y recuperación de la democracia.
+2° nivel medio EPJA | OA2 | Evaluar los desafíos de la globalización, el desarrollo sustentable y la integración regional.
+2° nivel medio EPJA | OA3 | Analizar críticamente problemas sociales contemporáneos (desigualdad, migración, género) desde diversas perspectivas.
+2° nivel medio EPJA | OA4 | Elaborar investigaciones sobre problemas sociales usando fuentes diversas y comunicar conclusiones fundamentadas.

@@ -103,6 +103,10 @@ class Establecimiento(models.Model):
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
         help_text="Concentración de alumnos prioritarios (Ley 20.248). Define la asignación por alta concentración.")
     rural = models.BooleanField("establecimiento rural", default=False)
+    epja = models.BooleanField(
+        "imparte EPJA (educación de personas jóvenes y adultas)", default=False,
+        help_text="Módulo opcional que activa la Dirección: habilita los niveles EPJA en el libro de clases, sus "
+                  "módulos de formación instrumental y sus OA en el currículum.")
     conceptos_basica = models.BooleanField(
         "evaluar con conceptos de 1° a 4° básico", default=False,
         help_text="Las notas de 1° a 4° básico se ingresan y muestran como MB, B, S o I. El certificado anual y el "
@@ -274,6 +278,8 @@ class Nivel(models.Model):
         PARVULARIA = "PARVULARIA", "Educación Parvularia"
         BASICA = "BASICA", "Enseñanza Básica"
         MEDIA = "MEDIA", "Enseñanza Media"
+        EPJA_BASICA = "EPJA_BASICA", "Educación Básica de Personas Jóvenes y Adultas"
+        EPJA_MEDIA = "EPJA_MEDIA", "Educación Media de Personas Jóvenes y Adultas"
 
     nombre = models.CharField(max_length=50, unique=True, help_text="Ej.: 1° Básico, III Medio")
     orden = models.PositiveSmallIntegerField(default=0, help_text="Para ordenar los niveles de menor a mayor")
@@ -323,6 +329,14 @@ class Curso(DeEstablecimiento):
         return f"{self.nivel} {self.letra}"
 
     @property
+    def es_epja(self):
+        """Curso de Educación de Personas Jóvenes y Adultas (módulo opcional EPJA)."""
+        if self.nivel.ensenanza in (Nivel.Ensenanza.EPJA_BASICA, Nivel.Ensenanza.EPJA_MEDIA):
+            return True
+        from .curriculo import es_grado_epja, grado_de_curso
+        return es_grado_epja(grado_de_curso(self))
+
+    @property
     def decreto_plan(self):
         return self.decreto_plan_estudios or self.nivel.decreto_plan_estudios
 
@@ -346,6 +360,7 @@ class Asignatura(DeEstablecimiento):
         MODULO_TP = "MODULO_TP", "Módulo de especialidad TP"
         TALLER = "TALLER", "Taller JEC"
         FLEXIBLE = "FLEXIBLE", "Modalidad flexible (adultos, reingreso u otra)"
+        MODULO_EPJA = "MODULO_EPJA", "Módulo EPJA (formación instrumental)"
 
     nombre = models.CharField(max_length=100)
     codigo = models.CharField("código", max_length=20, blank=True)
@@ -1124,6 +1139,10 @@ ASIGNATURAS_CURRICULUM = [
     ("p_entorno_natural", "Parvularia: Exploración del Entorno Natural"),
     ("p_sociocultural", "Parvularia: Comprensión del Entorno Sociocultural"),
     ("p_pensamiento_matematico", "Parvularia: Pensamiento Matemático"),
+    ("epja_insercion", "EPJA: Inserción Laboral"),
+    ("epja_convivencia", "EPJA: Convivencia Social"),
+    ("epja_consumo", "EPJA: Consumo y Calidad de Vida"),
+    ("epja_tic", "EPJA: Tecnologías de la Información y Comunicación"),
     ("otra", "Otra (taller, módulo TP, electivo, modalidad flexible)"),
 ]
 
@@ -1137,7 +1156,11 @@ def _con_electivos(opciones):
 ASIGNATURAS_CURRICULUM = _con_electivos(ASIGNATURAS_CURRICULUM)
 GRADOS_CURRICULUM = [(0, "Todos los niveles")] + [(g, f"{g}° básico") for g in range(1, 9)] + [
     (9, "I medio"), (10, "II medio"), (11, "III medio"), (12, "IV medio"),
-    (13, "Ed. Parvularia NT1-NT2 (Prekínder y Kínder)")]
+    (13, "Ed. Parvularia NT1-NT2 (Prekínder y Kínder)")] + [
+    (21, "EPJA 1er nivel básico (1° a 4° básico)"), (22, "EPJA 2° nivel básico (5° y 6° básico)"),
+    (23, "EPJA 3er nivel básico (7° y 8° básico)"), (24, "EPJA 1er nivel medio (I y II medio)"),
+    (25, "EPJA 2° nivel medio (III y IV medio)")]
+GRADOS_EPJA = [21, 22, 23, 24, 25]
 
 
 class ObjetivoAprendizaje(models.Model):
@@ -1181,7 +1204,10 @@ class ObjetivoAprendizaje(models.Model):
         oficiales = models.Q(establecimiento__isnull=True)
         minimo = grado_minimo_oficial(est)
         if minimo > 1:
-            oficiales &= models.Q(grado=0) | (models.Q(grado__gte=minimo) & ~models.Q(grado=13))
+            oficiales &= models.Q(grado=0) | (models.Q(grado__gte=minimo) & ~models.Q(grado=13)) | \
+                models.Q(grado__in=GRADOS_EPJA)
+        if not est.epja:  # EPJA es un módulo opcional: sin activarlo no aparecen sus OA ni sus módulos
+            oficiales &= ~models.Q(grado__in=GRADOS_EPJA) & ~models.Q(asignatura__startswith="epja_")
         return cls.objects.filter(oficiales | models.Q(establecimiento_id=est.pk))
 
 

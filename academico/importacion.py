@@ -236,11 +236,29 @@ def nivel_canonico(cod_tipo, cod_grado, descripcion):
         if grado in (4, 5):
             return nombres[grado], grado - 3, N.Ensenanza.PARVULARIA
         return descripcion, None, N.Ensenanza.PARVULARIA
+    if tipo >= 110 and tipo % 100 >= 60:  # EPJA: 160-167 básica, 360-363 media HC, x60-x63 media TP (adultos)
+        from .curriculo import GRADOS_EPJA, grado_desde_texto
+        g = grado_desde_texto(descripcion)
+        if g not in GRADOS_EPJA:
+            if tipo < 300:
+                g = 20 + grado if 1 <= grado <= 3 else 21 if grado <= 4 else 22 if grado <= 6 else 23
+            else:
+                g = 24 if grado <= 2 else 25
+        return nivel_epja(g)
     if 110 <= tipo < 300:
         return f"{grado}° Básico", grado + 2, N.Ensenanza.BASICA
     if tipo >= 300 and grado in _ROMANOS:
         return f"{_ROMANOS[grado]} Medio", grado + 10, N.Ensenanza.MEDIA
     return descripcion, None, ""
+
+
+def nivel_epja(grado):
+    """(nombre, orden, enseñanza) del nivel EPJA de un grado del currículum (21 a 25)."""
+    from .curriculo import GRADOS_EPJA
+    from .models import Nivel as N
+
+    nombre, _, tipo, _ = GRADOS_EPJA[grado]
+    return nombre, 30 + (grado - 21), N.Ensenanza.EPJA_BASICA if tipo == "basico" else N.Ensenanza.EPJA_MEDIA
 
 
 def reordenar_niveles():
@@ -260,6 +278,11 @@ def reordenar_niveles():
             orden, ensenanza = int(m.group(1)) + 10, Nivel.Ensenanza.MEDIA
         elif m := re.fullmatch(r"(i|ii|iii|iv)medio", clave):
             orden, ensenanza = {"i": 1, "ii": 2, "iii": 3, "iv": 4}[m.group(1)] + 10, Nivel.Ensenanza.MEDIA
+        else:
+            from .curriculo import GRADOS_EPJA, grado_desde_texto
+            g = grado_desde_texto(nivel.nombre)
+            if g in GRADOS_EPJA:
+                _, orden, ensenanza = nivel_epja(g)
         if orden is not None and (nivel.orden != orden or nivel.ensenanza != ensenanza):
             nivel.orden, nivel.ensenanza = orden, ensenanza
             nivel.save(update_fields=["orden", "ensenanza"])

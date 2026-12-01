@@ -47,6 +47,7 @@
     {% endif %}
     {% if t.evaluaciones_pendientes or docente %}<a href="{% url 'evaluaciones_pendientes' %}" class="{% if '/evaluaciones-atrasadas/' in p %}activo{% endif %}"><i class="bi bi-hourglass-split"></i> Evaluaciones atrasadas</a>{% endif %}
     {% if t.notas_ver_todas or docente or t.curriculum_editar %}<a href="{% url 'curriculum' %}" class="{% if '/curriculum/' in p %}activo{% endif %}"><i class="bi bi-diagram-3"></i> Currículum (OA)</a>{% endif %}
+    {% if ve_epja %}<a href="{% url 'epja' %}" class="{% if '/epja/' in p %}activo{% endif %}"><i class="bi bi-mortarboard"></i> EPJA (jóvenes y adultos){% if not establecimiento.epja %} <span class="badge bg-secondary">inactivo</span>{% endif %}</a>{% endif %}
     {% if t.notas_ver_todas or docente %}<a href="{% url 'horarios' %}" class="{% if '/horarios/' in p %}activo{% endif %}"><i class="bi bi-calendar-week"></i> Horarios</a>{% endif %}
     {% if t.informes_todos or docente %}<a href="{% url 'informes' %}" class="{% if '/informes/' in p %}activo{% endif %}"><i class="bi bi-file-earmark-text"></i> Informes</a>{% endif %}
     {% if t.ensayos %}<a href="{% url 'ensayos' %}" class="{% if '/ensayos/' in p %}activo{% endif %}"><i class="bi bi-ui-checks"></i> Ensayos</a>{% endif %}

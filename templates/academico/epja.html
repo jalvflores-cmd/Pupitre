@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block titulo %}EPJA{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><h3>Educación de Personas Jóvenes y Adultas (EPJA)</h3>
+    <div class="sub">Módulo opcional para establecimientos que imparten EPJA. Lo activa la Dirección; una vez activo, los cursos EPJA usan el libro de clases digital con sus módulos y la herramienta de planificación ofrece los OA de cada nivel EPJA.</div></div>
+  {% if puede_activar %}
+  <form method="post">{% csrf_token %}
+    {% if est.epja %}
+    <input type="hidden" name="accion" value="desactivar">
+    <button class="btn btn-outline-secondary btn-sm" onclick="return confirm('¿Desactivar el módulo EPJA? Los cursos y registros se conservan, pero dejan de mostrarse en el libro de clases y el currículum.');"><i class="bi bi-toggle-on"></i> Desactivar EPJA</button>
+    {% else %}
+    <input type="hidden" name="accion" value="activar">
+    <button class="btn btn-primary btn-sm"><i class="bi bi-toggle-off"></i> Activar EPJA en este establecimiento</button>
+    {% endif %}
+  </form>
+  {% endif %}
+</div>
+
+<div class="alert {% if est.epja %}alert-success{% else %}alert-secondary{% endif %} d-flex gap-2 align-items-start">
+  <i class="bi {% if est.epja %}bi-check-circle{% else %}bi-info-circle{% endif %} fs-5"></i>
+  <div>{% if est.epja %}<b>EPJA activo en {{ est.nombre }}.</b> Los cursos EPJA aparecen en el libro de clases, en Cursos y notas y en los informes; sus OA, en Currículum (OA).{% else %}<b>EPJA no está activo en {{ est.nombre }}.</b> {% if puede_activar %}Actívelo si el establecimiento imparte educación para jóvenes y adultos.{% else %}Solo la Dirección puede activarlo.{% endif %}{% endif %}
+  <div class="small text-muted mt-1">Año lectivo EPJA: 36 semanas de clases, según el calendario escolar regional (la educación regular tiene 38 semanas con JEC y 40 sin JEC). Marco curricular: {{ decreto }}.</div></div>
+</div>
+
+{% if est.epja %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="card p-3 p-lg-4 h-100">
+      <h5><i class="bi bi-grid-1x2 text-primary"></i> Cursos EPJA {{ cursos.0.anio|default:"" }}</h5>
+      <div class="list-group list-group-flush lista-simple">
+      {% for c in cursos %}
+        <a href="{% url 'curso_detalle' c.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+          <span><b>{{ c.nombre_corto }}</b><br><span class="text-muted small">{{ c.profesor_jefe.get_full_name|default:"Sin profesor jefe" }}</span></span>
+          <span class="text-nowrap"><span class="badge bg-primary-subtle text-primary-emphasis">{{ c.n_est }} estudiantes</span>
+            <span class="badge bg-success-subtle text-success-emphasis">{{ c.n_asig }} asignaturas y módulos</span></span>
+        </a>
+      {% empty %}<p class="text-muted mb-0">Aún no hay cursos EPJA este año. Créelos aquí o impórtelos con la nómina de SIGE (los códigos de enseñanza de adultos se reconocen solos).</p>{% endfor %}
+      </div>
+      {% if cursos %}<div class="mt-3"><a class="btn btn-outline-primary btn-sm" href="{% url 'libro' %}"><i class="bi bi-journal-bookmark"></i> Ir al libro de clases</a>
+        <a class="btn btn-outline-primary btn-sm" href="{% url 'curriculum' %}?grado={{ niveles.0.grado }}"><i class="bi bi-diagram-3"></i> Ver OA EPJA</a></div>{% endif %}
+    </div>
+  </div>
+  {% if puede_plan %}
+  <div class="col-lg-5">
+    <div class="card p-3 p-lg-4 h-100">
+      <h5><i class="bi bi-plus-circle text-success"></i> Crear curso EPJA</h5>
+      <p class="small text-muted">Se crea con su plan de estudios: formación general y módulos de formación instrumental. Después asigne los profesores en la página del curso.</p>
+      <form method="post" class="d-flex flex-wrap gap-2 align-items-end">{% csrf_token %}<input type="hidden" name="accion" value="curso">
+        <div><label class="form-label small mb-0">{{ form.grado.label }}</label>{{ form.grado }}</div>
+        <div><label class="form-label small mb-0">{{ form.letra.label }}</label>{{ form.letra }}</div>
+        <button class="btn btn-success btn-sm"><i class="bi bi-check-lg"></i> Crear</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card p-3 p-lg-4">
+  <h5><i class="bi bi-list-columns text-primary"></i> Niveles y plan de estudios EPJA</h5>
+  <p class="small text-muted">Horas semanales referenciales de la modalidad regular; ajústelas al plan aprobado del establecimiento en la página de cada curso. Los OA son una síntesis de los Objetivos Fundamentales y Contenidos Mínimos de cada nivel.</p>
+  <div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead><tr><th>Nivel</th><th>Formación general</th><th>Formación instrumental (módulos)</th><th class="text-center">OA</th></tr></thead>
+    {% for n in niveles %}
+    <tr><td><b>{{ n.nombre }}</b><div class="small text-muted">{{ n.descripcion }}</div></td>
+      <td class="small">{% for a in n.general %}{{ a.0 }} ({{ a.1 }} h){% if not forloop.last %} · {% endif %}{% endfor %}</td>
+      <td class="small">{% for a in n.modulos %}{{ a.0 }} ({{ a.1 }} h){% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</td>
+      <td class="text-center">{% if est.epja %}<a href="{% url 'curriculum' %}?grado={{ n.grado }}">{{ n.n_oas }}</a>{% else %}{{ n.n_oas }}{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+  <p class="small text-muted mb-0">Media Técnico-Profesional de adultos: agregue los módulos de la especialidad en cada curso como «Módulo de especialidad TP» y sus OA como OA propios.</p>
+</div>
+{% endblock %}

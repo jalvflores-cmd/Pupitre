@@ -1942,6 +1942,85 @@ class ParvulariaTests(BaseDatos):
         self.assertFalse(ObjetivoAprendizaje.disponibles().filter(grado=13).exists())
 
 
+class EpjaTests(BaseDatos):
+    def test_niveles_y_asignaturas_epja(self):
+        from . import curriculo
+        casos = {"1er Nivel Básico EPJA": 21, "2° Nivel Básico EPJA": 22, "3er nivel básico": 23,
+                 "1er Nivel Medio EPJA": 24, "Segundo Nivel Medio": 25, "Educación Media Adultos 2° nivel": 25}
+        for texto, grado in casos.items():
+            self.assertEqual(curriculo.grado_desde_texto(texto), grado, texto)
+        for texto, grado in {"5° Básico": 5, "I Medio": 9, "Kínder": 13}.items():
+            self.assertEqual(curriculo.grado_desde_texto(texto), grado, texto)
+        self.assertIsNone(curriculo.grado_desde_texto("Nivel Medio Menor"))
+        self.assertEqual(curriculo.clave_asignatura("Estudios Sociales"), "historia")
+        self.assertEqual(curriculo.clave_asignatura("Inserción Laboral"), "epja_insercion")
+        self.assertEqual(curriculo.clave_asignatura("Educación Matemática"), "matematica")
+        self.assertEqual(importacion.nivel_canonico("363", "3", "")[0], "2° Nivel Medio EPJA")
+        self.assertEqual(importacion.nivel_canonico("165", "2", "")[0], "2° Nivel Básico EPJA")
+        self.assertEqual(importacion.nivel_canonico("110", "5", "")[0], "5° Básico")
+
+    def test_director_activa_y_habilita_libro_y_oa(self):
+        from . import curriculo
+        from .models import Establecimiento, ObjetivoAprendizaje
+        curriculo.cargar_oficiales(ObjetivoAprendizaje)
+        est = Establecimiento.actual()
+        est.save()
+        self.assertFalse(est.epja)
+        self.assertFalse(ObjetivoAprendizaje.disponibles().filter(grado__gte=21).exists())
+        # sin activar: UTP no entra; el profesor nunca
+        self.client.force_login(self.utp)
+        self.assertEqual(self.client.get(reverse("epja")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("epja"), {"accion": "activar"}).status_code, 403)
+        # solo la Dirección activa
+        self.client.force_login(self.director)
+        self.assertContains(self.client.get(reverse("epja")), "Activar EPJA")
+        self.client.post(reverse("epja"), {"accion": "activar"})
+        est.refresh_from_db()
+        self.assertTrue(est.epja)
+        r = self.client.post(reverse("epja"), {"accion": "curso", "grado": "24", "letra": "a"})
+        curso = Curso.objects.get(nivel__nombre="1er Nivel Medio EPJA")
+        self.assertRedirects(r, reverse("curso_detalle", args=[curso.pk]))
+        self.assertTrue(curso.es_epja)
+        self.assertEqual(curso.letra, "A")
+        modulos = set(curso.asignaturas_curso.filter(asignatura__tipo="MODULO_EPJA")
+                      .values_list("asignatura__nombre", flat=True))
+        self.assertEqual(modulos, {"Convivencia Social", "Inserción Laboral",
+                                   "Tecnologías de la Información y Comunicación"})
+        self.assertContains(self.client.get(reverse("curso_detalle", args=[curso.pk])), "Formación instrumental EPJA")
+        # OA EPJA: disponibles y en la planificación de cada asignatura o módulo
+        self.assertTrue(ObjetivoAprendizaje.disponibles().filter(grado=24).exists())
+        ac = curso.asignaturas_curso.get(asignatura__nombre="Inserción Laboral")
+        ac.profesor = self.profe_mat
+        ac.save()
+        oas = curriculo.oas_para(ac, anteriores=True)
+        self.assertTrue(oas.exists())
+        self.assertTrue(set(oas.values_list("grado", flat=True)) <= {22, 23, 24})
+        mate = curso.asignaturas_curso.get(asignatura__nombre="Educación Matemática")
+        self.assertFalse(curriculo.oas_para(mate, anteriores=True).filter(grado__lt=21).exclude(grado=0).exists())
+        # 5° básico regular no ve OA EPJA como nivelación
+        self.assertFalse(curriculo.oas_para(self.len, anteriores=True).filter(grado__gte=21).exists())
+        self.client.force_login(self.profe_mat)
+        self.assertEqual(self.client.get(reverse("epja")).status_code, 403)
+        self.assertContains(self.client.get(reverse("libro")), "Módulo EPJA")
+        r = self.client.get(reverse("clase_crear", args=[ac.pk]))
+        self.assertContains(r, oas.filter(grado=24).first().texto[:40])
+        # al desactivar, los cursos EPJA salen del libro y sus OA del currículum (los datos se conservan)
+        self.client.force_login(self.director)
+        self.client.post(reverse("epja"), {"accion": "desactivar"})
+        self.client.force_login(self.profe_mat)
+        self.assertNotContains(self.client.get(reverse("libro")), "<b>Inserción Laboral</b>")
+        self.assertEqual(self.client.get(reverse("leccionario", args=[ac.pk])).status_code, 404)
+        self.assertTrue(Curso.objects.filter(pk=curso.pk).exists())
+
+    def test_iv_medio_no_promueve_a_epja(self):
+        from .exportacion import _siguiente_nivel
+        iv = Nivel.objects.create(nombre="IV Medio", orden=14, ensenanza="MEDIA")
+        Nivel.objects.create(nombre="1er Nivel Medio EPJA", orden=33, ensenanza="EPJA_MEDIA")
+        n2 = Nivel.objects.create(nombre="2° Nivel Medio EPJA", orden=34, ensenanza="EPJA_MEDIA")
+        self.assertIsNone(_siguiente_nivel(iv))
+        self.assertEqual(_siguiente_nivel(Nivel.objects.get(orden=33)), n2)
+
+
 class CuadernilloEnsayoTests(BaseDatos):
     def test_cuadernillo_imprimir_e_ia(self):
         from .models import Ensayo
