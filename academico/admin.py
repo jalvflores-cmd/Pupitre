@@ -1,4 +1,4 @@
-"""Panel de administración: lo usan Director(a) y Jefe(a) de UTP para configurar
+"""Panel de administración: lo usan Director(a), Jefe(a) de UTP y el administrador(a) de plataforma para configurar
 usuarios, niveles, cursos, asignaturas y la carga académica (quién dicta qué)."""
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
@@ -8,27 +8,27 @@ from .models import (
     Anotacion, Asignatura, AsignaturaCurso, Calificacion, Curso, Establecimiento, Estudiante, Evaluacion, Nivel,
     Comentario, Entrevista, EvaluacionPendiente, Funcionario, Perfil, RedApoyo, SolicitudCambio,
 )
-from .permisos import es_gestion, es_superadmin, usuarios_establecimiento
+from .permisos import administra_establecimiento, es_superadmin, usuarios_establecimiento
 from .tenencia import establecimiento_actual
 
 
 class SoloGestion:
-    """Da acceso completo a Dirección y UTP sin tener que configurar permisos de Django."""
+    """Da acceso completo a Dirección, UTP y la administración de plataforma, sin configurar permisos de Django."""
 
     def has_module_permission(self, request):
-        return es_gestion(request.user)
+        return administra_establecimiento(request.user)
 
     def has_view_permission(self, request, obj=None):
-        return es_gestion(request.user)
+        return administra_establecimiento(request.user)
 
     def has_add_permission(self, request, *args):
-        return es_gestion(request.user)
+        return administra_establecimiento(request.user)
 
     def has_change_permission(self, request, obj=None):
-        return es_gestion(request.user)
+        return administra_establecimiento(request.user)
 
     def has_delete_permission(self, request, obj=None):
-        return es_gestion(request.user)
+        return administra_establecimiento(request.user)
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         # Solo usuarios del propio establecimiento (profesores, jefaturas, etc.)
@@ -37,15 +37,20 @@ class SoloGestion:
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
-admin.site.has_permission = lambda request: request.user.is_active and es_gestion(request.user)
+admin.site.has_permission = lambda request: request.user.is_active and administra_establecimiento(request.user)
 admin.site.unregister(Group)
 admin.site.unregister(User)
 
 
-class PerfilInline(admin.StackedInline):
+class PerfilInline(SoloGestion, admin.StackedInline):
+    """Cargo del usuario. Hereda los permisos del panel: sin ellos Django exige permisos propios y el cargo no se
+    mostraba (ni Dirección, ni UTP, ni el administrador podían asignarlo)."""
     model = Perfil
     can_delete = False
     verbose_name_plural = "Rol en la plataforma"
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
     def get_exclude(self, request, obj=None):
         return None if es_superadmin(request.user) else ("establecimiento", "sostenedor")
@@ -107,7 +112,7 @@ class EstablecimientoAdmin(SoloGestion, admin.ModelAdmin):
         return None if es_superadmin(request.user) else ("activo", "modulos", "sostenedor")
 
     def has_add_permission(self, request, *args):
-        return es_superadmin(request.user) or (es_gestion(request.user) and not Establecimiento.objects.exists())
+        return es_superadmin(request.user) or (administra_establecimiento(request.user) and not Establecimiento.objects.exists())
 
     def has_delete_permission(self, request, obj=None):
         return es_superadmin(request.user)
@@ -120,7 +125,7 @@ class NivelAdmin(SoloGestion, admin.ModelAdmin):
     list_display = ("nombre", "orden", "ensenanza", "decreto_plan_estudios")
 
     def _puede(self, request):
-        return es_superadmin(request.user) or (es_gestion(request.user) and Establecimiento.objects.count() <= 1)
+        return es_superadmin(request.user) or (administra_establecimiento(request.user) and Establecimiento.objects.count() <= 1)
 
     def has_add_permission(self, request, *args):
         return self._puede(request)
