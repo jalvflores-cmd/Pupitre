@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (apoyo, informe_pie, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
+from . import (actividades_lectivas, apoyo, informe_pie, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
                resultados, views)
 
 urlpatterns = [
@@ -21,6 +21,16 @@ urlpatterns = [
     path("horarios/", horarios.horarios, name="horarios"),
     path("asistencia-personal/", asistencia_personal.diaria, name="asistencia_personal"),
     path("asistencia-personal/mes/", asistencia_personal.mensual, name="asistencia_personal_mes"),
+    path("actividades-lectivas/", actividades_lectivas.panel, name="actividades_lectivas"),
+    path("actividades-lectivas/anio/nuevo/", actividades_lectivas.anio_form, name="anio_lectivo_nuevo"),
+    path("actividades-lectivas/anio/<int:pk>/", actividades_lectivas.anio_form, name="anio_lectivo_editar"),
+    path("actividades-lectivas/anio/<int:pk>/resolucion/", actividades_lectivas.resolucion_descargar, name="anio_lectivo_resolucion"),
+    path("actividades-lectivas/anio/<int:pk>/exportar.xlsx", actividades_lectivas.exportar, name="actividades_lectivas_exportar"),
+    path("actividades-lectivas/anio/<int:anio_pk>/actividad/", actividades_lectivas.actividad_crear, name="actividad_lectiva_crear"),
+    path("actividades-lectivas/<int:pk>/", actividades_lectivas.actividad, name="actividad_lectiva"),
+    path("actividades-lectivas/<int:pk>/eliminar/", actividades_lectivas.actividad_eliminar, name="actividad_lectiva_eliminar"),
+    path("actividades-lectivas/evidencia/<int:pk>/", actividades_lectivas.evidencia_descargar, name="evidencia_actividad"),
+    path("actividades-lectivas/evidencia/<int:pk>/eliminar/", actividades_lectivas.evidencia_eliminar, name="evidencia_actividad_eliminar"),
     path("seguimiento/", apoyo.seguimiento, name="seguimiento"),
     path("pie/", apoyo.pie, name="pie"),
     path("prioritarios/", apoyo.estudiantes_sep, name="estudiantes_sep"),

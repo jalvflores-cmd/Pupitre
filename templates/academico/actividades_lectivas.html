@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block titulo %}Actividades lectivas{% endblock %}
+{% block contenido %}
+{# Registro administrativo del año lectivo. Propiedad de Javier Álvarez Flores. #}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-calendar2-range text-primary"></i> Registro de actividades lectivas</h3>
+    <div class="sub">Duración del año lectivo según el régimen (38 semanas con JEC, 40 sin JEC), actividades que lo afectan y evidencias de las Jornadas de Evaluación. Registro administrativo de Dirección, UTP e Inspectoría General{% if solo_lectura %} (usted lo consulta){% endif %}.</div></div>
+  {% if anio %}<div class="d-flex gap-2 flex-wrap">
+    {% if anios|length > 1 %}<form><select name="anio" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Año">
+      {% for x in anios %}<option value="{{ x.anio }}"{% if x.pk == anio.pk %} selected{% endif %}>{{ x.anio }}</option>{% endfor %}</select></form>{% endif %}
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'actividades_lectivas_exportar' anio.pk %}"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+    {% if editable %}<a class="btn btn-sm btn-outline-primary" href="{% url 'anio_lectivo_editar' anio.pk %}"><i class="bi bi-pencil"></i> Fechas y régimen</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'actividades_lectivas' %}?anio={{ anio.anio|add:1 }}"><i class="bi bi-plus"></i> Otro año</a>{% endif %}
+  </div>{% endif %}
+</div>
+
+{% if not anio %}
+<div class="card p-3 p-lg-4">
+  <h5>Año lectivo {{ nuevo_anio }}: aún no está registrado</h5>
+  {% if editable %}
+  <p class="text-muted small mb-3">Puede cargar las fechas de un calendario regional ya aprobado o ingresarlas a mano. En ambos casos queda todo editable.</p>
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <h6>Cargar desde el calendario regional</h6>
+      <form method="post" action="{% url 'anio_lectivo_nuevo' %}">{% csrf_token %}
+        <label class="form-label small mb-1" for="cal">Calendario</label>
+        <select id="cal" name="calendario" class="form-select form-select-sm mb-2">{% for clave, c in calendarios.items %}<option value="{{ clave }}">{{ c.nombre }}</option>{% endfor %}</select>
+        <div class="mb-3"><div class="form-check"><input class="form-check-input" type="radio" name="jec" value="1" id="jec1" checked><label class="form-check-label" for="jec1">Con Jornada Escolar Completa (38 semanas)</label></div>
+          <div class="form-check"><input class="form-check-input" type="radio" name="jec" value="0" id="jec0"><label class="form-check-label" for="jec0">Sin JEC (40 semanas)</label></div></div>
+        <button class="btn btn-primary btn-sm"><i class="bi bi-download"></i> Cargar fechas, feriados y jornadas</button>
+      </form>
+    </div>
+    <div class="col-lg-7">
+      <h6>Ingresar las fechas</h6>
+      <form method="post" action="{% url 'anio_lectivo_nuevo' %}" enctype="multipart/form-data">{% csrf_token %}
+        {% include "academico/_form_anio_lectivo.html" with form=form_anio %}
+        <button class="btn btn-outline-primary btn-sm"><i class="bi bi-save"></i> Crear año lectivo</button>
+      </form>
+    </div>
+  </div>
+  {% else %}<p class="text-muted mb-0">Lo registra Dirección, UTP o Inspectoría General.</p>{% endif %}
+</div>
+{% else %}
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+    <div class="fs-3 fw-semibold {% if cumple %}text-success{% else %}text-danger{% endif %}">{{ semanas }} / {{ requeridas }}</div>
+    <div class="small text-muted">semanas lectivas · {% if anio.jec %}con JEC{% else %}sin JEC{% endif %}{% if not cumple %} · <b class="text-danger">faltan {{ faltan_semanas }}</b>{% endif %}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+    <div class="fs-3 fw-semibold">{{ dias_efectivos }}</div>
+    <div class="small text-muted">días con clases ({{ dias_planificados }} hábiles planificados − {{ dias_sin_clases }} sin clases{% if recuperados %} + {{ recuperados }} recuperados{% endif %})</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+    <div class="fs-3 fw-semibold {% if por_recuperar %}text-warning-emphasis{% endif %}">{{ por_recuperar }}</div>
+    <div class="small text-muted">días por recuperar{% if por_recuperar %} (plazo: {{ plazo_recuperacion|date:"d/m/Y" }}){% endif %} · {{ suspendidos }} suspendido{{ suspendidos|pluralize }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100 small">
+    <div><b>Clases:</b> {{ anio.inicio_clases|date:"d/m" }} al {{ anio.fin_primer_semestre|date:"d/m" }} y {{ anio.inicio_segundo_semestre|date:"d/m" }} al {{ anio.fin_clases|date:"d/m/Y" }}</div>
+    <div><b>Invierno:</b> {{ anio.inicio_vacaciones|date:"d/m" }} al {{ anio.fin_vacaciones|date:"d/m" }}</div>
+    {% if anio.resolucion %}<div class="text-muted mt-1">{{ anio.resolucion }}{% if anio.archivo_resolucion_nombre %} · <a href="{% url 'anio_lectivo_resolucion' anio.pk %}">descargar</a>{% endif %}</div>{% endif %}
+  </div></div>
+</div>
+
+<h5 class="mt-4"><i class="bi bi-clipboard2-check"></i> Jornadas de Evaluación</h5>
+{% if falta_s1 or falta_s2 %}<div class="alert alert-warning small py-2">Falta registrar la jornada de evaluación del {% if falta_s1 %}1er semestre{% endif %}{% if falta_s1 and falta_s2 %} y del {% endif %}{% if falta_s2 %}2° semestre{% endif %}. Agréguela abajo como actividad.</div>{% endif %}
+<div class="row g-3 mb-4">
+  {% for j in jornadas %}
+  <div class="col-lg-6"><div class="card p-3 h-100">
+    <div class="d-flex justify-content-between gap-2"><div>
+      <div class="small text-muted">{{ j.a.get_tipo_display }}</div>
+      <a class="fw-semibold" href="{% url 'actividad_lectiva' j.a.pk %}">{{ j.a.titulo }}</a>
+      <div class="small">{{ j.a.fecha|date:"l d/m/Y" }}{% if j.a.fecha_fin %} al {{ j.a.fecha_fin|date:"l d/m/Y" }}{% endif %}</div></div>
+      <span class="badge {% if j.completas == j.total %}bg-success{% else %}bg-secondary{% endif %} align-self-start">{{ j.completas }}/{{ j.total }} evidencias</span></div>
+    <ul class="list-unstyled small mt-2 mb-2">
+      {% for codigo, nombre, ok in j.espacios %}<li>{% if ok %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-circle text-muted"></i>{% endif %} {{ nombre }}</li>{% endfor %}
+    </ul>
+    <a class="btn btn-sm btn-outline-primary align-self-start" href="{% url 'actividad_lectiva' j.a.pk %}"><i class="bi bi-paperclip"></i> {% if editable %}Subir o ver evidencias{% else %}Ver evidencias{% endif %}</a>
+  </div></div>
+  {% empty %}<div class="col-12 text-muted small">Aún no hay jornadas de evaluación registradas.</div>{% endfor %}
+</div>
+
+<div class="row g-4">
+  <div class="{% if editable %}col-xl-8{% else %}col-12{% endif %}">
+    <h5><i class="bi bi-list-check"></i> Actividades del año</h5>
+    {% if por_tipo %}<div class="small text-muted mb-2">Días sin clases: {% for nombre, n in por_tipo %}{{ nombre|lower }} {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+    <div class="card p-2 p-lg-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Fecha</th><th>Actividad</th><th>Tipo</th><th class="text-center">Clases</th><th class="text-center">Evid.</th></tr></thead>
+      {% for a in actividades %}
+      <tr><td class="small text-nowrap">{{ a.fecha|date:"d/m" }}{% if a.fecha_fin %}–{{ a.fecha_fin|date:"d/m" }}{% endif %}</td>
+        <td><a href="{% url 'actividad_lectiva' a.pk %}">{{ a.titulo }}</a>{% if a.autorizacion %}<div class="small text-muted">{{ a.autorizacion }}</div>{% endif %}</td>
+        <td class="small">{{ a.get_tipo_display }}</td>
+        <td class="text-center small">{% if a.sin_clases %}<span class="badge bg-light text-dark border">sin clases</span>{% elif a.tipo == "RECUPERACION" %}<span class="badge bg-success-subtle text-success-emphasis">recupera</span>{% else %}con clases{% endif %}</td>
+        <td class="text-center small">{{ a.evidencias.all|length|default:"–" }}</td></tr>
+      {% empty %}<tr><td colspan="5" class="text-muted small">Sin actividades registradas.</td></tr>{% endfor %}
+    </table></div></div>
+    <div class="small text-muted mt-2"><i class="bi bi-info-circle"></i> Una semana cuenta como lectiva si tiene al menos un día de clases según el calendario (Decreto 289/2010, art. 3°). Los cambios de actividades se hacen siempre con estudiantes; si una actividad es sin estudiantes, corresponde a suspensión y debe recuperarse.</div>
+  </div>
+  {% if editable %}
+  <div class="col-xl-4"><div class="card p-3">
+    <h6>Registrar actividad</h6>
+    <form method="post" action="{% url 'actividad_lectiva_crear' anio.pk %}">{% csrf_token %}
+      {% for f in form_actividad %}<div class="mb-2">{% if f.field.widget.input_type == "checkbox" %}<div class="form-check">{{ f }} <label class="form-check-label small" for="{{ f.id_for_label }}">{{ f.label }}</label></div>{% else %}<label class="form-label small mb-1" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% endif %}</div>{% endfor %}
+      <button class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Registrar</button>
+    </form>
+  </div></div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
