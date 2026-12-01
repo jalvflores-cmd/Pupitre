@@ -1,0 +1,13 @@
+{% if form.non_field_errors %}<div class="alert alert-danger small py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+<div class="row g-2">
+  {% for f in form %}
+  <div class="{% if f.name == 'resolucion' or f.name == 'observaciones' %}col-12{% elif f.name == 'jec' %}col-sm-8{% else %}col-sm-6{% endif %}">
+    {% if f.name == "jec" %}<div class="form-check mt-sm-4">{{ f }} <label class="form-check-label small" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label></div>
+    {% else %}<label class="form-label small mb-1" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% endif %}
+    {% if f.help_text and f.name != "jec" %}<div class="form-text">{{ f.help_text }}</div>{% endif %}
+    {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+  </div>{% endfor %}
+  <div class="col-12"><label class="form-label small mb-1" for="archivo_resolucion">Archivo de la resolución (opcional)</label>
+    <input type="file" id="archivo_resolucion" name="archivo_resolucion" class="form-control form-control-sm"></div>
+</div>
+<div class="form-text mb-2">Con JEC el año lectivo dura 38 semanas; sin JEC, 40 (Decreto 289/2010, art. 3°).</div>

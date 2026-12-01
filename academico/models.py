@@ -1668,3 +1668,166 @@ class EventoCalendario(DeEstablecimiento):
         if self.privado:
             return self.creado_por_id == user.id
         return not self.roles or rol in self.roles or self.creado_por_id == user.id
+
+
+class AnioLectivo(DeEstablecimiento):
+    """Registro administrativo del año lectivo: régimen (con o sin JEC), fechas del calendario regional y resolución
+    que lo aprueba. Con JEC el año lectivo dura 38 semanas y sin JEC 40 (Decreto 289/2010, art. 3°)."""
+
+    SEMANAS_JEC = 38
+    SEMANAS_SIN_JEC = 40
+
+    anio = models.PositiveSmallIntegerField("año escolar", default=anio_actual)
+    jec = models.BooleanField("adscrito a Jornada Escolar Completa (JEC)", default=True,
+                              help_text="Con JEC el año lectivo dura 38 semanas; sin JEC, 40 semanas.")
+    resolucion = models.CharField(
+        "resolución del calendario regional", max_length=200, blank=True,
+        help_text="Ej.: Resolución Exenta N° 1257 de 26/11/2026, SEREMI de Educación Región de Ñuble.")
+    inicio_clases = models.DateField("ingreso de estudiantes (inicio de clases)")
+    fin_primer_semestre = models.DateField("último día de clases del primer semestre")
+    inicio_vacaciones = models.DateField("inicio de vacaciones de invierno")
+    fin_vacaciones = models.DateField("fin de vacaciones de invierno")
+    inicio_segundo_semestre = models.DateField("inicio de clases del segundo semestre")
+    fin_clases = models.DateField("último día de clases")
+    observaciones = models.TextField(blank=True)
+    archivo_resolucion = models.BinaryField(null=True, editable=False)
+    archivo_resolucion_nombre = models.CharField(max_length=200, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = "año lectivo"
+        verbose_name_plural = "años lectivos"
+        ordering = ["-anio"]
+        constraints = [models.UniqueConstraint(fields=["establecimiento", "anio"], name="anio_lectivo_unico")]
+
+    def __str__(self):
+        return f"Año lectivo {self.anio} ({'con' if self.jec else 'sin'} JEC)"
+
+    @property
+    def semanas_requeridas(self):
+        return self.SEMANAS_JEC if self.jec else self.SEMANAS_SIN_JEC
+
+
+class ActividadLectiva(models.Model):
+    """Actividad que afecta el año lectivo: jornadas de evaluación, cambios de actividades, suspensiones,
+    recuperaciones, feriados. Registro administrativo (no lo ven los docentes)."""
+
+    class Tipo(models.TextChoices):
+        EVALUACION_S1 = "EVAL_S1", "Jornada de evaluación del 1er semestre"
+        EVALUACION_S2 = "EVAL_S2", "Jornada de evaluación del 2° semestre"
+        PLANIFICACION = "PLANIFICACION", "Jornada de planificación (sin clases)"
+        CAMBIO = "CAMBIO", "Cambio de actividades (con estudiantes)"
+        SUSPENSION = "SUSPENSION", "Suspensión de clases (con recuperación)"
+        SUSPENSION_SR = "SUSPENSION_SR", "Suspensión sin recuperación (albergue, SERVEL, PAES, SEREMI de Salud, catástrofe)"
+        RECUPERACION = "RECUPERACION", "Recuperación de clases"
+        FERIADO = "FERIADO", "Feriado o interferiado"
+        MICROCENTRO = "MICROCENTRO", "Reunión de microcentro rural"
+        SIMULACRO = "SIMULACRO", "Simulacro de emergencia"
+        OTRA = "OTRA", "Otra actividad"
+
+    # Tipos que dejan el día sin clases (restan días lectivos)
+    SIN_CLASES = {Tipo.EVALUACION_S1, Tipo.EVALUACION_S2, Tipo.PLANIFICACION, Tipo.SUSPENSION, Tipo.SUSPENSION_SR,
+                  Tipo.FERIADO}
+    JORNADAS_EVALUACION = {Tipo.EVALUACION_S1, Tipo.EVALUACION_S2}
+
+    # Espacios de evidencia sugeridos por tipo de actividad
+    EVIDENCIAS = {
+        Tipo.EVALUACION_S1: ["ACTA", "ASISTENCIA", "PRESENTACION", "ACUERDOS", "FOTOS"],
+        Tipo.EVALUACION_S2: ["ACTA", "ASISTENCIA", "PRESENTACION", "ACUERDOS", "FOTOS"],
+        Tipo.PLANIFICACION: ["ACTA", "ASISTENCIA", "ACUERDOS"],
+        Tipo.CAMBIO: ["AUTORIZACION", "OFICIO"],
+        Tipo.SUSPENSION: ["OFICIO", "RESOLUCION", "PLAN_RECUPERACION"],
+        Tipo.SUSPENSION_SR: ["OFICIO", "RESOLUCION"],
+        Tipo.RECUPERACION: ["ASISTENCIA"],
+        Tipo.MICROCENTRO: ["ACTA", "ASISTENCIA"],
+        Tipo.SIMULACRO: ["ACTA", "FOTOS"],
+    }
+
+    anio_lectivo = models.ForeignKey(AnioLectivo, on_delete=models.CASCADE, related_name="actividades")
+    tipo = models.CharField(max_length=15, choices=Tipo.choices, default=Tipo.CAMBIO)
+    titulo = models.CharField("título", max_length=200)
+    fecha = models.DateField("desde")
+    fecha_fin = models.DateField("hasta", null=True, blank=True, help_text="Vacío = un solo día.")
+    descripcion = models.TextField("descripción u objetivos", blank=True)
+    autorizacion = models.CharField(
+        "autorización u oficio", max_length=200, blank=True,
+        help_text="Ej.: Oficio Ord. N° 45 al Deprov; Resolución Exenta N° 321 de la SEREMI.")
+    informado_deprov = models.BooleanField("informado al Departamento Provincial", default=False)
+    recupera = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="recuperaciones",
+                                 limit_choices_to={"tipo": "SUSPENSION"}, verbose_name="recupera la suspensión")
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, editable=False,
+                                       related_name="+")
+    creado = models.DateTimeField(auto_now_add=True)
+
+    objects = PorEstablecimientoManager.por("anio_lectivo__establecimiento")
+
+    class Meta:
+        verbose_name = "actividad del año lectivo"
+        verbose_name_plural = "actividades del año lectivo"
+        ordering = ["fecha", "pk"]
+
+    def __str__(self):
+        return self.titulo
+
+    @property
+    def hasta(self):
+        return self.fecha_fin or self.fecha
+
+    @property
+    def sin_clases(self):
+        return self.tipo in self.SIN_CLASES
+
+    @property
+    def es_jornada_evaluacion(self):
+        return self.tipo in self.JORNADAS_EVALUACION
+
+    def dias_habiles(self):
+        """Días de lunes a viernes que abarca la actividad."""
+        from datetime import timedelta
+
+        dias, d = [], self.fecha
+        while d <= self.hasta:
+            if d.weekday() < 5:
+                dias.append(d)
+            d += timedelta(days=1)
+        return dias
+
+    def espacios_evidencia(self):
+        return self.EVIDENCIAS.get(self.tipo, [])
+
+
+class EvidenciaActividad(models.Model):
+    """Archivo de respaldo de una actividad (acta, asistencia, presentación, fotografías, oficios)."""
+
+    class Tipo(models.TextChoices):
+        ACTA = "ACTA", "Acta de la jornada"
+        ASISTENCIA = "ASISTENCIA", "Registro de asistencia (firmas)"
+        PRESENTACION = "PRESENTACION", "Presentación o material de trabajo"
+        ACUERDOS = "ACUERDOS", "Conclusiones, acuerdos y remediales"
+        FOTOS = "FOTOS", "Fotografías"
+        AUTORIZACION = "AUTORIZACION", "Autorizaciones de apoderados"
+        OFICIO = "OFICIO", "Oficio o solicitud enviada"
+        RESOLUCION = "RESOLUCION", "Resolución de la SEREMI o Deprov"
+        PLAN_RECUPERACION = "PLAN_RECUPERACION", "Calendario de recuperación"
+        OTRO = "OTRO", "Otro respaldo"
+
+    MAX_ARCHIVO = 15 * 1024 * 1024
+
+    actividad = models.ForeignKey(ActividadLectiva, on_delete=models.CASCADE, related_name="evidencias")
+    tipo = models.CharField(max_length=20, choices=Tipo.choices, default=Tipo.OTRO)
+    descripcion = models.CharField("descripción", max_length=200, blank=True)
+    archivo_nombre = models.CharField(max_length=200, editable=False)
+    archivo = models.BinaryField(editable=False)
+    tamano = models.PositiveIntegerField(default=0, editable=False)
+    subido_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, editable=False,
+                                   related_name="+")
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    objects = PorEstablecimientoManager.por("actividad__anio_lectivo__establecimiento")
+
+    class Meta:
+        verbose_name = "evidencia de actividad"
+        verbose_name_plural = "evidencias de actividades"
+        ordering = ["tipo", "fecha"]
+
+    def __str__(self):
+        return self.archivo_nombre

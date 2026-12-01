@@ -34,6 +34,7 @@
       {% if ve_alertas %}<a class="p-acceso" href="{% url 'alertas' %}"><i class="bi bi-bell"></i><span>Alertas<small>Notas y asistencia</small></span></a>{% endif %}
       {% if t.solicitudes_resolver or es_profesor_jefe or puede_editar_contacto or gestiona_convivencia %}<a class="p-acceso" href="{% url 'solicitudes' %}"><i class="bi bi-inbox"></i><span>Solicitudes{% if solicitudes_pendientes %} <span class="badge bg-warning text-dark">{{ solicitudes_pendientes }}</span>{% endif %}</span></a>{% endif %}
       {% if t.funcionarios %}<a class="p-acceso" href="{% url 'funcionarios' %}"><i class="bi bi-person-vcard"></i><span>Funcionarios</span></a>{% endif %}
+      {% if t.actividades_lectivas %}<a class="p-acceso" href="{% url 'actividades_lectivas' %}"><i class="bi bi-calendar2-range"></i><span>Actividades lectivas<small>Año lectivo, jornadas y evidencias</small></span></a>{% endif %}
       {% if t.asistencia_personal %}<a class="p-acceso" href="{% url 'asistencia_personal' %}"><i class="bi bi-person-check"></i><span>Asistencia del personal</span></a>{% endif %}
       {% if t.personal and not de_sostenedor %}<a class="p-acceso" href="{% url 'personal' %}"><i class="bi bi-person-badge"></i><span>Gestión de personal</span></a>{% endif %}
       {% if t.pme_sep %}<a class="p-acceso" href="{% url 'pme' %}"><i class="bi bi-clipboard-data"></i><span>PME / SEP</span></a>{% endif %}
