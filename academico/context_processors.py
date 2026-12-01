@@ -4,26 +4,6 @@ from .models import Establecimiento, Perfil, SolicitudCambio
 from .permisos import puede_ver_funcionarios, es_gestion, es_solo_lectura, gestiona_convivencia, puede_editar_contacto, rol_de, ve_todo
 
 
-USUARIOS_DEMO = [
-    ("Plataforma", [("superadmin", "Superadministrador(a)")]),
-    ("Corporación Educacional Ñuble · sostenedor de la escuela y los 3 liceos", [
-        ("admin.red", "Administrador(a) del sostenedor"), ("sostenedor.red", "Sostenedor(a)")]),
-    ("Escuela Gabriela Mistral · Básica", [
-        ("admin.escuela", "Administrador(a) de plataforma"), ("sostenedor", "Sostenedor(a)"), ("director", "Director(a)"), ("utp", "Jefe(a) de UTP"),
-        ("inspector", "Inspector(a) general"), ("convivencia", "Encargado(a) de convivencia"),
-        ("profe.historia", "Profesor(a) de asignatura"), ("profe.lenguaje", "Profesor(a) jefe"),
-        ("profe.parvularia", "Educador(a) de párvulos"), ("orientador", "Orientador(a)"),
-        ("dupla", "Dupla psicosocial"), ("coord.pie", "Coordinador(a) PIE"), ("encargado.sep", "Encargado(a) SEP"),
-        ("coord.ciclo", "Coordinador(a) de ciclo"), ("secretaria", "Secretaría")]),
-    ("Liceo Científico-Humanista", [("director.hc", "Director(a)"), ("utp.hc", "Jefe(a) de UTP"),
-                                    ("profe.hc", "Profesor(a) jefe")]),
-    ("Liceo Técnico-Profesional", [("director.tp", "Director(a)"), ("utp.tp", "Jefe(a) de UTP"),
-                                   ("profe.tp", "Profesor(a) de especialidad")]),
-    ("Liceo Polivalente", [("director.poli", "Director(a)"), ("utp.poli", "Jefe(a) de UTP"),
-                           ("profe.poli", "Profesor(a) jefe")]),
-]
-
-
 def _marca(est):
     """Logo y color institucional configurados por el establecimiento."""
     from zlib import crc32
@@ -48,8 +28,7 @@ def rol(request):
     if not request.user.is_authenticated:
         if Establecimiento.objects.count() > 1:  # plataforma con varios colegios: ingreso genérico
             est = Establecimiento(nombre="")
-        return {"modo_demo": settings.MODO_DEMO, "usuarios_demo": USUARIOS_DEMO if settings.MODO_DEMO else [],
-                "establecimiento": est, **_marca(est)}
+        return {"modo_demo": settings.MODO_DEMO, "establecimiento": est, **_marca(est)}
     superadmin = es_superadmin(request.user)
     perfil = getattr(request.user, "perfil", None)
     de_sostenedor = bool(perfil and perfil.de_sostenedor)

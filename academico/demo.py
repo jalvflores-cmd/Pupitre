@@ -1,0 +1,137 @@
+"""Enlaces de demostración por tipo de establecimiento.
+
+Cada enlace (/demo/<tipo>/) muestra UN establecimiento ficticio y deja entrar con sus cuentas de prueba, sin
+contraseña y sin pasar por la pantalla de ingreso. Nunca se puede entrar como superadministrador ni a otro
+establecimiento: solo a los usuarios listados aquí, y solo si pertenecen al establecimiento del enlace.
+Funciona únicamente con MODO_DEMO=true.
+"""
+from django.conf import settings
+from django.contrib.auth import login, logout
+from django.contrib.auth.models import User
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
+
+# slug -> datos del enlace. «establecimiento» es el nombre exacto creado por `datos_demo`;
+# None = demo del nivel sostenedor (red de establecimientos).
+DEMOS = {
+    "basica": {
+        "titulo": "Escuela de Educación Básica", "establecimiento": "Escuela Gabriela Mistral",
+        "descripcion": "Escuela urbana con Educación Parvularia y Básica (NT1 a 8° básico), PIE, SEP y convivencia escolar.",
+        "usuarios": [
+            ("director", "Director(a)"), ("utp", "Jefe(a) de UTP"), ("profe.lenguaje", "Profesor(a) jefe"),
+            ("profe.historia", "Profesor(a) de asignatura"), ("profe.parvularia", "Educador(a) de párvulos"),
+            ("inspector", "Inspector(a) general"), ("convivencia", "Encargado(a) de convivencia"),
+            ("orientador", "Orientador(a)"), ("dupla", "Dupla psicosocial"), ("coord.pie", "Coordinador(a) PIE"),
+            ("encargado.sep", "Encargado(a) SEP"), ("coord.ciclo", "Coordinador(a) de ciclo"),
+            ("secretaria", "Secretaría"), ("admin.escuela", "Administrador(a) del establecimiento"),
+            ("sostenedor", "Sostenedor(a)")],
+    },
+    "rural": {
+        "titulo": "Escuela rural multigrado", "establecimiento": "Escuela Rural Los Maitenes",
+        "descripcion": "Escuela rural pequeña con cursos combinados y profesor(a) encargado(a) que también hace clases.",
+        "usuarios": [
+            ("rural.encargado", "Profesor(a) encargado(a)"), ("rural.profesora", "Profesora (1°-2°-3° combinado)"),
+            ("rural.profesor", "Profesor de asignaturas"), ("rural.parvularia", "Educadora de párvulos"),
+            ("rural.pie", "Educadora diferencial (PIE)")],
+    },
+    "cientifico-humanista": {
+        "titulo": "Liceo Científico-Humanista", "establecimiento": "Liceo Los Coigües",
+        "descripcion": "Liceo de Enseñanza Media Científico-Humanista (I a IV medio) con plan diferenciado.",
+        "usuarios": [("director.hc", "Director(a)"), ("utp.hc", "Jefe(a) de UTP"), ("profe.hc", "Profesor(a) jefe")],
+    },
+    "tecnico-profesional": {
+        "titulo": "Liceo Técnico-Profesional", "establecimiento": "Liceo Industrial y Comercial Las Araucarias",
+        "descripcion": "Liceo Técnico-Profesional con especialidades, módulos y práctica profesional.",
+        "usuarios": [("director.tp", "Director(a)"), ("utp.tp", "Jefe(a) de UTP"),
+                     ("profe.tp", "Profesor(a) de especialidad")],
+    },
+    "polivalente": {
+        "titulo": "Liceo Polivalente", "establecimiento": "Liceo Polivalente Río Ñuble",
+        "descripcion": "Liceo con formación Científico-Humanista y Técnico-Profesional en el mismo establecimiento.",
+        "usuarios": [("director.poli", "Director(a)"), ("utp.poli", "Jefe(a) de UTP"),
+                     ("profe.poli", "Profesor(a) jefe")],
+    },
+    "epja": {
+        "titulo": "Educación de personas jóvenes y adultas (EPJA)", "establecimiento": "Liceo Polivalente Río Ñuble",
+        "descripcion": "Modalidad EPJA activa: cursos vespertinos con su plan de estudios (Ord. 4369 / DS 136/2025).",
+        "usuarios": [("director.poli", "Director(a)"), ("utp.poli", "Jefe(a) de UTP"),
+                     ("profe.poli", "Profesor(a) EPJA")],
+    },
+    "sostenedor": {
+        "titulo": "Sostenedor con varios establecimientos", "establecimiento": None,
+        "descripcion": "Vista del sostenedor: personal, planes y resultados de toda su red de establecimientos.",
+        "usuarios": [("sostenedor.red", "Sostenedor(a)"), ("admin.red", "Administrador(a) del sostenedor")],
+    },
+}
+
+# En una sesión de demostración no se puede cambiar la contraseña ni entrar al panel técnico de Django.
+RUTAS_BLOQUEADAS = ("/clave/", "/admin/")
+
+
+def _demo(slug):
+    if not settings.MODO_DEMO or slug not in DEMOS:
+        raise Http404
+    return DEMOS[slug]
+
+
+def _establecimiento(demo):
+    from .models import Establecimiento
+
+    if demo["establecimiento"] is None:
+        return None
+    return Establecimiento.objects.filter(nombre=demo["establecimiento"]).first()
+
+
+def usuario_permitido(demo, username):
+    """La cuenta de prueba, solo si está en la lista del enlace, activa, y es del establecimiento del enlace."""
+    from .models import Establecimiento, Perfil
+
+    if username not in dict(demo["usuarios"]):
+        return None
+    user = User.objects.filter(username=username, is_active=True).select_related("perfil").first()
+    perfil = getattr(user, "perfil", None) if user else None
+    if perfil is None or perfil.rol == Perfil.Rol.SUPERADMIN or user.is_superuser:
+        return None
+    if demo["establecimiento"] is None:
+        return user if perfil.de_sostenedor else None
+    if perfil.de_sostenedor:
+        return None
+    propio = perfil.establecimiento or Establecimiento.objects.order_by("pk").first()
+    return user if propio and propio.nombre == demo["establecimiento"] else None
+
+
+def pagina(request, slug):
+    demo = _demo(slug)
+    est = _establecimiento(demo)
+    disponible = demo["establecimiento"] is None or est is not None
+    cuentas = [(u, cargo) for u, cargo in demo["usuarios"] if disponible and usuario_permitido(demo, u)]
+    from .context_processors import _marca
+
+    marca = _marca(est) if est is not None else {}
+    return render(request, "academico/demo.html", {
+        **marca, "demo": demo, "slug": slug, "cuentas": cuentas, "est_demo": est,
+        "actual": request.user.username if request.user.is_authenticated else ""})
+
+
+@require_POST
+def entrar(request, slug):
+    demo = _demo(slug)
+    user = usuario_permitido(demo, request.POST.get("usuario", ""))
+    if user is None:
+        return redirect("demo", slug=slug)
+    if request.user.is_authenticated:
+        logout(request)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    request.session["demo"] = slug
+    return redirect("inicio")
+
+
+def contexto(request):
+    """Datos para la barra «Demostración · cambiar de cargo» (solo en sesiones abiertas desde un enlace)."""
+    if not settings.MODO_DEMO or not hasattr(request, "session"):
+        return {}
+    slug = request.session.get("demo")
+    if slug not in DEMOS:
+        return {}
+    return {"demo_slug": slug, "demo_titulo": DEMOS[slug]["titulo"]}

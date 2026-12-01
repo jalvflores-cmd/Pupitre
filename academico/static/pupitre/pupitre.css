@@ -87,6 +87,7 @@ main.p-main { padding: .5rem 2rem 3rem; max-width: 1500px; }
   main.p-main, .p-barra { padding-left: 1rem; padding-right: 1rem; }
 }
 .p-demo { background: #FFF4D6; color: #6b4e00; font-size: .8rem; text-align: center; padding: .3rem; }
+.p-demo a { color: #6b4e00; font-weight: 600; }
 
 /* Encabezado de página */
 .p-encabezado { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin: .5rem 0 1.5rem; }
@@ -166,6 +167,9 @@ main.p-main { padding: .5rem 2rem 3rem; max-width: 1500px; }
 .p-login .demo-usuarios button { border: 1px solid var(--p-borde); background: #fff; border-radius: 10px; padding: .45rem .6rem;
   text-align: left; width: 100%; font-size: .8rem; }
 .p-login .demo-usuarios button:hover { border-color: var(--p-azul); background: var(--p-azul-claro); }
+.demo-usuarios button { border: 1px solid var(--p-borde); background: #fff; border-radius: 10px; padding: .45rem .6rem; text-align: left; width: 100%; font-size: .8rem; }
+.demo-usuarios button:hover, .demo-usuarios button.actual { border-color: var(--p-azul); background: var(--p-azul-claro); }
+.p-login .demo-usuarios button.actual { border-color: var(--p-azul); background: var(--p-azul-claro); }
 .p-login .demo-usuarios code { color: var(--p-azul); font-weight: 600; font-size: .82rem; }
 @media (max-width: 991.98px) { .p-login { grid-template-columns: 1fr; } .p-login .lado { padding: 2rem; } .p-login .lado ul { display: none; } }
 .p-kpi { flex-direction: row !important; }

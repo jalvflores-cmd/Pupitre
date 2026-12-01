@@ -1,0 +1,15 @@
+      {% if cuentas %}
+      <p class="text-muted mb-4">Elija el cargo con que quiere ingresar. Puede cambiar de cargo cuando quiera desde la barra amarilla superior.</p>
+      <div class="row g-2">
+        {% for u, cargo in cuentas %}
+        <div class="col-6">
+          <form method="post" action="{% url 'demo_entrar' slug %}">{% csrf_token %}
+            <input type="hidden" name="usuario" value="{{ u }}">
+            <button{% if u == actual %} class="actual"{% endif %}><b>{{ cargo }}</b>{% if u == actual %}<br><span class="text-muted">cargo actual</span>{% endif %}</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="alert alert-warning">Esta demostración se está preparando. Vuelva a intentarlo en unos minutos.</div>
+      {% endif %}

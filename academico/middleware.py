@@ -4,7 +4,7 @@ from django.shortcuts import redirect, render
 from . import tenencia
 
 # Rutas permitidas al superadministrador sin haber elegido un establecimiento
-LIBRES_SUPERADMIN = ("/plataforma/", "/red/", "/personal/", "/asistente/", "/static/", "/salir/", "/ingresar/", "/clave/", "/admin/", "/logo.png", "/portada.jpg")
+LIBRES_SUPERADMIN = ("/plataforma/", "/demo/", "/red/", "/personal/", "/asistente/", "/static/", "/salir/", "/ingresar/", "/clave/", "/admin/", "/logo.png", "/portada.jpg")
 # Rutas de cada módulo (si el establecimiento no tiene el módulo, no se puede entrar)
 RUTAS_MODULO = {
     "protocolos": ("/convivencia/documentos/",),
@@ -58,6 +58,11 @@ class EstablecimientoMiddleware:
         request.establecimiento = est
         ruta = request.path
         if request.user.is_authenticated:
+            from .demo import RUTAS_BLOQUEADAS
+            if request.session.get("demo") and ruta.startswith(RUTAS_BLOQUEADAS):
+                return render(request, "academico/aviso.html", {
+                    "titulo": "No disponible en la demostración",
+                    "texto": "Esta sección no está disponible en la versión de demostración."}, status=403)
             if es_superadmin(request.user) and est is None and not ruta.startswith(LIBRES_SUPERADMIN):
                 return redirect("plataforma")
             perfil_sost = perfil_de_sostenedor(request.user)
