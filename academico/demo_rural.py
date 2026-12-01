@@ -5,8 +5,12 @@ la escuela y además hace clases. Cada nivel es un curso propio (SIGE, notas, ac
 Decreto 67/2018, OA de las Bases Curriculares de su nivel) y los niveles de cada sala forman un curso combinado:
 se planifica y registra una sola clase multigrado con los OA de cada nivel.
 
+«Escuela Rural Unidocente Las Quilas»: una sola profesora encargada (cargo Director(a)) atiende de 1° a 6° básico en
+una sala combinada: dirige, hace de UTP, es profesora jefe de cada nivel y dicta todas las asignaturas.
+
 Lo crea `python manage.py datos_demo` (solo si no existe: nunca modifica una escuela ya creada).
-Usuarios (contraseña demo1234): rural.encargado, rural.profesora, rural.parvularia, rural.profesor, rural.pie.
+Usuarios (contraseña demo1234): rural.encargado, rural.profesora, rural.parvularia, rural.profesor, rural.pie;
+unidocente.encargada.
 """
 import random
 import uuid
@@ -65,6 +69,38 @@ SALAS = [
 # Asignaturas que dicta el profesor de asignatura en ambas salas de básica
 DEL_PROFESOR = {"Inglés", "Educación Física y Salud", "Religión Católica", "Religión Evangélica"}
 
+MAITENES = {"nombre": NOMBRE, "datos": DATOS, "docentes": DOCENTES, "salas": SALAS, "del_profesor": DEL_PROFESOR,
+            "profesor_asignaturas": "rural.profesor", "encargado": "rural.encargado", "semilla": "escuela-rural",
+            "rut_base": 23_480_000, "pme": True}
+
+# Escuela unidocente: un(a) solo(a) docente, profesor(a) encargado(a), con todos los niveles de 1° a 6° básico en una
+# sola sala. Es a la vez la dirección, la UTP y el profesor(a) jefe de cada nivel, y dicta todas las asignaturas.
+NOMBRE_UNIDOCENTE = "Escuela Rural Unidocente Las Quilas"
+UNIDOCENTE = {
+    "nombre": NOMBRE_UNIDOCENTE,
+    "datos": {
+        "nombre": NOMBRE_UNIDOCENTE, "rbd": "18311", "comuna": "San Fabián", "region": "Ñuble",
+        "direccion": "Camino a Las Quilas km 18, sector cordillera", "telefono": "+56 9 5555 0244",
+        "director": "Rosa Navarrete Chandía", "jefe_utp": "Rosa Navarrete Chandía",
+        "oferta": Establecimiento.Oferta.BASICA, "rural": True, "alta_concentracion": True,
+        "pct_prioritarios": Decimal("92"), "color_principal": "#6B4E2E", "color_acento": "#D9A441",
+        "lema": "Una sala, todos los niveles", "pie_documentos": "Escuela rural unidocente · Datos ficticios de demostración",
+        "resolucion_reconocimiento": "Resolución Exenta N° 0000 (ficticia, demostración)",
+        "mensaje_inicio": "Escuela unidocente de demostración: una profesora encargada atiende de 1° a 6° básico en una "
+                          "sola sala combinada. Todos los datos son ficticios.",
+    },
+    "docentes": [
+        ("unidocente.encargada", "Rosa", "Navarrete Chandía", Perfil.Rol.DIRECTOR,
+         ("DIRECTIVO", "Profesora de Educación General Básica", "Profesora encargada de escuela unidocente", 44, True),
+         12_715_604),
+    ],
+    "salas": [("Sala única (1° a 6° básico)", "unidocente.encargada",
+               [("1° Básico", 3, 2), ("2° Básico", 4, 1), ("3° Básico", 5, 2), ("4° Básico", 6, 2),
+                ("5° Básico", 7, 1), ("6° Básico", 8, 2)])],
+    "del_profesor": set(), "profesor_asignaturas": None, "encargado": "unidocente.encargada",
+    "semilla": "escuela-unidocente", "rut_base": 23_910_000, "pme": False,
+}
+
 NOMBRES_F = ["Antonia", "Catalina", "Josefa", "Florencia", "Isidora", "Emilia", "Trinidad", "Agustina", "Amanda",
              "Maite", "Javiera", "Rayén"]
 NOMBRES_M = ["Benjamín", "Vicente", "Tomás", "Joaquín", "Lucas", "Martín", "Bastián", "Matías", "Agustín",
@@ -85,19 +121,25 @@ def _usuario(est, username, nombre, apellido, rol):
     return u
 
 
+def crear_escuela_unidocente(anio=None):
+    """Escuela rural unidocente de demostración (una docente, todos los niveles en una sala)."""
+    return crear_escuela_rural(anio, UNIDOCENTE)
+
+
 @transaction.atomic
-def crear_escuela_rural(anio=None):
+def crear_escuela_rural(anio=None, config=None):
     """Crea la escuela rural multigrado de demostración. Devuelve el establecimiento (o None si ya existía)."""
     from .plan_oficial import DECRETO_PARVULARIA, aplicar_plan, asegurar_catalogo
 
-    if Establecimiento.objects.filter(nombre=NOMBRE).exists():
+    cfg = config or MAITENES
+    if Establecimiento.objects.filter(nombre=cfg["nombre"]).exists():
         return None
     anio = anio or anio_actual()
-    rnd = random.Random("escuela-rural")
-    est = Establecimiento.objects.create(**DATOS)
+    rnd = random.Random(cfg["semilla"])
+    est = Establecimiento.objects.create(**cfg["datos"])
     with en_establecimiento(est):
         usuarios = {}
-        for username, nombre, apellido, rol, ficha, rut in DOCENTES:
+        for username, nombre, apellido, rol, ficha, rut in cfg["docentes"]:
             u = usuarios[username] = _usuario(est, username, nombre, apellido, rol)
             cargo, titulo, mencion, horas, ciclo = ficha
             Funcionario.objects.get_or_create(rut=f"{rut}-{calcular_dv(rut)}", defaults={
@@ -107,9 +149,9 @@ def crear_escuela_rural(anio=None):
                 "email": f"{username}@ejemplo.cl"})
 
         catalogo = asegurar_catalogo()
-        rut_base = 23_480_000
+        rut_base = cfg["rut_base"]
         cursos_basica, combinados = [], []
-        for nombre_sala, docente, niveles in SALAS:
+        for nombre_sala, docente, niveles in cfg["salas"]:
             profe = usuarios[docente]
             comb = CursoCombinado.objects.create(nombre=nombre_sala, anio=anio, profesor=profe,
                                                  observaciones="Sala multigrado de la escuela rural (demostración).")
@@ -123,7 +165,8 @@ def crear_escuela_rural(anio=None):
                 curso = Curso.objects.create(nivel=nivel, letra="A", anio=anio, profesor_jefe=profe, combinado=comb)
                 aplicar_plan(curso, None if parv else catalogo)
                 for ac in curso.asignaturas_curso.select_related("asignatura"):
-                    ac.profesor = usuarios["rural.profesor"] if (ac.asignatura.nombre in DEL_PROFESOR and not parv) else profe
+                    del_otro = cfg["profesor_asignaturas"] and ac.asignatura.nombre in cfg["del_profesor"] and not parv
+                    ac.profesor = usuarios[cfg["profesor_asignaturas"]] if del_otro else profe
                     ac.save(update_fields=["profesor"])
                 cursos.append(curso)
                 grado = orden - 2  # 1..6 en básica; parvularia: -1 y 0
@@ -167,8 +210,9 @@ def crear_escuela_rural(anio=None):
         _notas(cursos_basica, anio, rnd)
         _anotaciones(cursos_basica, anio, rnd)
         _libro_multigrado(combinados, anio, rnd)
-        _anio_lectivo(est, usuarios["rural.encargado"])
-        _pme(anio)
+        _anio_lectivo(est, usuarios[cfg["encargado"]])
+        if cfg["pme"]:
+            _pme(anio)
     from .importacion import reordenar_niveles
     reordenar_niveles()
     return est
