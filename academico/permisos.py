@@ -31,6 +31,19 @@ def es_gestion(user) -> bool:
     return bool(perfil and perfil.es_gestion)
 
 
+def administra_establecimiento(user) -> bool:
+    """Panel «Usuarios, cursos y opciones avanzadas»: Dirección, UTP, el superadministrador y el administrador(a)
+    de plataforma del establecimiento (o del sostenedor, cuando entró a uno de sus establecimientos). El administrador
+    trabaja como un superadministrador de su propio establecimiento: crea usuarios y les asigna cargos, sin ver otros."""
+    if es_gestion(user):
+        return True
+    perfil = getattr(user, "perfil", None) if user.is_authenticated else None
+    if not perfil or perfil.rol not in (Perfil.Rol.ADMIN, Perfil.Rol.ADMIN_SOSTENEDOR):
+        return False
+    from .tenencia import establecimiento_actual
+    return establecimiento_actual() is not None
+
+
 def _perfil(user):
     return getattr(user, "perfil", None) if user.is_authenticated else None
 

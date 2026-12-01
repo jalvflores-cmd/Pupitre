@@ -778,6 +778,30 @@ class VariosEstablecimientosTests(TestCase):
         self.assertNotContains(r, "utp.b")
         self.assertEqual(self.client.get(reverse("plataforma")).status_code, 403)
 
+    def test_administrador_del_establecimiento_crea_usuarios_solo_en_el_suyo(self):
+        """El administrador(a) de plataforma es un superadministrador de su propio establecimiento."""
+        adm = User.objects.create_user("adm.a", password="x")
+        Perfil.objects.create(usuario=adm, rol="ADMIN", establecimiento=self.a)
+        self.client.force_login(adm)
+        self.assertEqual(self.client.get("/admin/").status_code, 200)
+        r = self.client.get("/admin/auth/user/")
+        self.assertContains(r, "utp.a")
+        self.assertNotContains(r, "utp.b")
+        self.assertNotContains(r, "superadmin")
+        self.assertEqual(self.client.get(f"/admin/auth/user/{self.ub.pk}/change/").status_code, 302)
+        r = self.client.post("/admin/auth/user/add/", {"username": "profe.nuevo", "first_name": "Ana",
+                                                         "last_name": "Soto", "password1": "clave-segura-123",
+                                                         "password2": "clave-segura-123", "usable_password": "true"})
+        self.assertEqual(r.status_code, 302)
+        nuevo = User.objects.get(username="profe.nuevo")
+        self.assertEqual(nuevo.perfil.establecimiento, self.a)
+        # asigna el cargo: no puede crear superadministradores ni cargos del sostenedor
+        r = self.client.get(f"/admin/auth/user/{nuevo.pk}/change/")
+        self.assertContains(r, 'value="DIRECTOR"')
+        self.assertNotContains(r, 'value="SUPERADMIN"')
+        self.assertNotContains(r, 'value="ADMIN_SOSTENEDOR"')
+        self.assertNotContains(r, 'name="perfil-0-establecimiento"')
+
     def test_superadministrador(self):
         self.client.force_login(self.sa)
         self.assertRedirects(self.client.get("/cursos/"), reverse("plataforma"), fetch_redirect_response=False)
