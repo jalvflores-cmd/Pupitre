@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}PACI{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div>{% if t.pie %}<div class="miga mb-1"><a href="{% url 'pie' %}">Programa de Integración</a></div>{% endif %}
+    <h3><i class="bi bi-file-earmark-text text-primary"></i> PACI · Plan de Adecuación Curricular Individual {{ anio }}</h3>
+    <div class="sub">Para los estudiantes que pertenecen al PIE. Lo completan los profesionales que trabajan con el estudiante (educador/a diferencial, fonoaudiólogo/a, psicopedagogo/a, psicólogo/a, kinesiólogo/a, trabajador/a social, entre otros) y lo revisa la coordinación PIE. Base: <a href="{{ fuente.1 }}" target="_blank" rel="noopener">{{ fuente.0 }}</a>.</div></div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ filas|length }}</div><div class="small text-muted">estudiantes en PIE</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold {% if n_sin %}text-danger{% endif %}">{{ n_sin }}</div><div class="small text-muted">sin PACI</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ n_enviados }}</div><div class="small text-muted">enviados a revisión</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ n_revisados }}</div><div class="small text-muted">revisados por la coordinación</div></div></div>
+</div>
+<div class="card p-2 p-lg-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Estudiante</th><th>Curso</th><th>NEE y diagnóstico</th><th>Estado</th><th>Profesionales</th><th>Actualizado</th><th></th></tr></thead>
+  <tbody>{% for f in filas %}<tr>
+    <td>{{ f.est }}</td><td class="small">{{ f.est.curso.nombre_corto }}</td>
+    <td class="small">{{ f.est.get_pie_display|default:"—" }}<div class="text-muted">{{ f.est.pie_diagnostico }}</div></td>
+    <td class="small">{% if not f.paci %}<span class="badge bg-danger-subtle text-danger-emphasis">Sin PACI</span>
+      {% elif f.paci.estado == 'REVISADO' %}<span class="badge bg-success-subtle text-success-emphasis">{{ f.paci.get_estado_display }}</span>
+      {% elif f.paci.estado == 'ENVIADO' %}<span class="badge bg-info-subtle text-info-emphasis">{{ f.paci.get_estado_display }}</span>
+      {% elif f.paci.estado == 'OBSERVADO' %}<span class="badge bg-warning-subtle text-warning-emphasis">{{ f.paci.get_estado_display }}</span>
+      {% else %}<span class="badge bg-secondary-subtle text-secondary-emphasis">{{ f.paci.get_estado_display }}</span>{% endif %}</td>
+    <td class="small">{% for u in f.paci.participantes.all %}{{ u.get_full_name|default:u.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+    <td class="small text-nowrap">{% if f.paci %}{{ f.paci.actualizado|date:"d-m-Y" }}{% else %}—{% endif %}</td>
+    <td class="text-end text-nowrap"><a href="{% url 'paci_editar' f.est.pk %}" class="btn btn-sm btn-outline-primary">{% if not f.paci and f.editable %}Elaborar{% elif revisor and f.paci.estado == 'ENVIADO' %}Revisar{% elif f.editable %}Completar{% else %}Ver{% endif %}</a>
+      {% if f.paci %}<a href="{% url 'paci_pdf' f.est.pk %}" class="btn btn-sm btn-outline-secondary" title="Descargar PDF" aria-label="Descargar PDF"><i class="bi bi-file-earmark-pdf"></i></a>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="7" class="text-muted small p-3">No hay estudiantes del PIE con los que usted trabaje. La coordinación PIE asigna a los profesionales en «Horas de los profesionales PIE» o como participantes del PACI.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

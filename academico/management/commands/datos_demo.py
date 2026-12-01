@@ -220,6 +220,7 @@ class Command(BaseCommand):
                                   if est.en_pie else "")
                 est.save(update_fields=["pie", "pie_diagnostico", "en_pie", "pie_fecha_ingreso", "pie_apoyos"])
         self.demo_horas_pie(anio)
+        self.demo_paci(anio, User.objects.filter(username="coord.pie").first())
         # Solo estudiantes ficticios de la demo (RUT 21.xxx.xxx); nunca se inventa el credo de estudiantes reales
         for est in Estudiante.objects.filter(religion="", rut__regex=r"^21[0-9]{6}-[0-9K]$"):
             est.religion = random.choices([Religion.CATOLICA, Religion.EVANGELICA, Religion.NO_OPTA], [65, 25, 10])[0]
@@ -270,6 +271,36 @@ class Command(BaseCommand):
             if curso.estudiantes.filter(en_pie=True, pie_diagnostico__icontains="lenguaje").exists():
                 ApoyoPIE.objects.create(curso=curso, funcionario=fono, funcion="FONOAUDIOLOGO", horas_fuera=2,
                                         observaciones="Sesiones de 30 min en grupos de hasta 3 (art. 88).")
+
+    def demo_paci(self, anio, coord):
+        """Un PACI de ejemplo (Decreto 83/2015) para un estudiante ficticio del PIE."""
+        from academico.models import PACI, AportePACI
+        if PACI.objects.exists():
+            return
+        est = Estudiante.objects.filter(en_pie=True, curso__anio=anio, rut__regex=r"^21[0-9]{6}-[0-9K]$").first()
+        if not est:
+            return
+        p = PACI.objects.create(
+            estudiante=est, anio=anio, fecha_inicio=date(anio, 4, 1), fecha_termino=date(anio, 12, 15),
+            necesidades="Comprensión lectora bajo lo esperado para su curso; buena disposición al trabajo en grupo.",
+            acceso_presentacion="Instrucciones escritas y orales, con apoyo visual y textos con letra ampliada.",
+            acceso_respuesta="Puede responder oralmente parte de las evaluaciones escritas.",
+            acceso_entorno="Ubicación en las primeras filas, lejos de la puerta.",
+            acceso_tiempo="Hasta 30 % más de tiempo en evaluaciones.",
+            criterios_oa=["GRADUACION", "PRIORIZACION"],
+            detalle_oa="Lenguaje: se priorizan los OA de comprensión lectora y se gradúa la extensión de los textos.",
+            estrategias="Co-enseñanza en Lenguaje y Matemática; lectura guiada en grupos pequeños.",
+            responsables="Educadora diferencial, profesor(a) jefe y profesores de Lenguaje y Matemática.",
+            recursos="Aula de recursos, textos adaptados, material concreto.",
+            seguimiento="Revisión mensual en las horas de trabajo colaborativo.",
+            evaluacion="Evaluación diferenciada según el reglamento de evaluación, con los OA priorizados.",
+            revision="Revisión al término del primer semestre.",
+            familia="Se informó y acordó con la madre en entrevista del 28 de marzo.",
+            estado=PACI.Estado.REVISADO, revisado_por=coord, fecha_revision=timezone.now(), actualizado_por=coord)
+        p.asignaturas.set([ac for ac in est.curso.asignaturas_curso.all()
+                           if ac.asignatura.nombre.startswith(("Lenguaje", "Matem"))])
+        AportePACI.objects.create(paci=p, autor=coord, especialidad="Educación diferencial",
+                                  texto="Trabajo semanal de estrategias de comprensión lectora en aula de recursos.")
 
     def demo_parvularia(self, anio, educadora):
         """Prekínder (NT1) y Kínder (NT2) con los núcleos de las Bases Curriculares. Solo crea lo que falta."""

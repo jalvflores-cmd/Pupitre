@@ -3187,3 +3187,75 @@ class HorasPIETests(BaseDatos):
         # un profesor(a) no puede asignar horas PIE
         self.client.force_login(self.profe_mat)
         self.assertEqual(self.client.get(reverse("pie_horas")).status_code, 403)
+
+
+class PACITests(BaseDatos):
+    """PACI (Decreto 83/2015): lo completan los profesionales del estudiante y lo revisa la coordinación PIE."""
+
+    def setUp(self):
+        from .models import ApoyoPIE, Estudiante as E, Funcionario
+        self.coord = User.objects.create_user("coord-pie", password="x")
+        Perfil.objects.create(usuario=self.coord, rol=Perfil.Rol.PIE)
+        self.fono = User.objects.create_user("fono", password="x", first_name="Ignacio", last_name="Fuentes")
+        Perfil.objects.create(usuario=self.fono, rol=Perfil.Rol.PROFESOR)
+        self.social = User.objects.create_user("social", password="x", first_name="Tere", last_name="Lagos")
+        Perfil.objects.create(usuario=self.social, rol=Perfil.Rol.DUPLA)
+        f = Funcionario.objects.create(rut="15.555.555-5", nombres="Ignacio", apellido_paterno="Fuentes",
+                                       cargo="ASISTENTE", horas_contrato=22, usuario=self.fono)
+        ApoyoPIE.objects.create(curso=self.curso, funcionario=f, funcion="FONOAUDIOLOGO", horas_fuera=2)
+        E.objects.filter(pk=self.est.pk).update(pie="TRANSITORIA", pie_diagnostico="TEL", en_pie=True)
+        E.objects.filter(pk=self.est_b.pk).update(pie="PERMANENTE", pie_diagnostico="TEA", en_pie=False)
+
+    def _url(self, est):
+        return reverse("paci_editar", args=[est.pk])
+
+    def test_profesional_completa_y_coordinacion_revisa(self):
+        from .models import PACI
+        self.client.force_login(self.fono)
+        r = self.client.get(reverse("paci_lista"))
+        self.assertContains(r, "Pérez")
+        r = self.client.post(self._url(self.est), {
+            "accion": "enviar", "necesidades": "Dificultad en la expresión oral.", "criterios_oa": ["GRADUACION"],
+            "acceso_tiempo": "Más tiempo en las evaluaciones.", "asignaturas": [self.len.pk]})
+        self.assertEqual(r.status_code, 302)
+        p = PACI.objects.get(estudiante=self.est)
+        self.assertEqual(p.estado, PACI.Estado.ENVIADO)
+        self.assertEqual(list(p.asignaturas.all()), [self.len])
+        self.assertIn(self.fono, p.participantes.all())
+        self.client.post(self._url(self.est), {"accion": "aporte", "especialidad": "Fonoaudiología",
+                                               "texto": "x", "aporte": "Sesiones de 30 min en grupo de 3."})
+        self.assertEqual(p.aportes.count(), 1)
+        # el profesional no puede marcarlo revisado
+        self.assertEqual(self.client.post(self._url(self.est), {"accion": "revisado"}).status_code, 403)
+        self.client.force_login(self.coord)
+        self.client.post(self._url(self.est), {"accion": "revisado", "observaciones_revision": "Conforme."})
+        p.refresh_from_db()
+        self.assertEqual((p.estado, p.revisado_por), (PACI.Estado.REVISADO, self.coord))
+        r = self.client.get(reverse("paci_pdf", args=[self.est.pk]))
+        self.assertEqual(r.status_code, 200)
+        from pypdf import PdfReader
+        texto = "".join(pg.extract_text() for pg in PdfReader(BytesIO(r.content)).pages)
+        self.assertIn("PLAN DE ADECUACIÓN CURRICULAR INDIVIDUAL", texto.upper())
+        self.assertIn("Fonoaudiología", texto)
+
+    def test_participante_agregado_por_coordinacion(self):
+        from .models import PACI
+        self.client.force_login(self.social)
+        self.assertEqual(self.client.get(self._url(self.est)).status_code, 403)
+        self.client.force_login(self.coord)
+        self.client.post(self._url(self.est), {"accion": "guardar", "participantes": [self.social.pk]})
+        self.assertIn(self.social, PACI.objects.get(estudiante=self.est).participantes.all())
+        self.client.force_login(self.social)
+        self.assertEqual(self.client.get(self._url(self.est)).status_code, 200)
+        r = self.client.post(self._url(self.est), {"accion": "guardar", "familia": "Se informó a la madre."})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(PACI.objects.get(estudiante=self.est).familia, "Se informó a la madre.")
+
+    def test_solo_estudiantes_en_pie(self):
+        self.client.force_login(self.coord)
+        r = self.client.get(self._url(self.est_b))
+        self.assertRedirects(r, reverse("paci_lista"))
+        self.assertNotContains(self.client.get(reverse("paci_lista")), "Soto")
+        # un profesor sin relación con el estudiante no lo ve
+        self.client.force_login(self.profe_mat)
+        self.assertEqual(self.client.get(self._url(self.est)).status_code, 403)
