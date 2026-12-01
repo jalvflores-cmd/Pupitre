@@ -1021,6 +1021,76 @@ class AsistentePlanificacionTests(BaseDatos):
                                                                   "texto": "x"}).status_code, 403)
 
 
+class ConstructorObjetivoTests(BaseDatos):
+    """Objetivo de clase desde el OA, revisado con la rúbrica de la Evaluación Docente."""
+    OA = ("OA 3: Demostrar que comprenden la adición y la sustracción de números del 0 al 1 000, usando estrategias "
+          "personales; creando problemas matemáticos y resolviéndolos.")
+
+    def test_analiza_el_oa_y_arma_el_objetivo(self):
+        from . import objetivo_clase as oc
+        clausulas, condiciones = oc.analizar_oa(self.OA)
+        self.assertEqual(clausulas[0]["verbos"], ["comprender"])
+        self.assertEqual(clausulas[0]["contenido"], "la adición y la sustracción de números del 0 al 1 000")
+        self.assertIn("usando estrategias personales", condiciones)
+        clausulas, _ = oc.analizar_oa("OA 3: Identificar y representar cantidades del 0 al 20 de forma concreta.")
+        self.assertEqual(clausulas[0]["verbos"], ["identificar", "representar"])
+        _, condiciones = oc.analizar_oa("OA 7: Leer independientemente y comprender textos no literarios (cartas, "
+                                        "noticias) para ampliar su conocimiento del mundo")
+        self.assertEqual(condiciones, ["para ampliar su conocimiento del mundo"])
+        self.assertEqual(oc.construir("Resolver", "Problemas de adición", "usando material concreto",
+                                      "mostrando perseverancia"),
+                         "Resolver problemas de adición usando material concreto, mostrando perseverancia.")
+        self.assertEqual(oc.construir("", "algo"), "")
+
+    def test_revisa_con_los_criterios_de_la_rubrica(self):
+        from . import objetivo_clase as oc
+        nivel = lambda t: oc.revisar(t, self.OA)["nivel"]
+        self.assertEqual(nivel("Resolver problemas de adición con números hasta 1 000."), "competente")
+        self.assertEqual(nivel("Resolver problemas de adición con números hasta 1 000, mostrando perseverancia."),
+                         "destacado")
+        self.assertEqual(nivel("Enseñar la sustracción a los estudiantes."), "insatisfactorio")  # tarea del docente
+        self.assertEqual(nivel("Realizar una guía de ejercicios."), "insatisfactorio")  # solo la actividad
+        self.assertEqual(nivel("Identificar, explicar, comparar y evaluar la adición y la sustracción."), "basico")
+        self.assertEqual(nivel("Que los estudiantes comprendan la sustracción de números hasta 1 000."), "competente")
+        r = oc.revisar("Explicar las causas de la Independencia de Chile.", self.OA)
+        coherencia = next(c for c in r["criterios"] if c["clave"] == "coherencia_oa")
+        self.assertFalse(coherencia["ok"])
+        self.assertTrue(coherencia["inferido"])  # criterio propio, marcado como tal
+        copia = oc.revisar(self.OA, self.OA)
+        self.assertFalse(next(c for c in copia["criterios"] if c["clave"] == "lograble")["ok"])
+
+    def test_todos_los_oa_oficiales_entregan_una_propuesta(self):
+        from . import curriculo
+        from . import objetivo_clase as oc
+        from .models import ObjetivoAprendizaje
+        oas = ObjetivoAprendizaje.objects.filter(establecimiento__isnull=True)
+        self.assertGreater(oas.count(), 400)
+        for oa in oas:
+            s = oc.sugerencias(f"OA {oa.numero}: {oa.texto}", oa.asignatura, oa.grado == curriculo.GRADO_PARVULARIA)
+            objetivo = oc.construir(s["verbo_oa"] or s["habilidades"][0]["verbo"], s["contenido_sugerido"])
+            self.assertTrue(objetivo, oa.texto)
+            self.assertNotEqual(oc.revisar(objetivo, oa.texto)["nivel"], "insatisfactorio", (oa.texto, objetivo))
+
+    def test_endpoint_y_permisos(self):
+        from . import curriculo
+        oa = curriculo.oas_para(self.mat).first()
+        url = reverse("constructor_objetivo", args=[self.mat.pk])
+        self.client.force_login(self.profe_mat)
+        r = self.client.get(reverse("clase_crear", args=[self.mat.pk]))
+        self.assertContains(r, "Construir objetivo desde el OA")
+        self.assertContains(r, "Rubricas-Educacion-Basica-Generalista_2026.pdf")
+        datos = self.client.get(url, {"oa": oa.pk}).json()
+        self.assertTrue(datos["sugerencias"]["habilidades"][0]["del_oa"])
+        datos = self.client.get(url, {"oa": oa.pk, "habilidad": "resolver", "contenido": "problemas con fracciones",
+                                      "actitud": "mostrando perseverancia", "bloques": 2}).json()
+        self.assertEqual(datos["objetivo"], "Resolver problemas con fracciones, mostrando perseverancia.")
+        self.assertEqual(datos["revision"]["nivel"], "destacado")
+        datos = self.client.get(url, {"objetivo": "Ver un video sobre fracciones"}).json()
+        self.assertEqual(datos["revision"]["nivel"], "insatisfactorio")
+        self.client.force_login(User.objects.create_user("ajeno", password="x"))
+        self.assertEqual(self.client.get(url, {"oa": oa.pk}).status_code, 403)
+
+
 class AlertasTests(BaseDatos):
     def test_alertas_visibles_por_rol_y_contenido(self):
         Perfil.objects.create(usuario=User.objects.create_user("insp", password="x"), rol=Perfil.Rol.INSPECTOR)
@@ -1981,6 +2051,9 @@ class ParvulariaTests(BaseDatos):
         self.assertContains(r, oas.first().texto[:40])
         r = self.client.get(reverse("asistente_clase", args=[ac.pk]), {"oa": oas.first().pk})
         self.assertEqual(r.json()["nivel_nombre"], "Experiencia de aprendizaje")
+        r = self.client.get(reverse("constructor_objetivo", args=[ac.pk]), {"oa": oas.first().pk})
+        from .objetivo_clase import ACTITUDES_PARVULARIA
+        self.assertEqual(r.json()["sugerencias"]["actitudes"], ACTITUDES_PARVULARIA)
 
     def test_liceo_no_ve_parvularia(self):
         from . import curriculo
@@ -2064,6 +2137,9 @@ class EpjaTests(BaseDatos):
         self.assertContains(self.client.get(reverse("libro")), "EPJA · instrumental")
         r = self.client.get(reverse("clase_crear", args=[ac.pk]))
         self.assertContains(r, oas.filter(grado=24).first().texto[:40])
+        self.assertContains(r, "Construir objetivo desde el OA")
+        datos = self.client.get(reverse("constructor_objetivo", args=[ac.pk]), {"oa": oas.filter(grado=24).first().pk}).json()
+        self.assertTrue(datos["sugerencias"]["habilidades"] and datos["sugerencias"]["contenido_sugerido"])
         # al desactivar, los cursos EPJA salen del libro y sus OA del currículum (los datos se conservan)
         self.client.force_login(admin)
         self.client.post(reverse("epja"), {"accion": "desactivar"})
@@ -2748,7 +2824,10 @@ class EscuelaRuralMultigradoTests(TestCase):
         comb = CursoCombinado.todos.get(establecimiento=self.est, profesor__username="rural.encargado")
         mat = Asignatura.todos.get(establecimiento=self.est, nombre="Matemática")
         url = reverse("clase_multigrado", args=[comb.pk, mat.pk])
-        self.assertEqual(self.client.get(url).status_code, 200)
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Construir objetivo (rúbrica Evaluación Docente)", count=3)  # uno por nivel
+        self.assertContains(r, "Formulación de objetivos de aprendizaje")
         acs = list(AsignaturaCurso.todos.filter(curso__combinado=comb, asignatura=mat).order_by("curso__nivel__orden"))
         datos = {"fecha": "2026-03-10", "hora_inicio": "08:30", "bloques": 2, "unidad": "Números",
                  "actividades": "Inicio común; trabajo por nivel; cierre común", "recursos": ""}

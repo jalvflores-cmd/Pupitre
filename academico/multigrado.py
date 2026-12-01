@@ -14,7 +14,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
-from . import curriculo
+from . import curriculo, objetivo_clase
 from .forms import BootstrapMixin
 from .models import Asignatura, AsignaturaCurso, Clase, CursoCombinado, anio_actual
 from .permisos import es_solo_lectura, exigir, puede_editar_notas
@@ -119,4 +119,5 @@ def clase_multigrado(request, pk, asig_pk):
         "form": form, "combinado": combinado, "asignatura": asignatura, "niveles": niveles,
         "es_parvularia": all(curriculo.grado_de_curso(n["ac"].curso) == curriculo.GRADO_PARVULARIA for n in niveles),
         "titulo": f"Clase multigrado – {asignatura} · {combinado}",
+        "rubrica": objetivo_clase.contexto_rubrica(),
     })

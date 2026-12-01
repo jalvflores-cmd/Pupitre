@@ -37,6 +37,7 @@
       </div>
       <label class="form-label small mb-1" for="obj{{ n.ac.pk }}">Objetivo de este nivel</label>
       <textarea class="form-control form-control-sm mb-2" rows="2" name="objetivo_{{ n.ac.pk }}" id="obj{{ n.ac.pk }}" placeholder="Si lo deja vacío se usa el texto de los OA marcados">{{ n.objetivo }}</textarea>
+      <button type="button" class="btn btn-sm btn-outline-primary mb-2 btn-constructor-objetivo" data-url="{% url 'constructor_objetivo' n.ac.pk %}" data-destino="obj{{ n.ac.pk }}" data-oas="oas_{{ n.ac.pk }}"><i class="bi bi-bullseye"></i> Construir objetivo (rúbrica Evaluación Docente)</button>
       {% if n.error %}<div class="text-danger small mb-2">{{ n.error }}</div>{% endif %}
       {% if n.oas %}
       <div class="border rounded-3 px-2" style="max-height:220px; overflow:auto">
@@ -51,4 +52,5 @@
   </div>
 </div>
 </form>
+{% include "academico/_constructor_objetivo.html" %}
 {% endblock %}
