@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load academico_extras %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<div class="miga mb-1"><a href="{% url 'libro' %}">Libro de clases</a> / {{ combinado }}</div>
+<h4 class="mb-1">{{ titulo }}</h4>
+<p class="text-muted small mb-3">Una sola clase para toda la sala. La actividad común se escribe una vez; cada nivel elige
+  sus OA (Bases Curriculares de su nivel). Al guardar, la clase queda en el leccionario de cada nivel, con su propia
+  asistencia, y se firma una sola vez para todos.</p>
+<form method="post">{% csrf_token %}
+<div class="row g-4">
+  <div class="col-xl-6">
+    <div class="card p-4">
+      <h5><i class="bi bi-people text-primary"></i> Común a todos los niveles</h5>
+      {{ form.non_field_errors }}
+      <div class="row">
+      {% for f in form %}
+        <div class="{% if f.field.widget.attrs.rows %}col-12{% elif f.name == 'unidad' or f.name == 'recursos' %}col-md-6{% elif f.name == 'fecha' %}col-md-4{% else %}col-md-4{% endif %} mb-3">
+          <label class="form-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}{% if f.field.required %} *{% endif %}</label>{{ f }}
+          {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}
+          {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      </div>
+      {% if es_parvularia %}<div class="alert alert-info small py-2"><i class="bi bi-balloon"></i> Educación Parvularia: se planifica por núcleo de aprendizaje (Bases Curriculares 2018), sin notas.</div>{% endif %}
+      <div class="alert alert-secondary small py-2 mb-3"><i class="bi bi-info-circle"></i> ¿Habrá una evaluación con nota? Guarde la clase y márquela como evaluación en el nivel que corresponda («Editar planificación»): cada nivel tiene su propio libro de notas.</div>
+      <div><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar clase multigrado</button>
+        <a class="btn btn-link" href="{% url 'libro' %}">Cancelar</a></div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    {% for n in niveles %}
+    <div class="card p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="mb-0"><span class="badge bg-primary">{{ n.ac.curso.nivel }}</span> {{ n.ac.asignatura }}</h6>
+        <a class="small" href="{% url 'leccionario' n.ac.pk %}">Leccionario del nivel</a>
+      </div>
+      <label class="form-label small mb-1" for="obj{{ n.ac.pk }}">Objetivo de este nivel</label>
+      <textarea class="form-control form-control-sm mb-2" rows="2" name="objetivo_{{ n.ac.pk }}" id="obj{{ n.ac.pk }}" placeholder="Si lo deja vacío se usa el texto de los OA marcados">{{ n.objetivo }}</textarea>
+      {% if n.error %}<div class="text-danger small mb-2">{{ n.error }}</div>{% endif %}
+      {% if n.oas %}
+      <div class="border rounded-3 px-2" style="max-height:220px; overflow:auto">
+        {% for o in n.oas %}
+        <div class="form-check py-1 border-bottom mb-0"><input class="form-check-input" type="checkbox" name="oas_{{ n.ac.pk }}" value="{{ o.pk }}" id="oa{{ n.ac.pk }}-{{ o.pk }}"{% if o.pk|stringformat:"s" in n.marcados %} checked{% endif %}>
+          <label class="form-check-label small" for="oa{{ n.ac.pk }}-{{ o.pk }}">{% if o.basal %}<span class="badge bg-success-subtle text-success-emphasis">basal</span> {% endif %}{{ o }}{% for r in o|recursos3d %} <a href="{% url 'recurso_3d' r.slug %}" target="_blank" class="badge bg-primary-subtle text-primary-emphasis text-decoration-none"><i class="bi bi-badge-3d"></i> {{ r.titulo }}</a>{% endfor %}</label></div>
+        {% endfor %}
+      </div>
+      {% else %}<div class="small text-muted">No hay OA precargados para este nivel y asignatura: escriba el objetivo.</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+</form>
+{% endblock %}

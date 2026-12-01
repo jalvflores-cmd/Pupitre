@@ -148,8 +148,11 @@ def libro(request):
     pendientes = (Clase.objects.filter(asignatura_curso__in=propias, fecha__lte=hoy, firmada_en__isnull=True)
                   .select_related("asignatura_curso__curso__nivel", "asignatura_curso__asignatura")
                   .order_by("-fecha")[:10])
+    from .multigrado import combinados_del_usuario
+
     return render(request, "academico/libro.html", {
         "propias": propias, "por_curso": dict(por_curso), "cursos": cursos, "pendientes": pendientes,
+        "combinados": combinados_del_usuario(request.user),
     })
 
 
@@ -239,8 +242,12 @@ def clase_detalle(request, pk):
     editable = puede_editar_notas(request.user, ac) and not es_solo_lectura(request.user)
     gestion = es_gestion(request.user)
     hoy = timezone.localdate()
-    estudiantes = estudiantes_de(ac)
-    registro = {a.estudiante_id: a.estado for a in clase.asistencias.all()}
+    # Clase multigrado: la asistencia y la firma se registran de una vez para todos los niveles de la sala.
+    grupo = [c for c in clase.clases_del_grupo
+             if c.pk == clase.pk or puede_editar_notas(request.user, c.asignatura_curso)]
+    secciones = [(c, estudiantes_de(c.asignatura_curso)) for c in grupo]
+    estudiantes = [e for _, ests in secciones for e in ests]
+    registro = {a.estudiante_id: a.estado for c in grupo for a in c.asistencias.all()}
     visado = VisadoForm(instance=clase, prefix="v")
 
     if request.method == "POST":
@@ -271,27 +278,30 @@ def clase_detalle(request, pk):
                 messages.error(request, "No se puede registrar asistencia de una clase futura.")
                 return redirect("clase_detalle", pk=clase.pk)
             validos = {e.value for e in ESTADOS}
+            if accion == "firmar" and not request.user.check_password(request.POST.get("clave", "")):
+                messages.error(request, "Contraseña incorrecta: la clase no se firmó. La asistencia tampoco se guardó.")
+                return redirect("clase_detalle", pk=clase.pk)
+            ahora = timezone.now()
             with transaction.atomic():
-                for est in estudiantes:
-                    estado = request.POST.get(f"a_{est.id}", ESTADOS.PRESENTE)
-                    if estado not in validos:
-                        estado = ESTADOS.PRESENTE
-                    AsistenciaClase.objects.update_or_create(clase=clase, estudiante=est, defaults={"estado": estado})
-                clase.asistencia_registrada = True
-                campos = ["asistencia_registrada"]
-                if "observaciones" in request.POST:
-                    clase.observaciones = request.POST["observaciones"].strip()
-                    campos.append("observaciones")
-                if accion == "firmar":
-                    if not request.user.check_password(request.POST.get("clave", "")):
-                        transaction.set_rollback(True)
-                        messages.error(request, "Contraseña incorrecta: la clase no se firmó. La asistencia tampoco se guardó.")
-                        return redirect("clase_detalle", pk=clase.pk)
-                    clase.firmada_por = request.user
-                    clase.firmada_en = timezone.now()
-                    campos += ["firmada_por", "firmada_en"]
-                clase.save(update_fields=campos)
-                recalcular_asistencia(ac.curso)
+                for c, ests in secciones:
+                    if c.firmada:
+                        continue
+                    for est in ests:
+                        estado = request.POST.get(f"a_{est.id}", ESTADOS.PRESENTE)
+                        if estado not in validos:
+                            estado = ESTADOS.PRESENTE
+                        AsistenciaClase.objects.update_or_create(clase=c, estudiante=est, defaults={"estado": estado})
+                    c.asistencia_registrada = True
+                    campos = ["asistencia_registrada"]
+                    if "observaciones" in request.POST:
+                        c.observaciones = request.POST["observaciones"].strip()
+                        campos.append("observaciones")
+                    if accion == "firmar":
+                        c.firmada_por = request.user
+                        c.firmada_en = ahora
+                        campos += ["firmada_por", "firmada_en"]
+                    c.save(update_fields=campos)
+                    recalcular_asistencia(c.asignatura_curso.curso)
             ausentes = sum(1 for est in estudiantes if request.POST.get(f"a_{est.id}") == ESTADOS.AUSENTE)
             if accion == "firmar":
                 messages.success(request, f"Clase firmada. Asistencia registrada ({ausentes} ausente(s)).")
@@ -299,13 +309,16 @@ def clase_detalle(request, pk):
                 messages.success(request, f"Asistencia guardada ({ausentes} ausente(s)). Recuerde firmar la clase.")
             return redirect("clase_detalle", pk=clase.pk)
 
-    filas = [(e, registro.get(e.id, ESTADOS.PRESENTE if not clase.asistencia_registrada else "")) for e in estudiantes]
+    secciones_filas = [{"clase": c, "curso": c.asignatura_curso.curso,
+                        "filas": [(e, registro.get(e.id, ESTADOS.PRESENTE if not c.asistencia_registrada else ""))
+                                  for e in ests]} for c, ests in secciones]
+    filas = [f for s in secciones_filas for f in s["filas"]]
     anterior = ac.clases.filter(Q(fecha__lt=clase.fecha) | Q(fecha=clase.fecha, id__lt=clase.id)).order_by("-fecha", "-id").first()
     siguiente = ac.clases.filter(Q(fecha__gt=clase.fecha) | Q(fecha=clase.fecha, id__gt=clase.id)).order_by("fecha", "id").first()
     return render(request, "academico/clase_detalle.html", {
         "clase": clase, "ac": ac, "filas": filas, "estados": ESTADOS.choices, "editable": editable,
         "gestion": gestion and not es_solo_lectura(request.user), "visado": visado, "futura": clase.fecha > hoy,
-        "anterior": anterior, "siguiente": siguiente,
+        "anterior": anterior, "siguiente": siguiente, "secciones": secciones_filas, "multigrado": len(grupo) > 1,
         "resumen": {k: sum(1 for _, v in filas if v == k) for k, _ in ESTADOS.choices},
     })
 

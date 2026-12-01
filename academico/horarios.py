@@ -1,7 +1,8 @@
 """Horarios de clases: jornada (bloques), generador automático y edición a mano.
 
 El generador reparte las horas semanales de cada asignatura del curso (carga académica) en los bloques de la semana:
-- un curso tiene una sola clase por bloque y un profesor(a) no puede estar en dos cursos a la vez;
+- un curso tiene una sola clase por bloque y un profesor(a) no puede estar en dos cursos a la vez (salvo los niveles
+  de un mismo curso combinado multigrado, que comparten sala, horario y profesor);
 - las horas se ubican de a dos bloques seguidos cuando se puede, y la misma asignatura se reparte en días distintos;
 - lo puesto a mano queda «fijo» y el generador no lo mueve.
 Prueba varias vueltas al azar y se queda con la que deja menos horas sin ubicar.
@@ -45,25 +46,45 @@ def horas_de(ac):
     return int(math.ceil(float(ac.horas_semanales or 0)))
 
 
+def _sala(curso):
+    """Un curso combinado (multigrado) es una sola sala: sus niveles tienen el mismo horario."""
+    return ("combinado", curso.combinado_id) if curso.combinado_id else ("curso", curso.pk)
+
+
 def generar(cursos, semilla=None):
-    """Genera el horario de los cursos dados (borra lo no fijo de esos cursos). Devuelve {ac_id: horas sin ubicar}."""
+    """Genera el horario de los cursos dados (borra lo no fijo de esos cursos). Devuelve {ac_id: horas sin ubicar}.
+
+    En los cursos combinados (escuelas rurales multigrado) cada asignatura se ubica una vez para toda la sala y
+    queda en el horario de cada nivel, con las horas del nivel que más tiene.
+    """
     bloques = asegurar_jornada()
     por_dia = {d: [b for b in bloques if str(d) in b.dias] for d, _ in DIAS_SEMANA}
     cursos = list(cursos)
     ids = [c.pk for c in cursos]
     HorarioClase.objects.filter(curso_id__in=ids, fijo=False).delete()
     existentes = list(HorarioClase.objects.filter(curso__anio__in={c.anio for c in cursos})
-                      .select_related("asignatura_curso"))
-    cargas = list(AsignaturaCurso.objects.filter(curso_id__in=ids).select_related("asignatura"))
+                      .select_related("asignatura_curso", "curso"))
+    cargas = list(AsignaturaCurso.objects.filter(curso_id__in=ids).select_related("asignatura", "curso")
+                  .order_by("curso__nivel__orden", "pk"))
     ubicadas = defaultdict(int)
     for h in existentes:
         ubicadas[h.asignatura_curso_id] += 1
 
+    # La misma asignatura en los niveles de una sala multigrado se ubica junta (una sola «carga»).
+    grupos = defaultdict(list)
+    for ac in cargas:
+        grupos[(_sala(ac.curso), ac.asignatura_id)].append(ac)
+    hermanos = {}
+    for lista in grupos.values():
+        lista.sort(key=lambda a: -horas_de(a))
+        hermanos[lista[0].pk] = lista
+
     # trozos a ubicar: de a 2 bloques seguidos y, si sobra, uno suelto
     trozos = []
     carga_profe = defaultdict(int)
-    for ac in cargas:
-        faltan = horas_de(ac) - ubicadas[ac.pk]
+    for lista in grupos.values():
+        ac = lista[0]
+        faltan = horas_de(ac) - max(ubicadas[a.pk] for a in lista)
         carga_profe[ac.profesor_id] += max(faltan, 0)
         while faltan > 0:
             n = 2 if faltan >= 2 else 1
@@ -73,22 +94,24 @@ def generar(cursos, semilla=None):
     mejor = None
     rnd = random.Random(semilla)
     for _ in range(VUELTAS):
-        curso_ocupado = {(h.curso_id, h.dia, h.bloque_id) for h in existentes}
+        sala_ocupada = {(_sala(h.curso), h.dia, h.bloque_id) for h in existentes}
         profe_ocupado = {(h.asignatura_curso.profesor_id, h.dia, h.bloque_id) for h in existentes
                          if h.asignatura_curso.profesor_id}
         dia_asig = defaultdict(int)
         horas_dia = defaultdict(int)
         for h in existentes:
             dia_asig[(h.asignatura_curso_id, h.dia)] += 1
-            horas_dia[(h.curso_id, h.dia)] += 1
+            horas_dia[(_sala(h.curso), h.dia)] += 1
         orden = sorted(trozos, key=lambda t: (-carga_profe[t[0].profesor_id], -t[1], rnd.random()))
         nuevos, sin = [], defaultdict(int)
 
         def libre(ac, dia, grupo):
-            return all((ac.curso_id, dia, b.pk) not in curso_ocupado and
-                       (not ac.profesor_id or (ac.profesor_id, dia, b.pk) not in profe_ocupado) for b in grupo)
+            profes = {a.profesor_id for a in hermanos[ac.pk] if a.profesor_id}
+            return all((_sala(ac.curso), dia, b.pk) not in sala_ocupada and
+                       all((p, dia, b.pk) not in profe_ocupado for p in profes) for b in grupo)
 
         def poner(ac, n):
+            sala = _sala(ac.curso)
             opciones = []
             for dia, lista in por_dia.items():
                 for i in range(len(lista) - n + 1):
@@ -96,19 +119,20 @@ def generar(cursos, semilla=None):
                     if n == 2 and grupo[1].numero != grupo[0].numero + 1:
                         continue
                     if libre(ac, dia, grupo):
-                        costo = (dia_asig[(ac.pk, dia)] * 10 + horas_dia[(ac.curso_id, dia)]
+                        costo = (dia_asig[(ac.pk, dia)] * 10 + horas_dia[(sala, dia)]
                                  + grupo[0].numero * 0.6 + rnd.random())
                         opciones.append((costo, dia, grupo))
             if not opciones:
                 return False
             _, dia, grupo = min(opciones, key=lambda o: o[0])
             for b in grupo:
-                curso_ocupado.add((ac.curso_id, dia, b.pk))
-                if ac.profesor_id:
-                    profe_ocupado.add((ac.profesor_id, dia, b.pk))
-                nuevos.append(HorarioClase(curso_id=ac.curso_id, asignatura_curso=ac, dia=dia, bloque=b))
+                sala_ocupada.add((sala, dia, b.pk))
+                for a in hermanos[ac.pk]:
+                    if a.profesor_id:
+                        profe_ocupado.add((a.profesor_id, dia, b.pk))
+                    nuevos.append(HorarioClase(curso_id=a.curso_id, asignatura_curso=a, dia=dia, bloque=b))
             dia_asig[(ac.pk, dia)] += n
-            horas_dia[(ac.curso_id, dia)] += n
+            horas_dia[(sala, dia)] += n
             return True
 
         for ac, n in orden:
@@ -116,8 +140,9 @@ def generar(cursos, semilla=None):
                 continue
             for _ in range(n):  # sin dos bloques seguidos: se intenta de a uno
                 if not poner(ac, 1):
-                    sin[ac.pk] += 1
-        puntaje = sum(sin.values())
+                    for a in hermanos[ac.pk]:
+                        sin[a.pk] += 1
+        puntaje = sum(sin[pk] for pk in hermanos)
         if mejor is None or puntaje < mejor[0]:
             mejor = (puntaje, nuevos, dict(sin))
         if puntaje == 0:
@@ -143,8 +168,12 @@ def sobrecargados(cursos, bloques):
     """Profesores con más horas asignadas que bloques en la semana (imposible de ubicar todo)."""
     capacidad = sum(len(b.dias) for b in bloques)
     total = defaultdict(int)
-    for ac in AsignaturaCurso.objects.filter(curso__in=cursos, profesor__isnull=False).select_related("profesor"):
-        total[ac.profesor] += horas_de(ac)
+    vistos = defaultdict(int)  # en una sala multigrado la misma asignatura se dicta una vez para todos los niveles
+    for ac in AsignaturaCurso.objects.filter(curso__in=cursos, profesor__isnull=False).select_related("profesor", "curso"):
+        clave = (ac.profesor_id, _sala(ac.curso), ac.asignatura_id)
+        extra = max(horas_de(ac) - vistos[clave], 0)
+        vistos[clave] += extra
+        total[ac.profesor] += extra
     return [(p, h) for p, h in sorted(total.items(), key=lambda x: -x[1]) if h > capacidad], capacidad
 
 

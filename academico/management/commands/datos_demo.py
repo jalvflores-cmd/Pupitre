@@ -2,7 +2,9 @@
 
 Uso: python manage.py datos_demo
 Usuarios creados (contraseña: demo1234): sostenedor, director, utp, inspector, convivencia,
-profe.historia (profesor de asignatura), profe.matematica, profe.lenguaje, profe.ciencias (además profesores jefe)
+profe.historia (profesor de asignatura), profe.matematica, profe.lenguaje, profe.ciencias (además profesores jefe).
+Escuela rural multigrado «Escuela Rural Los Maitenes»: rural.encargado (profesor encargado que hace clases),
+rural.profesora, rural.parvularia, rural.profesor, rural.pie (ver academico/demo_rural.py).
 """
 import random
 from datetime import date, datetime, time, timedelta
@@ -71,6 +73,8 @@ class Command(BaseCommand):
                     self.demo_resultados(liceo)
                     if datos["sufijo"] == "poli":
                         self.demo_epja(anio, liceo, datos)
+        from academico.demo_rural import crear_escuela_rural
+        crear_escuela_rural(anio)  # escuela rural multigrado (solo si no existe)
         self.demo_red(escuela)
         self.demo_personal(escuela)
         self.demo_horarios(anio)

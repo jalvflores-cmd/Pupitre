@@ -81,12 +81,19 @@ def cursos(request):
     por_nivel = defaultdict(list)
     for c in lista:
         por_nivel[c.nivel].append(c)
-    return render(request, "academico/cursos.html", {"por_nivel": dict(por_nivel), "anios": anios, "anio": anio})
+    from .models import CursoCombinado
+
+    ids = {c.pk for c in lista}
+    combinados = [(comb, [c for c in comb.cursos.select_related("nivel").order_by("nivel__orden") if c.pk in ids])
+                  for comb in CursoCombinado.objects.filter(anio=anio, cursos__pk__in=ids).distinct()
+                  .select_related("profesor")]
+    return render(request, "academico/cursos.html", {"por_nivel": dict(por_nivel), "anios": anios, "anio": anio,
+                                                     "combinados": combinados})
 
 
 @login_required
 def curso_detalle(request, pk):
-    curso = get_object_or_404(Curso.objects.select_related("nivel", "profesor_jefe"), pk=pk)
+    curso = get_object_or_404(Curso.objects.select_related("nivel", "profesor_jefe", "combinado__profesor"), pk=pk)
     exigir(puede_ver_curso(request.user, curso))
     asignaturas = [ac for ac in curso.asignaturas_curso.select_related("asignatura", "profesor")
                    if puede_ver_asignatura_curso(request.user, ac)]

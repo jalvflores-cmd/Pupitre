@@ -296,6 +296,53 @@ class Nivel(models.Model):
         return self.nombre
 
 
+class CursoCombinado(DeEstablecimiento):
+    """Curso combinado (multigrado) de una escuela rural: estudiantes de dos o más niveles en una misma sala y con
+    un mismo profesor(a).
+
+    Cada nivel sigue siendo un `Curso` propio, como lo exige SIGE y el Decreto 67/2018: sus estudiantes tienen las
+    notas, el acta, el certificado y los OA de su nivel. El curso combinado los agrupa para planificar y registrar
+    una sola clase multigrado (actividad común y OA de cada nivel) y tomar la asistencia de toda la sala de una vez.
+    """
+
+    nombre = models.CharField(max_length=100, blank=True,
+                              help_text="Vacío = se arma con los niveles (ej.: «Combinado 1°, 2° y 3° Básico»).")
+    anio = models.PositiveSmallIntegerField("año", default=anio_actual)
+    profesor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="combinados",
+        verbose_name="profesor(a) a cargo",
+        help_text="Docente de la sala. Puede ser el profesor(a) encargado(a) o director(a) que también hace clases.")
+    observaciones = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "curso combinado (multigrado)"
+        verbose_name_plural = "cursos combinados (multigrado)"
+        ordering = ["-anio", "id"]
+
+    def __str__(self):
+        return self.nombre_mostrado
+
+    @property
+    def niveles(self):
+        return [c.nivel for c in self.cursos.select_related("nivel").order_by("nivel__orden")]
+
+    @property
+    def nombre_mostrado(self):
+        if self.nombre:
+            return self.nombre
+        if not self.pk:
+            return "Curso combinado"
+        nombres = [n.nombre for n in self.niveles]
+        if not nombres:
+            return "Curso combinado (sin niveles)"
+        # «1° Básico», «2° Básico», «3° Básico» → «Combinado 1°, 2° y 3° Básico»
+        sufijos = {n.split(" ", 1)[1] if " " in n else "" for n in nombres}
+        if len(sufijos) == 1 and all("°" in n for n in nombres):
+            cortos = [n.split(" ", 1)[0] for n in nombres]
+            return f"Combinado {', '.join(cortos[:-1])} y {cortos[-1]} {sufijos.pop()}".strip()
+        return "Combinado " + ", ".join(nombres[:-1]) + " y " + nombres[-1] if len(nombres) > 1 else nombres[0]
+
+
 class Curso(DeEstablecimiento):
     class Modalidad(models.TextChoices):
         HC = "HC", "Científico-Humanista"
@@ -315,6 +362,11 @@ class Curso(DeEstablecimiento):
     decreto_plan_estudios = models.CharField(
         "decreto del plan de estudios", max_length=200, blank=True,
         help_text="Si se deja vacío se usa el del nivel. Útil en Media TP (cada especialidad tiene el suyo).")
+    combinado = models.ForeignKey(
+        CursoCombinado, on_delete=models.SET_NULL, null=True, blank=True, related_name="cursos",
+        verbose_name="curso combinado (multigrado)",
+        help_text="Escuelas rurales: el nivel comparte sala y profesor(a) con otros niveles. Notas, acta y "
+                  "certificado siguen siendo de este curso.")
 
     class Meta:
         ordering = ["-anio", "nivel__orden", "letra"]
@@ -1067,6 +1119,9 @@ class Clase(models.Model):
     oas = models.ManyToManyField("ObjetivoAprendizaje", blank=True, related_name="clases",
                                  verbose_name="OA del currículum nacional")
     asistencia_registrada = models.BooleanField(default=False)
+    grupo_multigrado = models.UUIDField(
+        "clase multigrado", null=True, blank=True, db_index=True, editable=False,
+        help_text="Las clases de los niveles de un curso combinado que se hicieron juntas comparten este código.")
     firmada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name="clases_firmadas")
     firmada_en = models.DateTimeField(null=True, blank=True)
@@ -1082,6 +1137,16 @@ class Clase(models.Model):
 
     def __str__(self):
         return f"{self.asignatura_curso} · {self.fecha:%d-%m-%Y}"
+
+    @property
+    def clases_del_grupo(self):
+        """Esta clase y las de los otros niveles de la misma clase multigrado (por nivel)."""
+        if not self.grupo_multigrado:
+            return [self]
+        return list(Clase.objects.filter(grupo_multigrado=self.grupo_multigrado)
+                    .select_related("asignatura_curso__curso__nivel", "asignatura_curso__asignatura",
+                                    "asignatura_curso__profesor")
+                    .order_by("asignatura_curso__curso__nivel__orden"))
 
     @property
     def firmada(self):
