@@ -35,6 +35,12 @@ DEMOS = {
             ("rural.profesor", "Profesor de asignaturas"), ("rural.parvularia", "Educadora de párvulos"),
             ("rural.pie", "Educadora diferencial (PIE)")],
     },
+    "unidocente": {
+        "titulo": "Escuela rural unidocente", "establecimiento": "Escuela Rural Unidocente Las Quilas",
+        "descripcion": "Una sola profesora encargada atiende de 1° a 6° básico en una sala: dirige la escuela y "
+                       "dicta todas las asignaturas con clases multigrado.",
+        "usuarios": [("unidocente.encargada", "Profesora encargada (única docente)")],
+    },
     "cientifico-humanista": {
         "titulo": "Liceo Científico-Humanista", "establecimiento": "Liceo Los Coigües",
         "descripcion": "Liceo de Enseñanza Media Científico-Humanista (I a IV medio) con plan diferenciado.",

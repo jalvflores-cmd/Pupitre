@@ -204,6 +204,10 @@ MANUALES = [
         ("17-profesor-media-tp", "Profesor(a) de Enseñanza Media Técnico-Profesional", ""),
         ("18-profesor-epja", "Profesor(a) de EPJA (jóvenes y adultos)", ""),
     ]),
+    ("Escuelas rurales", [
+        ("19-profesor-encargado-rural", "Profesor(a) encargado(a) de escuela rural (multigrado y unidocente)",
+         "Cursos combinados, clase multigrado con una sola firma y la escuela unidocente (una docente para todos los niveles)."),
+    ]),
 ]
 _MANUALES_POR_CLAVE = {clave: titulo for _, lista in MANUALES for clave, titulo, _ in lista}
 
