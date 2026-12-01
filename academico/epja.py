@@ -85,8 +85,10 @@ class CursoEpjaForm(forms.Form):
 def panel(request):
     est = Establecimiento.actual()
     puede_activar = puede(request.user, "epja_activar") and not es_solo_lectura(request.user)
-    puede_plan = puede(request.user, "plan_estudios") and not es_solo_lectura(request.user)
-    exigir(puede_activar or (est.epja and (puede_plan or puede(request.user, "notas_ver_todas"))))
+    # La página del módulo es solo del administrador del establecimiento y del superadministrador. Con EPJA activo,
+    # los cursos EPJA se trabajan como cualquier otro curso (libro de clases, notas, informes) según cada cargo.
+    exigir(puede(request.user, "epja_activar"))
+    puede_plan = puede_activar
     form = CursoEpjaForm(request.POST if request.POST.get("accion") == "curso" else None)
     if request.method == "POST":
         accion = request.POST.get("accion")
@@ -112,7 +114,8 @@ def panel(request):
                                               "los profesores de cada asignatura y módulo.")
                 else:
                     messages.info(request, f"El curso {curso.nombre_corto} ya existía: se completó su plan EPJA.")
-                return redirect("curso_detalle", pk=curso.pk)
+                from .permisos import puede_ver_curso
+                return redirect("curso_detalle", pk=curso.pk) if puede_ver_curso(request.user, curso) else redirect("epja")
     oas = (ObjetivoAprendizaje.objects.filter(establecimiento__isnull=True, grado__in=list(curriculo.GRADOS_EPJA))
            .values("grado").annotate(n=Count("id")))
     n_oas = {r["grado"]: r["n"] for r in oas}

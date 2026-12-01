@@ -69,13 +69,14 @@
   </div>
   {% endwith %}{% endfor %}
 </div>
-<div class="card p-4 mt-4" id="epja">
+{% if t.epja_activar %}<div class="card p-4 mt-4" id="epja">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
     <div><h5 class="mb-1"><i class="bi bi-mortarboard"></i> Educación de Personas Jóvenes y Adultas (EPJA)</h5>
-      <p class="small text-muted mb-0">Módulo opcional. {% if est.epja %}<b class="text-success">Activo</b>: los cursos EPJA usan el libro de clases y sus OA aparecen en el currículum.{% else %}<b>Inactivo.</b> Lo activa la Dirección si el establecimiento imparte educación para jóvenes y adultos.{% endif %}</p></div>
+      <p class="small text-muted mb-0">Módulo opcional. {% if est.epja %}<b class="text-success">Activo</b>: los cursos EPJA usan el libro de clases y sus OA aparecen en el currículum.{% else %}<b>Inactivo.</b> Actívelo si el establecimiento imparte educación para jóvenes y adultos.{% endif %}</p></div>
     <a class="btn btn-outline-primary btn-sm" href="{% url 'epja' %}">{% if est.epja %}Ver módulo EPJA{% else %}Activar o revisar EPJA{% endif %}</a>
   </div>
 </div>
+{% endif %}
 <div class="card p-4 mt-4" id="permisos">
   <h5 class="mb-1">Tareas por cargo</h5>
   <p class="small text-muted">Marque qué cargos pueden hacer cada tarea en este establecimiento. Los módulos los activa el superadministrador de la plataforma.</p>
