@@ -211,6 +211,10 @@ class Perfil(models.Model):
     sostenedor = models.ForeignKey(Sostenedor, on_delete=models.CASCADE, null=True, blank=True,
                                    related_name="perfiles",
                                    help_text="Solo para usuarios del sostenedor: trabajan en todos sus establecimientos.")
+    ultima_actividad = models.DateTimeField("última actividad", null=True, blank=True, editable=False)
+    debe_cambiar_clave = models.BooleanField(
+        "debe cambiar la contraseña", default=False,
+        help_text="Se marca al restablecer la contraseña: al ingresar, la persona debe elegir una nueva.")
 
     class Meta:
         verbose_name = "perfil"
@@ -271,6 +275,22 @@ class Perfil(models.Model):
         if self.usuario.is_staff != debe_ser_staff:
             self.usuario.is_staff = debe_ser_staff
             self.usuario.save(update_fields=["is_staff"])
+
+
+class UsoDiario(models.Model):
+    """Un registro por usuario y día con las secciones de la plataforma que usó (para «Funcionarios en la plataforma»)."""
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="uso_diario")
+    fecha = models.DateField()
+    secciones = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        verbose_name = "uso diario"
+        verbose_name_plural = "uso diario"
+        constraints = [models.UniqueConstraint(fields=["usuario", "fecha"], name="uso_diario_unico")]
+        indexes = [models.Index(fields=["fecha"])]
+
+    def __str__(self):
+        return f"{self.usuario} · {self.fecha}"
 
 
 class Nivel(models.Model):

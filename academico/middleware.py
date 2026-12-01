@@ -4,7 +4,7 @@ from django.shortcuts import redirect, render
 from . import tenencia
 
 # Rutas permitidas al superadministrador sin haber elegido un establecimiento
-LIBRES_SUPERADMIN = ("/plataforma/", "/demo/", "/red/", "/personal/", "/asistente/", "/static/", "/salir/", "/ingresar/", "/clave/", "/admin/", "/logo.png", "/portada.jpg")
+LIBRES_SUPERADMIN = ("/plataforma/", "/cuentas/", "/demo/", "/red/", "/personal/", "/asistente/", "/static/", "/salir/", "/ingresar/", "/clave/", "/admin/", "/logo.png", "/portada.jpg")
 # Rutas de cada módulo (si el establecimiento no tiene el módulo, no se puede entrar)
 RUTAS_MODULO = {
     "protocolos": ("/convivencia/documentos/",),
