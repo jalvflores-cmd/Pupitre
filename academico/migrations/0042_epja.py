@@ -12,7 +12,7 @@ def cargar(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("academico", "0040_evaluaciones_pendientes"),
+        ("academico", "0041_actividades_lectivas"),
     ]
 
     operations = [

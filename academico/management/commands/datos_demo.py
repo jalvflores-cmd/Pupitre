@@ -76,6 +76,7 @@ class Command(BaseCommand):
         self.demo_horarios(anio)
         self.demo_administrativo(anio)
         self.demo_calendario()
+        self.demo_actividades_lectivas(escuela)
         self.demo_pei(escuela)
         self.demo_planes_territoriales(escuela)
         self.demo_ensayos(escuela)
@@ -784,6 +785,16 @@ class Command(BaseCommand):
                 for dias, hora, titulo, tipo, roles, detalle in eventos:
                     EventoCalendario.objects.create(titulo=titulo, tipo=tipo, fecha=habil(dias), hora=hora, roles=roles,
                                                     descripcion=detalle, creado_por=autor)
+
+    def demo_actividades_lectivas(self, escuela):
+        """Año lectivo 2027 con el calendario regional de Ñuble (escuela con JEC)."""
+        from academico.actividades_lectivas import crear_desde_calendario
+        from academico.models import AnioLectivo
+
+        with en_establecimiento(escuela):
+            if not AnioLectivo.objects.filter(anio=2027).exists():
+                autor = User.objects.filter(perfil__establecimiento=escuela, perfil__rol="UTP").first()
+                crear_desde_calendario("nuble-2027", jec=True, usuario=autor)
 
     def demo_superadmin(self):
         u, creado = User.objects.get_or_create(username="superadmin", defaults={

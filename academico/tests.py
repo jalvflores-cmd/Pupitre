@@ -2481,3 +2481,114 @@ class NoticiasRespaldoTests(BaseDatos):
             self.assertContains(r, "403")
             self.client.force_login(self.profe_mat)
             self.assertNotContains(self.client.get(reverse("noticias")), "Detalle técnico")
+
+
+class ActividadesLectivasTests(BaseDatos):
+    """Registro administrativo del año lectivo (con o sin JEC) y evidencias de las jornadas de evaluación."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.inspector = User.objects.create_user("inspector", password="x")
+        Perfil.objects.create(usuario=cls.inspector, rol=Perfil.Rol.INSPECTOR)
+        cls.sost = User.objects.create_user("sost", password="x")
+        Perfil.objects.create(usuario=cls.sost, rol=Perfil.Rol.SOSTENEDOR)
+        cls.conv = User.objects.create_user("conv", password="x")
+        Perfil.objects.create(usuario=cls.conv, rol=Perfil.Rol.CONVIVENCIA)
+
+    def _crear(self, jec=True, usuario=None):
+        from .actividades_lectivas import crear_desde_calendario
+        return crear_desde_calendario("nuble-2027", jec=jec, usuario=usuario)
+
+    def test_calendario_nuble_semanas_segun_jec(self):
+        from .actividades_lectivas import resumen
+        con = self._crear(jec=True)
+        r = resumen(con)
+        self.assertEqual((r["semanas"], r["requeridas"], r["cumple"]), (38, 38, True))
+        self.assertFalse(r["falta_s1"] or r["falta_s2"])
+        # feriados hábiles dentro del periodo con JEC (8/12 queda después del 3/12); la jornada S1 (19-20/7)
+        # cae antes del inicio del 2° semestre, así que no resta días de clases
+        self.assertEqual(r["dias_sin_clases"], 7)
+        con.delete()
+        sin = self._crear(jec=False)
+        r = resumen(sin)
+        self.assertEqual((r["semanas"], r["requeridas"], r["cumple"]), (40, 40, True))
+        self.assertEqual(r["dias_sin_clases"], 8)
+
+    def test_suspension_y_recuperacion(self):
+        import datetime
+        from .actividades_lectivas import resumen
+        from .models import ActividadLectiva as A
+        anio = self._crear()
+        susp = A.objects.create(anio_lectivo=anio, tipo=A.Tipo.SUSPENSION, titulo="Corte de agua",
+                                fecha=datetime.date(2027, 4, 7), fecha_fin=datetime.date(2027, 4, 8))
+        self.assertEqual(resumen(anio)["por_recuperar"], 2)
+        A.objects.create(anio_lectivo=anio, tipo=A.Tipo.RECUPERACION, titulo="Recupera (sábado)",
+                         fecha=datetime.date(2027, 4, 17), recupera=susp)
+        r = resumen(anio)
+        self.assertEqual((r["suspendidos"], r["recuperados"], r["por_recuperar"]), (2, 1, 1))
+
+    def test_acceso_solo_gestion_inspectoria_y_sostenedor(self):
+        url = reverse("actividades_lectivas")
+        for u in (self.director, self.utp, self.inspector, self.sost):
+            self.client.force_login(u)
+            self.assertEqual(self.client.get(url).status_code, 200, u.username)
+        for u in (self.profe_mat, self.profe_len, self.conv):
+            self.client.force_login(u)
+            self.assertEqual(self.client.get(url).status_code, 403, u.username)
+            self.assertNotContains(self.client.get(reverse("inicio")), "Actividades lectivas")
+        self.client.force_login(self.director)
+        self.assertContains(self.client.get(reverse("inicio")), "Actividades lectivas")
+
+    def test_crear_desde_calendario_y_subir_evidencias(self):
+        from .models import ActividadLectiva, AnioLectivo, EvidenciaActividad
+        self.client.force_login(self.utp)
+        r = self.client.post(reverse("anio_lectivo_nuevo"), {"calendario": "nuble-2027", "jec": "0"})
+        anio = AnioLectivo.objects.get(anio=2027)
+        self.assertFalse(anio.jec)
+        self.assertEqual(str(anio.fin_clases), "2027-12-17")
+        jornada = ActividadLectiva.objects.get(anio_lectivo=anio, tipo="EVAL_S1")
+        r = self.client.post(reverse("actividad_lectiva", args=[jornada.pk]), {
+            "accion": "evidencia", "tipo_evidencia": "ACTA",
+            "archivos": [SimpleUploadedFile("acta.pdf", b"%PDF-1.4 acta"), SimpleUploadedFile("foto.jpg", b"jpg")]})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(EvidenciaActividad.objects.filter(actividad=jornada).count(), 2)
+        r = self.client.get(reverse("actividades_lectivas") + "?anio=2027")
+        self.assertContains(r, "40 / 40")
+        self.assertContains(r, "1/5 evidencias")
+        ev = EvidenciaActividad.objects.filter(actividad=jornada).first()
+        self.assertEqual(bytes(b"".join(self.client.get(reverse("evidencia_actividad", args=[ev.pk])))), bytes(ev.archivo))
+        # el sostenedor consulta y descarga, pero no sube ni elimina
+        self.client.force_login(self.sost)
+        self.assertEqual(self.client.get(reverse("evidencia_actividad", args=[ev.pk])).status_code, 200)
+        self.assertEqual(self.client.post(reverse("evidencia_actividad_eliminar", args=[ev.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("actividad_lectiva", args=[jornada.pk]), {
+            "accion": "evidencia", "archivos": [SimpleUploadedFile("x.pdf", b"x")]}).status_code, 403)
+        # el profesor no puede descargar evidencias
+        self.client.force_login(self.profe_mat)
+        self.assertEqual(self.client.get(reverse("evidencia_actividad", args=[ev.pk])).status_code, 403)
+
+    def test_registrar_actividad_a_mano_y_exportar(self):
+        from .models import ActividadLectiva
+        anio = self._crear()
+        self.client.force_login(self.inspector)
+        r = self.client.post(reverse("actividad_lectiva_crear", args=[anio.pk]), {
+            "tipo": "CAMBIO", "titulo": "Visita al museo", "fecha": "2027-05-12", "autorizacion": "Autorización director"})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(ActividadLectiva.objects.filter(titulo="Visita al museo").exists())
+        r = self.client.get(reverse("actividades_lectivas_exportar", args=[anio.pk]))
+        libro = load_workbook(BytesIO(r.content))
+        self.assertIn("Visita al museo", [c.value for c in libro["Actividades"]["D"]])
+        self.assertIn("Javier Álvarez Flores", libro.active.oddFooter.center.text)
+
+    def test_fechas_desordenadas_se_rechazan(self):
+        from .models import AnioLectivo
+        self.client.force_login(self.director)
+        datos = {"anio": 2028, "jec": "on", "inicio_clases": "2028-03-01", "fin_primer_semestre": "2028-07-01",
+                 "inicio_vacaciones": "2028-06-01", "fin_vacaciones": "2028-07-14",
+                 "inicio_segundo_semestre": "2028-07-17", "fin_clases": "2028-12-01"}
+        r = self.client.post(reverse("anio_lectivo_nuevo"), datos)
+        self.assertContains(r, "Las fechas deben ir en orden")
+        datos["inicio_vacaciones"] = "2028-07-03"
+        self.client.post(reverse("anio_lectivo_nuevo"), datos)
+        self.assertTrue(AnioLectivo.objects.filter(anio=2028, jec=True).exists())

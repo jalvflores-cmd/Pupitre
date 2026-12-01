@@ -48,6 +48,7 @@ AREAS = OrderedDict([
         ("alertas_todas", "Alertas académicas y de asistencia de todos los cursos", [D, U, I, C, O, PS, PIE, CI], "curricular"),
     ]),
     ("Gestión directiva", [
+        ("actividades_lectivas", "Registro de actividades lectivas: duración del año (con o sin JEC), jornadas de evaluación y evidencias", [D, U, I, S, AS], "curricular"),
         ("calendario_institucional", "Publicar eventos del establecimiento y ver el calendario completo", [D, U, I], "asistente"),
         ("pme_sep", "PME / SEP: acciones, gastos y rendición", [D, U, SEP, S], "sep"),
         ("pme_revision", "Revisión del PME (PEI, Marco para la Buena Dirección)", [D, U, SEP, S, AS], "revision_pme"),
@@ -69,7 +70,7 @@ RUTAS = {
     "/ensayos/": "ensayos", "/importar/": "importar_excel", "/resultados/": "resultados_ver",
     "/pie/": "pie", "/prioritarios/": "prioritarios", "/convivencia/documentos/": "protocolos_ver", "/seguimiento/": "seguimiento", "/pme/revision/": "pme_revision", "/pme/": "pme_sep",
     "/configuracion/": "configuracion", "/comentarios/": "comentarios", "/comentarios/enviar/": None,
-    "/respaldos/": "respaldos",
+    "/respaldos/": "respaldos", "/actividades-lectivas/": "actividades_lectivas",
 }
 RUTAS_DOCENTE = {"/cursos/": "notas_ver_todas", "/notas/": "notas_ver_todas", "/libro/": "notas_ver_todas",
                  "/clases/": "notas_ver_todas", "/evaluaciones/": "notas_ver_todas", "/horarios/": "notas_ver_todas",
