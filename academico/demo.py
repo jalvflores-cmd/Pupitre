@@ -18,6 +18,7 @@ DEMOS = {
     "basica": {
         "titulo": "Escuela de Educación Básica", "establecimiento": "Escuela Gabriela Mistral",
         "descripcion": "Escuela urbana con Educación Parvularia y Básica (NT1 a 8° básico), PIE, SEP y convivencia escolar.",
+        "destacados": ["Libro de clases digital: asistencia, leccionario y planificación con OA", "Notas, informes de calificaciones, actas y certificados en PDF", "Convivencia escolar, entrevistas y protocolos", "PIE, SEP, ensayos SIMCE y alertas de bajo rendimiento"],
         "usuarios": [
             ("director", "Director(a)"), ("utp", "Jefe(a) de UTP"), ("profe.lenguaje", "Profesor(a) jefe"),
             ("profe.historia", "Profesor(a) de asignatura"), ("profe.parvularia", "Educador(a) de párvulos"),
@@ -30,6 +31,7 @@ DEMOS = {
     "rural": {
         "titulo": "Escuela rural multigrado", "establecimiento": "Escuela Rural Los Maitenes",
         "descripcion": "Escuela rural pequeña con cursos combinados y profesor(a) encargado(a) que también hace clases.",
+        "destacados": ["Cursos combinados (multigrado) en una sola clase", "Profesor(a) encargado(a) que dirige y también hace clases", "Libro de clases digital y OA actualizados por nivel", "Notas, informes y actas por cada nivel del combinado"],
         "usuarios": [
             ("rural.encargado", "Profesor(a) encargado(a)"), ("rural.profesora", "Profesora (1°-2°-3° combinado)"),
             ("rural.profesor", "Profesor de asignaturas"), ("rural.parvularia", "Educadora de párvulos"),
@@ -38,29 +40,34 @@ DEMOS = {
     "cientifico-humanista": {
         "titulo": "Liceo Científico-Humanista", "establecimiento": "Liceo Los Coigües",
         "descripcion": "Liceo de Enseñanza Media Científico-Humanista (I a IV medio) con plan diferenciado.",
+        "destacados": ["Plan de estudios oficial de I a IV medio", "Plan diferenciado con electivos", "Libro de clases digital, notas e informes", "Resultados SIMCE y PAES"],
         "usuarios": [("director.hc", "Director(a)"), ("utp.hc", "Jefe(a) de UTP"), ("profe.hc", "Profesor(a) jefe")],
     },
     "tecnico-profesional": {
         "titulo": "Liceo Técnico-Profesional", "establecimiento": "Liceo Industrial y Comercial Las Araucarias",
-        "descripcion": "Liceo Técnico-Profesional con especialidades, módulos y práctica profesional.",
+        "descripcion": "Liceo Técnico-Profesional con especialidades y módulos de formación diferenciada.",
+        "destacados": ["Especialidades y módulos de la formación diferenciada", "Actas de IV medio TP", "Libro de clases digital, notas e informes", "Horarios por curso y por profesor"],
         "usuarios": [("director.tp", "Director(a)"), ("utp.tp", "Jefe(a) de UTP"),
                      ("profe.tp", "Profesor(a) de especialidad")],
     },
     "polivalente": {
         "titulo": "Liceo Polivalente", "establecimiento": "Liceo Polivalente Río Ñuble",
         "descripcion": "Liceo con formación Científico-Humanista y Técnico-Profesional en el mismo establecimiento.",
+        "destacados": ["Cursos HC y TP en el mismo establecimiento", "Plan de estudios oficial por modalidad", "Libro de clases digital, notas e informes", "Convivencia escolar y apoyo a estudiantes"],
         "usuarios": [("director.poli", "Director(a)"), ("utp.poli", "Jefe(a) de UTP"),
                      ("profe.poli", "Profesor(a) jefe")],
     },
     "epja": {
         "titulo": "Educación de personas jóvenes y adultas (EPJA)", "establecimiento": "Liceo Polivalente Río Ñuble",
         "descripcion": "Modalidad EPJA activa: cursos vespertinos con su plan de estudios (Ord. 4369 / DS 136/2025).",
+        "destacados": ["Cursos vespertinos con plan EPJA vigente", "OA de las Bases Curriculares EPJA", "Libro de clases digital EPJA", "Notas e informes por nivel"],
         "usuarios": [("director.poli", "Director(a)"), ("utp.poli", "Jefe(a) de UTP"),
                      ("profe.poli", "Profesor(a) EPJA")],
     },
     "sostenedor": {
         "titulo": "Sostenedor con varios establecimientos", "establecimiento": None,
         "descripcion": "Vista del sostenedor: personal, planes y resultados de toda su red de establecimientos.",
+        "destacados": ["Todos los establecimientos de la red en un solo lugar", "Personal y dotación del sostenedor", "Planes territoriales y alineamiento de PME", "Resultados comparados entre establecimientos"],
         "usuarios": [("sostenedor.red", "Sostenedor(a)"), ("admin.red", "Administrador(a) del sostenedor")],
     },
 }
@@ -99,6 +106,17 @@ def usuario_permitido(demo, username):
         return None
     propio = perfil.establecimiento or Establecimiento.objects.order_by("pk").first()
     return user if propio and propio.nombre == demo["establecimiento"] else None
+
+
+def vitrina(request):
+    """Página pública con todos los enlaces de demostración (para compartir una sola dirección)."""
+    if not settings.MODO_DEMO:
+        raise Http404
+    tipos = []
+    for slug, demo in DEMOS.items():
+        disponible = demo["establecimiento"] is None or _establecimiento(demo) is not None
+        tipos.append({"slug": slug, "disponible": disponible, **demo})
+    return render(request, "academico/demo_vitrina.html", {"tipos": tipos})
 
 
 def pagina(request, slug):

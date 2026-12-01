@@ -2848,3 +2848,17 @@ class EnlacesDemoTests(TestCase):
         su = User.objects.get(username="superadmin")
         self.assertTrue(su.check_password("otra-clave-segura"))
         self.assertFalse(su.check_password("demo1234"))
+
+
+class VitrinaDemoTests(TestCase):
+    def test_vitrina_lista_tipos_sin_superadmin(self):
+        from .demo import DEMOS
+        User.objects.create_user("alguien", password="x")  # plataforma ya configurada
+        with self.settings(MODO_DEMO=True):
+            html = self.client.get(reverse("demo_vitrina")).content.decode()
+            for slug, demo in DEMOS.items():
+                self.assertIn(demo["titulo"], html)
+            self.assertNotIn("superadmin", html.lower())
+            self.assertNotIn(reverse("plataforma"), html)
+        with self.settings(MODO_DEMO=False):
+            self.assertEqual(self.client.get(reverse("demo_vitrina")).status_code, 404)

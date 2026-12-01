@@ -254,3 +254,15 @@ main.p-main { padding: .5rem 2rem 3rem; max-width: 1500px; }
 .p-acceso small { display: block; font-weight: 400; color: var(--p-suave); font-size: .74rem; margin-top: .15rem; }
 .p-acceso:hover { background: var(--p-azul-claro); border-color: color-mix(in srgb, var(--p-azul) 18%, transparent); color: var(--p-texto); }
 @media (min-width: 992px) { .p-mis-clases { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 1.5rem; } }
+
+/* Vitrina pública de demostraciones (/demo/) */
+.p-vitrina { min-height: 100vh; }
+.p-vitrina-cab { background: var(--p-azul); color: #fff; padding: 2.5rem 1rem; display: flex; gap: 1.25rem; align-items: center;
+  justify-content: center; }
+.p-vitrina-cab > div { max-width: 40rem; }
+.p-vitrina-cab img { width: 64px; height: 64px; background: #fff; border-radius: 16px; padding: 5px; flex: none; }
+.p-vitrina-cab h1 { font-size: 2.2rem; font-weight: 750; margin: 0 0 .3rem; }
+.p-vitrina-cab p { margin: 0; opacity: .88; }
+.p-vitrina-cuerpo { max-width: 1140px; margin: 0 auto; padding: 2rem 1rem 3rem; }
+.demo-tarjeta { border-radius: 14px; }
+@media (max-width: 575.98px) { .p-vitrina-cab { flex-direction: column; text-align: center; } }
