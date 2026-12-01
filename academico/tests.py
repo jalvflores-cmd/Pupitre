@@ -811,6 +811,12 @@ class VariosEstablecimientosTests(TestCase):
         self.assertContains(r, "Superadministrador(a) · Manual completo")
         self.assertContains(r, "Profesor(a) de EPJA")
         self.assertContains(r, reverse("manual_pdf", args=["18-profesor-epja"]))
+        self.assertContains(r, reverse("manual_pdf", args=["19-profesor-encargado-rural"]))
+        # todos los manuales listados existen como PDF
+        from .plataforma import MANUALES, MANUALES_DIR
+        for _, lista in MANUALES:
+            for clave, _, _ in lista:
+                self.assertTrue((MANUALES_DIR / f"{clave}.pdf").exists(), clave)
         r = self.client.get(reverse("manual_pdf", args=["04-director"]))
         self.assertEqual(r["Content-Type"], "application/pdf")
         self.assertTrue(b"".join(r.streaming_content).startswith(b"%PDF"))
@@ -2783,6 +2789,65 @@ class EscuelaRuralMultigradoTests(TestCase):
         curso = Curso.todos.filter(establecimiento=self.est, combinado__isnull=False).first()
         r = self.client.get(reverse("curso_detalle", args=[curso.pk]))
         self.assertContains(r, str(curso.combinado))
+
+
+class EscuelaUnidocenteTests(TestCase):
+    """Escuela unidocente: una sola docente (cargo Director) con todos los niveles en una sala combinada."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from .curriculo import cargar_oficiales
+        from .demo_rural import crear_escuela_unidocente
+        from .models import ObjetivoAprendizaje
+
+        cargar_oficiales(ObjetivoAprendizaje)
+        cls.est = crear_escuela_unidocente()
+
+    def setUp(self):
+        self.client.login(username="unidocente.encargada", password="demo1234")
+
+    def test_una_docente_con_todos_los_niveles(self):
+        from .models import CursoCombinado
+        from .tenencia import en_establecimiento
+
+        encargada = User.objects.get(username="unidocente.encargada")
+        with en_establecimiento(self.est):
+            self.assertEqual(User.objects.filter(perfil__establecimiento=self.est).count(), 1)
+            (comb,) = CursoCombinado.objects.all()
+            self.assertEqual(comb.cursos.count(), 6)
+            self.assertFalse(Curso.objects.exclude(profesor_jefe=encargada).exists())
+            self.assertFalse(AsignaturaCurso.objects.exclude(profesor=encargada).exists())
+
+    def test_hace_clases_y_dirige(self):
+        from .models import Asignatura, Clase, CursoCombinado
+
+        comb = CursoCombinado.todos.get(establecimiento=self.est)
+        # Ve la clase multigrado de su sala en el libro de clases y la registra para los seis niveles
+        self.assertContains(self.client.get(reverse("libro")), reverse("clase_multigrado", args=[
+            comb.pk, Asignatura.todos.get(establecimiento=self.est, nombre="Matemática").pk]))
+        mat = Asignatura.todos.get(establecimiento=self.est, nombre="Matemática")
+        acs = list(AsignaturaCurso.todos.filter(curso__combinado=comb, asignatura=mat))
+        datos = {"fecha": "2026-04-07", "hora_inicio": "08:30", "bloques": 2, "unidad": "Números",
+                 "actividades": "Inicio común; trabajo por nivel; cierre común", "recursos": ""}
+        datos.update({f"objetivo_{ac.pk}": f"Objetivo de {ac.curso.nivel}" for ac in acs})
+        self.assertEqual(self.client.post(reverse("clase_multigrado", args=[comb.pk, mat.pk]), datos).status_code, 302)
+        clase = Clase.todos.filter(fecha="2026-04-07", asignatura_curso__in=acs).first()
+        self.client.post(reverse("clase_detalle", args=[clase.pk]), {"accion": "firmar", "clave": "demo1234"})
+        self.assertEqual(Clase.todos.filter(grupo_multigrado=clase.grupo_multigrado, firmada_en__isnull=False).count(), 6)
+        # y también tiene las funciones de dirección y UTP
+        for nombre in ("cursos", "informes", "estudiantes", "configuracion", "horarios", "actividades_lectivas"):
+            self.assertEqual(self.client.get(reverse(nombre)).status_code, 200, nombre)
+        curso = Curso.todos.filter(establecimiento=self.est).first()
+        self.assertEqual(self.client.get(reverse("acta_final_pdf", args=[curso.pk])).status_code, 200)
+
+    def test_horario_de_la_sala_unica(self):
+        from .horarios import generar, pendientes
+        from .tenencia import en_establecimiento
+
+        with en_establecimiento(self.est):
+            cursos = Curso.objects.all()
+            generar(cursos, semilla=1)
+            self.assertEqual(pendientes(cursos), [])
 
 
 class EnlacesDemoTests(TestCase):

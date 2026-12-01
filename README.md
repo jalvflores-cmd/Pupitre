@@ -51,6 +51,10 @@ También se crea la **Escuela Rural Los Maitenes** (rural multigrado, datos fict
 (NT1-NT2, 1°-2°-3° y 4°-5°-6° básico), cinco docentes y un profesor encargado que también hace clases. Usuarios:
 `rural.encargado` (profesor encargado, cargo Director), `rural.profesora`, `rural.parvularia`, `rural.profesor`, `rural.pie`.
 
+Y la **Escuela Rural Unidocente Las Quilas**: una sola profesora encargada (`unidocente.encargada`, cargo Director)
+atiende de 1° a 6° básico en una sala combinada; dirige la escuela, es profesora jefe de cada nivel y dicta todas las
+asignaturas.
+
 ### Escuelas rurales multigrado (cursos combinados)
 
 Cada nivel sigue siendo un curso propio (como en SIGE): sus estudiantes tienen las notas, el acta, el certificado y
@@ -63,7 +67,7 @@ El generador de horarios ubica cada asignatura una vez para toda la sala.
 
 Con `MODO_DEMO=true`, `/demo/` es una página pública con todos los tipos y sus funciones destacadas, y cada enlace muestra un solo establecimiento y deja entrar con sus cargos sin contraseña
 (sin superadministrador ni otros establecimientos; no se puede cambiar la contraseña ni entrar a `/admin/`):
-`/demo/basica/`, `/demo/rural/`, `/demo/cientifico-humanista/`, `/demo/tecnico-profesional/`,
+`/demo/basica/`, `/demo/rural/`, `/demo/unidocente/`, `/demo/cientifico-humanista/`, `/demo/tecnico-profesional/`,
 `/demo/polivalente/`, `/demo/epja/` y `/demo/sostenedor/` (red de establecimientos). El catálogo está en
 `academico/demo.py`. La pantalla de ingreso ya no muestra la lista de usuarios de prueba.
 Defina `SUPERADMIN_CLAVE` para que `datos_demo` deje al superadministrador con esa clave privada.
