@@ -1,13 +1,15 @@
-"""Panel del superadministrador: establecimientos de la plataforma y sus módulos."""
+"""Panel del superadministrador: establecimientos de la plataforma, sus módulos y los manuales de uso."""
 from functools import wraps
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -168,3 +170,64 @@ def sostenedor_form(request, pk=None):
         return redirect("plataforma")
     return render(request, "academico/plataforma_form.html", {
         "form": form, "admin_form": admin_form, "est": sost, "es_sostenedor": True})
+
+
+# ------------------------------------------------------------------ Manuales de uso (solo superadministrador)
+
+MANUALES_DIR = settings.BASE_DIR / "docs" / "manuales"
+MANUALES = [
+    ("Plataforma y sostenedor", [
+        ("00-superadministrador-manual-completo", "Superadministrador(a) · Manual completo",
+         "Todos los niveles y módulos, la matriz de tareas por cargo y una guía rápida de cada cargo."),
+        ("01-administrador-sostenedor", "Administrador(a) de plataforma del sostenedor", ""),
+        ("02-sostenedor", "Sostenedor(a)", ""),
+        ("03-administrador-establecimiento", "Administrador(a) de plataforma del establecimiento", ""),
+    ]),
+    ("Equipo directivo", [
+        ("04-director", "Director(a)", ""),
+        ("05-jefe-utp", "Jefe(a) de UTP", ""),
+        ("06-inspector-general", "Inspector(a) general", ""),
+    ]),
+    ("Equipos de apoyo y administrativos", [
+        ("07-encargado-convivencia", "Encargado(a) de convivencia", ""),
+        ("08-orientador", "Orientador(a)", ""),
+        ("09-dupla-psicosocial", "Dupla psicosocial", ""),
+        ("10-coordinador-pie", "Coordinador(a) PIE", ""),
+        ("11-encargado-sep", "Encargado(a) SEP", ""),
+        ("12-coordinador-ciclo", "Coordinador(a) de ciclo", ""),
+        ("13-secretaria", "Secretaría / administrativo(a)", ""),
+    ]),
+    ("Docentes", [
+        ("14-educadora-parvulos", "Educador(a) de párvulos", ""),
+        ("15-profesor-basica", "Profesor(a) de Educación Básica", ""),
+        ("16-profesor-media-hc", "Profesor(a) de Enseñanza Media Científico-Humanista", ""),
+        ("17-profesor-media-tp", "Profesor(a) de Enseñanza Media Técnico-Profesional", ""),
+        ("18-profesor-epja", "Profesor(a) de EPJA (jóvenes y adultos)", ""),
+    ]),
+]
+_MANUALES_POR_CLAVE = {clave: titulo for _, lista in MANUALES for clave, titulo, _ in lista}
+
+
+@solo_superadmin
+def manuales(request):
+    """Manuales de uso por cargo, para tenerlos a mano y entregarlos a cada establecimiento."""
+    grupos = []
+    for grupo, lista in MANUALES:
+        filas = []
+        for clave, titulo, detalle in lista:
+            ruta = MANUALES_DIR / f"{clave}.pdf"
+            if ruta.exists():
+                filas.append({"clave": clave, "titulo": titulo, "detalle": detalle,
+                              "mb": ruta.stat().st_size / 1_000_000})
+        if filas:
+            grupos.append({"nombre": grupo, "manuales": filas})
+    return render(request, "academico/manuales.html", {"grupos": grupos})
+
+
+@solo_superadmin
+def manual_pdf(request, clave):
+    if clave not in _MANUALES_POR_CLAVE or not (MANUALES_DIR / f"{clave}.pdf").exists():
+        raise Http404("Manual no encontrado.")
+    return FileResponse(open(MANUALES_DIR / f"{clave}.pdf", "rb"), content_type="application/pdf",
+                        as_attachment=bool(request.GET.get("descargar")),
+                        filename=f"Manual Pupitre - {_MANUALES_POR_CLAVE[clave].replace('/', '-')}.pdf")
