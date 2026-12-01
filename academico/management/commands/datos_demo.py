@@ -512,7 +512,9 @@ class Command(BaseCommand):
         jóvenes y adultos, notas y leccionario. Solo la primera vez (si la Dirección lo desactiva, se respeta)."""
         from academico.epja import crear_curso
 
-        if Curso.objects.filter(nivel__ensenanza__in=["EPJA_BASICA", "EPJA_MEDIA"]).exists():
+        existentes = list(Curso.objects.filter(nivel__ensenanza__in=["EPJA_BASICA", "EPJA_MEDIA"]))
+        if existentes:
+            self.actualizar_plan_epja(existentes)
             return
         liceo.epja = True
         liceo.save(update_fields=["epja"])
@@ -552,6 +554,39 @@ class Command(BaseCommand):
                         min(7, max(2.5, rnd.gauss(5.3, 0.8))), 1)))) for e in ests]
             Calificacion.objects.bulk_create(notas)
         self.demo_libro(anio, lista=cursos)
+
+    def actualizar_plan_epja(self, cursos):
+        """Cursos EPJA de demostración creados antes del Ord. 4369: si su nivel ya implementa las Bases Curriculares,
+        cambia las asignaturas del Decreto 257 por las del plan nuevo (solo datos ficticios de la demo)."""
+        from academico.plan_oficial import PLAN_EPJA, PLAN_EPJA_257, aplicar_plan_epja, decreto_epja, plan_epja
+
+        solo_257 = {n for plan in PLAN_EPJA_257.values() for n, _, _ in plan} - {
+            n for plan in PLAN_EPJA.values() for n, _, _ in plan}
+        rnd = random.Random("epja-bases")
+        for curso in cursos:
+            if not curso.decreto_plan_estudios:
+                curso.decreto_plan_estudios = decreto_epja(curso)
+                curso.save(update_fields=["decreto_plan_estudios"])
+            nuevos = {n for n, _, _ in plan_epja(curso) or []}
+            viejas = curso.asignaturas_curso.filter(asignatura__nombre__in=solo_257).exclude(asignatura__nombre__in=nuevos)
+            if not viejas.exists():
+                continue
+            viejas.delete()
+            curso.decreto_plan_estudios = decreto_epja(curso)
+            curso.save(update_fields=["decreto_plan_estudios"])
+            aplicar_plan_epja(curso)
+            ests = list(curso.estudiantes.filter(activo=True))
+            profes = [ac.profesor for ac in curso.asignaturas_curso.filter(profesor__isnull=False)] or [curso.profesor_jefe]
+            notas = []
+            for i, ac in enumerate(curso.asignaturas_curso.filter(profesor__isnull=True)):
+                ac.profesor = profes[i % len(profes)]
+                ac.save(update_fields=["profesor"])
+                for sem, mes in ((1, 5), (2, 9)):
+                    ev = Evaluacion.objects.create(asignatura_curso=ac, nombre="Evaluación 1", semestre=sem,
+                                                   fecha=date(curso.anio, mes, 12))
+                    notas += [Calificacion(evaluacion=ev, estudiante=e, nota=Decimal(str(round(
+                        min(7, max(2.5, rnd.gauss(5.3, 0.8))), 1)))) for e in ests]
+            Calificacion.objects.bulk_create(notas)
 
     # ------------------------------------------------------------------ Plataforma con varios establecimientos
 

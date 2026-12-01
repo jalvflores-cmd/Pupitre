@@ -360,7 +360,7 @@ class Asignatura(DeEstablecimiento):
         MODULO_TP = "MODULO_TP", "Módulo de especialidad TP"
         TALLER = "TALLER", "Taller JEC"
         FLEXIBLE = "FLEXIBLE", "Modalidad flexible (adultos, reingreso u otra)"
-        MODULO_EPJA = "MODULO_EPJA", "Módulo EPJA (formación instrumental)"
+        MODULO_EPJA = "MODULO_EPJA", "Formación instrumental EPJA"
 
     nombre = models.CharField(max_length=100)
     codigo = models.CharField("código", max_length=20, blank=True)
@@ -1143,6 +1143,10 @@ ASIGNATURAS_CURRICULUM = [
     ("epja_convivencia", "EPJA: Convivencia Social"),
     ("epja_consumo", "EPJA: Consumo y Calidad de Vida"),
     ("epja_tic", "EPJA: Tecnologías de la Información y Comunicación"),
+    ("epja_pensamiento", "EPJA: Pensamiento Computacional"),
+    ("epja_responsabilidad", "EPJA: Responsabilidad Personal y Social"),
+    ("epja_financiera", "EPJA: Educación Financiera"),
+    ("epja_emprendimiento", "EPJA: Emprendimiento y Empleabilidad"),
     ("otra", "Otra (taller, módulo TP, electivo, modalidad flexible)"),
 ]
 
@@ -1159,8 +1163,8 @@ GRADOS_CURRICULUM = [(0, "Todos los niveles")] + [(g, f"{g}° básico") for g in
     (13, "Ed. Parvularia NT1-NT2 (Prekínder y Kínder)")] + [
     (21, "EPJA 1er nivel básico (1° a 4° básico)"), (22, "EPJA 2° nivel básico (5° y 6° básico)"),
     (23, "EPJA 3er nivel básico (7° y 8° básico)"), (24, "EPJA 1er nivel medio (I y II medio)"),
-    (25, "EPJA 2° nivel medio (III y IV medio)")]
-GRADOS_EPJA = [21, 22, 23, 24, 25]
+    (25, "EPJA 2° nivel medio (III y IV medio)"), (26, "EPJA 3er nivel medio TP (IV medio)")]
+GRADOS_EPJA = [21, 22, 23, 24, 25, 26]
 
 
 class ObjetivoAprendizaje(models.Model):

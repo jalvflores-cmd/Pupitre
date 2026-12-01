@@ -1,4 +1,5 @@
 # EPJA – Formación instrumental: Consumo y Calidad de Vida. Síntesis de los OF-CMO del Decreto Supremo N° 257 de 2009.
+# Plan del Decreto 257 de 2009: se usa solo en los niveles que aún no implementan las Bases Curriculares EPJA.
 2° nivel básico EPJA | OA1 | Elaborar un presupuesto familiar simple considerando ingresos, gastos fijos y variables.
 2° nivel básico EPJA | OA2 | Reconocer los derechos del consumidor y los organismos que los protegen (SERNAC).
 2° nivel básico EPJA | OA3 | Tomar decisiones de alimentación saludable y económica leyendo etiquetas nutricionales.

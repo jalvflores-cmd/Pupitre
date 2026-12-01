@@ -1,0 +1,9 @@
+# EPJA – Formación instrumental: Pensamiento Computacional (Bases Curriculares EPJA, DS N° 10 de 2022).
+# Síntesis orientadora; el texto oficial de los OA está en curriculumnacional.cl. Se sugiere en el 1er nivel medio.
+1er nivel medio EPJA | OA1 | Descomponer problemas de la vida cotidiana y del trabajo en partes más simples, identificando patrones y datos relevantes.
+1er nivel medio EPJA | OA2 | Diseñar algoritmos (secuencias de pasos, decisiones y repeticiones) para resolver problemas y representarlos con diagramas o pseudocódigo.
+1er nivel medio EPJA | OA3 | Crear programas simples en entornos de programación visual o textual, probándolos y corrigiendo errores.
+1er nivel medio EPJA | OA4 | Usar herramientas digitales (planillas, formularios, aplicaciones) para organizar, analizar y comunicar datos.
+1er nivel medio EPJA | OA5 | Actuar de manera segura, ética y responsable en entornos digitales, cuidando su identidad y sus datos personales.
+2° nivel medio EPJA | OA1 | Aplicar el pensamiento computacional para automatizar tareas de su entorno laboral o personal.
+2° nivel medio EPJA | OA2 | Evaluar el impacto de la tecnología digital y la inteligencia artificial en el trabajo, la vida social y la ciudadanía.

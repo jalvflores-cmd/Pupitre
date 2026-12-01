@@ -1,4 +1,5 @@
 # EPJA – Educación Matemática. Síntesis de los OF-CMO del Decreto Supremo N° 257 de 2009.
+# Texto orientador: desde la gradualidad del DS N° 136 de 2025 rigen las Bases Curriculares EPJA (DS N° 10 de 2022); OA oficiales en curriculumnacional.cl.
 1er nivel básico EPJA | OA1 | Leer, escribir, ordenar y comparar números naturales hasta el millón, usándolos en situaciones de la vida diaria (precios, boletas, sueldos).
 1er nivel básico EPJA | OA2 | Resolver problemas cotidianos con adición, sustracción, multiplicación y división de números naturales, con y sin calculadora.
 1er nivel básico EPJA | OA3 | Usar unidades de medida de longitud, masa, capacidad y tiempo en situaciones del hogar y del trabajo.

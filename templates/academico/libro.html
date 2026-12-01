@@ -19,7 +19,7 @@
       {% for curso, acs in por_curso.items %}
         {% for ac in acs %}{% if not propias or ac.profesor_id == user.id %}
         <a href="{% url 'leccionario' ac.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-          <span><b>{{ ac.asignatura }}</b> · {{ curso.nombre_corto }}{% if ac.asignatura.tipo == "MODULO_EPJA" %} <span class="badge bg-info-subtle text-info-emphasis">Módulo EPJA</span>{% endif %}<br><span class="text-muted small">{{ ac.profesor.get_full_name|default:"Sin profesor" }}</span></span>
+          <span><b>{{ ac.asignatura }}</b> · {{ curso.nombre_corto }}{% if curso.nivel.ensenanza == "EPJA_BASICA" or curso.nivel.ensenanza == "EPJA_MEDIA" %} <span class="badge bg-info-subtle text-info-emphasis">EPJA{% if ac.asignatura.tipo == "MODULO_EPJA" %} · instrumental{% endif %}</span>{% endif %}<br><span class="text-muted small">{{ ac.profesor.get_full_name|default:"Sin profesor" }}</span></span>
           <span class="text-nowrap"><span class="badge bg-primary-subtle text-primary-emphasis">{{ ac.n_clases }} clases</span>
             {% if ac.n_clases %}<span class="badge bg-success-subtle text-success-emphasis">{{ ac.n_firmadas }} firmadas</span>{% endif %}</span>
         </a>

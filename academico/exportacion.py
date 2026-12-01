@@ -14,6 +14,7 @@ from django.utils.html import escape
 
 from .calculos import concepto, formato_nota, nota_en_palabras, resumen_curso
 from .models import NOTA_APROBACION, Establecimiento
+from .plan_oficial import decreto_evaluacion
 
 AZUL = colors.HexColor("#1F4E79")
 ROJO = colors.HexColor("#C00000")
@@ -277,13 +278,14 @@ def _siguiente_nivel(nivel):
     return siguientes.order_by("orden").first()
 
 
-def _membrete(titulo, subtitulo="", decreto=True):
+def _membrete(titulo, subtitulo="", decreto=True, curso=None):
     """Membrete oficial: República de Chile / Ministerio de Educación + datos del establecimiento."""
     est = Establecimiento.actual()
     izquierda = Paragraph(
         "<b>REPÚBLICA DE CHILE</b><br/>MINISTERIO DE EDUCACIÓN<br/>"
         + (f"REGIÓN DE {est.region.upper()}<br/>" if est.region and not est.region.lower().startswith("regi") else (f"{est.region.upper()}<br/>" if est.region else ""))
-        + ("<font size=7>Decreto de Evaluación y Promoción N° 67 de 2018</font>" if decreto else ""), E_MINI)
+        + ((f"<font size=7>Evaluación y Promoción: {decreto_evaluacion(curso)}</font>" if curso is not None and curso.es_epja
+            else "<font size=7>Decreto de Evaluación y Promoción N° 67 de 2018</font>") if decreto else ""), E_MINI)
     datos = [f"<b>{est.nombre.upper()}</b>"]
     if est.rbd:
         datos.append(f"RBD {est.rbd}")
@@ -398,7 +400,7 @@ def pdf_informe_notas(curso, estudiantes, asignaturas_curso=None):
         if i:
             historia.append(PageBreak())
         e = r.estudiante
-        historia += _membrete("Informe de calificaciones", f"Año escolar {curso.anio}")
+        historia += _membrete("Informe de calificaciones", f"Año escolar {curso.anio}", curso=curso)
         historia.append(_tabla_datos([
             ("Estudiante", _nombre_mayus(e), "RUN", e.rut_formateado),
             ("Curso", f"{curso.nombre_corto} · {_tipo_ensenanza(curso.nivel, curso)}", "Profesor(a) jefe", jefe or "—"),
@@ -471,7 +473,7 @@ def pdf_informe_final(curso, estudiantes=None):
         if i:
             historia.append(PageBreak())
         e = r.estudiante
-        historia += _membrete("Certificado anual de estudios", _tipo_ensenanza(nivel, curso))
+        historia += _membrete("Certificado anual de estudios", _tipo_ensenanza(nivel, curso), curso=curso)
         reconocimiento = (f", reconocido oficialmente por el Ministerio de Educación según {est.resolucion_reconocimiento}"
                           if est.resolucion_reconocimiento else ", reconocido oficialmente por el Ministerio de Educación")
         plan = f"Plan de Estudios aprobado por {curso.decreto_plan}" if curso.decreto_plan \
@@ -482,7 +484,7 @@ def pdf_informe_final(curso, estudiantes=None):
             f"<b>{est.nombre}</b>, RBD {est.rbd or '______'}, de la comuna de {est.comuna or '______'}{region}"
             f"{reconocimiento}, certifica que <b>{_nombre_mayus(e)}</b>, RUN <b>{e.rut_formateado}</b>, "
             f"cursó el <b>{_descripcion_nivel(nivel)}</b> durante el año escolar <b>{curso.anio}</b>, de acuerdo al "
-            f"{plan} y al Reglamento de Evaluación y Promoción Escolar (Decreto N° 67 de 2018), "
+            f"{plan} y al Reglamento de Evaluación y Promoción Escolar ({decreto_evaluacion(curso)}), "
             f"obteniendo las siguientes calificaciones finales:"
         )
         historia += [Paragraph(texto, E_JUSTO), Spacer(1, 10)]
@@ -566,11 +568,11 @@ def pdf_acta_final_curso(curso):
     est = Establecimiento.actual()
     nivel = curso.nivel
     jefe = curso.profesor_jefe.get_full_name() if curso.profesor_jefe else ""
-    historia = _membrete("Acta de calificaciones finales y promoción escolar", f"Año escolar {curso.anio}")
+    historia = _membrete("Acta de calificaciones finales y promoción escolar", f"Año escolar {curso.anio}", curso=curso)
     historia.append(_tabla_datos([
         ("Establecimiento", f"{est.nombre} · RBD {est.rbd or '—'}", "Comuna / Región", f"{est.comuna or '—'} / {est.region or '—'}"),
         ("Curso", f"{_descripcion_nivel(nivel)} {curso.letra}", "Tipo de enseñanza", _tipo_ensenanza(nivel, curso) or "—"),
-        ("Plan de estudios", curso.decreto_plan or "—", "Evaluación y promoción", "Decreto N° 67 de 2018"),
+        ("Plan de estudios", curso.decreto_plan or "—", "Evaluación y promoción", decreto_evaluacion(curso)),
         ("Profesor(a) jefe", jefe or "—", "Reconocimiento oficial", est.resolucion_reconocimiento or "—"),
     ], [3.2 * cm, 8.8 * cm, 3.8 * cm, 8 * cm]))
     historia.append(Spacer(1, 8))

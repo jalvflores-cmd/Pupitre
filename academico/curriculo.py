@@ -45,26 +45,35 @@ AMBITOS = OrderedDict([
     ("Interacción y Comprensión del Entorno", ["p_entorno_natural", "p_sociocultural", "p_pensamiento_matematico"]),
 ])
 COMPLEMENTARIOS.update({clave: [archivo] for clave, (_, _, archivo) in NUCLEOS.items()})
-# Educación de Personas Jóvenes y Adultas (EPJA, Decreto Supremo N° 257 de 2009). Módulo opcional: lo activa la
-# Dirección de cada establecimiento. Los niveles EPJA usan grados propios (21 a 25) para no mezclarse con los de la
-# educación regular. La formación general usa las mismas claves de asignatura (Lenguaje, Matemática, Ciencias,
-# Estudios Sociales → Historia, Inglés); la formación instrumental tiene módulos propios.
+# Educación de Personas Jóvenes y Adultas (EPJA). Módulo opcional: lo activa la Dirección de cada establecimiento.
+# Bases Curriculares EPJA (Decreto Supremo N° 10 de 2022), con implementación gradual (DS N° 136 de 2025, Ord. DEG
+# N° 4369 de 2026); el Decreto Supremo N° 257 de 2009 sigue vigente en los niveles que aún no las implementan.
+# Los niveles EPJA usan grados propios (21 a 26) para no mezclarse con los de la educación regular. La formación
+# general usa las mismas claves de asignatura (Lenguaje, Matemática, Ciencias, Historia, Educación Ciudadana,
+# Inglés); la formación instrumental tiene claves propias.
 GRADOS_EPJA = OrderedDict([
     (21, ("1er Nivel Básico EPJA", "1er nivel básico EPJA (1° a 4° básico)", "basico", 1)),
     (22, ("2° Nivel Básico EPJA", "2° nivel básico EPJA (5° y 6° básico)", "basico", 2)),
     (23, ("3er Nivel Básico EPJA", "3er nivel básico EPJA (7° y 8° básico)", "basico", 3)),
     (24, ("1er Nivel Medio EPJA", "1er nivel medio EPJA (I y II medio)", "medio", 1)),
     (25, ("2° Nivel Medio EPJA", "2° nivel medio EPJA (III y IV medio)", "medio", 2)),
+    (26, ("3er Nivel Medio EPJA", "3er nivel medio EPJA, solo TP con especialidades (IV medio)", "medio", 3)),
 ])
+IMPLEMENTACION_BBCC_EPJA = {21: 2025, 22: 2026, 24: 2026, 23: 2027, 25: 2027, 26: 2028}  # DS N° 136 de 2025
 MODULOS_EPJA = OrderedDict([
     ("epja_insercion", ("Inserción Laboral", "insercion laboral", "epja_insercion_laboral.txt")),
     ("epja_convivencia", ("Convivencia Social", "convivencia social", "epja_convivencia_social.txt")),
     ("epja_consumo", ("Consumo y Calidad de Vida", "consumo y calidad", "epja_consumo.txt")),
-    ("epja_tic", ("Tecnologías de la Información y Comunicación", "tecnologias de la informacion", "epja_tic.txt")),
+    ("epja_tic", ("Tecnologías de la Información y Comunicación", "tecnologias de la informacion y comunicacion", "epja_tic.txt")),
+    # Formación instrumental de las Bases Curriculares EPJA (DS N° 10 de 2022)
+    ("epja_pensamiento", ("Pensamiento Computacional", "pensamiento computacional", "epja_pensamiento_computacional.txt")),
+    ("epja_responsabilidad", ("Responsabilidad Personal y Social", "responsabilidad personal y social", "epja_responsabilidad.txt")),
+    ("epja_financiera", ("Educación Financiera", "educacion financiera", "epja_educacion_financiera.txt")),
+    ("epja_emprendimiento", ("Emprendimiento y Empleabilidad", "emprendimiento y empleabilidad", "epja_emprendimiento.txt")),
 ])
 for _clave, _archivo in (("lenguaje", "epja_lenguaje.txt"), ("matematica", "epja_matematica.txt"),
                          ("ciencias", "epja_ciencias.txt"), ("historia", "epja_estudios_sociales.txt"),
-                         ("ingles", "epja_ingles.txt")):
+                         ("ingles", "epja_ingles.txt"), ("ciudadania", "epja_ciudadania.txt")):
     COMPLEMENTARIOS.setdefault(_clave, []).append(_archivo)
 COMPLEMENTARIOS.update({clave: [archivo] for clave, (_, _, archivo) in MODULOS_EPJA.items()})
 ARCHIVO_ELECTIVOS = "electivos.txt"  # plan diferenciado Científico-Humanista (III y IV medio)
@@ -100,7 +109,7 @@ def _grado_epja(t):
         return None
     if tipo == "basico":
         return 20 + min(num, 3)
-    return 23 + min(num, 2)  # Media TP de adultos tiene 3 niveles: el 3° (IV medio) se planifica con el 2°
+    return 23 + min(num, 3)  # el 3er nivel medio existe solo en TP con formación en especialidades
 
 
 def grado_desde_texto(texto):
@@ -164,8 +173,11 @@ def electivos():
 def clave_asignatura(nombre, tipo=None):
     """Asignatura del establecimiento → clave del currículum."""
     n = _sin_tildes(nombre)
-    for clave, (_, patron, _) in list(NUCLEOS.items()) + list(MODULOS_EPJA.items()):
+    for clave, (_, patron, _) in NUCLEOS.items():
         if patron in n:
+            return clave
+    for clave, (_, patron, _) in MODULOS_EPJA.items():  # nombre exacto (p. ej. no confundir con el electivo
+        if n.strip() == patron:                         # «Pensamiento Computacional y Programación»)
             return clave
     if n.startswith("estudios sociales"):
         return "historia"
@@ -260,6 +272,8 @@ def oas_para(ac, anteriores=False):
     clave = clave_asignatura(ac.asignatura.nombre, ac.asignatura.tipo)
     disponibles = ObjetivoAprendizaje.disponibles()
     filtro_grado = Q(grado=0)
+    if grado == 26:
+        grado = 25  # el 3er nivel medio TP usa los OA de formación general e instrumental del 2° nivel
     if grado is not None and es_grado_epja(grado):
         filtro_grado |= Q(grado__gte=min(GRADOS_EPJA), grado__lte=grado) if anteriores else Q(grado=grado)
     elif grado is not None:
