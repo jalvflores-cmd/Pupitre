@@ -10,7 +10,7 @@
     <div class="row g-3">
       {% for f in form %}{% if f.name|slice:":5" != "perm_" %}
       <div class="{% if f.name == 'modulos' or f.name == 'establecimientos' %}col-12{% else %}col-md-6{% endif %}">
-        {% if f.name == "activo" or f.name == "es_slep" %}<div class="form-check mt-md-4">{{ f }} <label class="form-check-label" for="{{ f.id_for_label }}">{% if f.name == "es_slep" %}{{ f.label|capfirst }}{% elif es_sostenedor %}Sostenedor activo (sus usuarios pueden ingresar){% else %}Establecimiento activo (sus usuarios pueden ingresar){% endif %}</label></div>
+        {% if f.name == "activo" or f.name == "es_slep" or f.name == "epja" %}<div class="form-check mt-md-4">{{ f }} <label class="form-check-label" for="{{ f.id_for_label }}">{% if f.name == "es_slep" or f.name == "epja" %}{{ f.label|capfirst }}{% elif es_sostenedor %}Sostenedor activo (sus usuarios pueden ingresar){% else %}Establecimiento activo (sus usuarios pueden ingresar){% endif %}</label></div>
         {% elif f.name == "modulos" or f.name == "establecimientos" %}<label class="form-label">{{ f.label }}</label>
           <div class="d-flex flex-wrap gap-3">{% for c in f %}<div class="form-check">{{ c.tag }} <label class="form-check-label" for="{{ c.id_for_label }}">{{ c.choice_label }}</label></div>{% endfor %}</div>
         {% else %}<label class="form-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}{% if f.field.required %} *{% endif %}</label>{{ f }}{% endif %}
