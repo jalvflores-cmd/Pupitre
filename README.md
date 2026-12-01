@@ -65,7 +65,7 @@ El generador de horarios ubica cada asignatura una vez para toda la sala.
 
 ### Enlaces de demostración por tipo de establecimiento
 
-Con `MODO_DEMO=true`, cada enlace muestra un solo establecimiento y deja entrar con sus cargos sin contraseña
+Con `MODO_DEMO=true`, `/demo/` es una página pública con todos los tipos y sus funciones destacadas, y cada enlace muestra un solo establecimiento y deja entrar con sus cargos sin contraseña
 (sin superadministrador ni otros establecimientos; no se puede cambiar la contraseña ni entrar a `/admin/`):
 `/demo/basica/`, `/demo/rural/`, `/demo/unidocente/`, `/demo/cientifico-humanista/`, `/demo/tecnico-profesional/`,
 `/demo/polivalente/`, `/demo/epja/` y `/demo/sostenedor/` (red de establecimientos). El catálogo está en

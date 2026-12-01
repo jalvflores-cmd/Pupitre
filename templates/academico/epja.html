@@ -3,7 +3,7 @@
 {% block contenido %}
 <div class="p-encabezado">
   <div><h3>Educación de Personas Jóvenes y Adultas (EPJA)</h3>
-    <div class="sub">Módulo opcional para establecimientos que imparten EPJA. Lo activa la Dirección; una vez activo, los cursos EPJA usan el libro de clases digital con sus módulos y la herramienta de planificación ofrece los OA de cada nivel EPJA.</div></div>
+    <div class="sub">Módulo opcional para establecimientos que imparten EPJA. Solo el administrador del establecimiento y el superadministrador ven esta página y lo activan; una vez activo, los cursos EPJA usan el libro de clases digital con sus módulos y la herramienta de planificación ofrece los OA de cada nivel EPJA.</div></div>
   {% if puede_activar %}
   <form method="post">{% csrf_token %}
     {% if est.epja %}
@@ -19,7 +19,7 @@
 
 <div class="alert {% if est.epja %}alert-success{% else %}alert-secondary{% endif %} d-flex gap-2 align-items-start">
   <i class="bi {% if est.epja %}bi-check-circle{% else %}bi-info-circle{% endif %} fs-5"></i>
-  <div>{% if est.epja %}<b>EPJA activo en {{ est.nombre }}.</b> Los cursos EPJA aparecen en el libro de clases, en Cursos y notas y en los informes; sus OA, en Currículum (OA).{% else %}<b>EPJA no está activo en {{ est.nombre }}.</b> {% if puede_activar %}Actívelo si el establecimiento imparte educación para jóvenes y adultos.{% else %}Solo la Dirección puede activarlo.{% endif %}{% endif %}
+  <div>{% if est.epja %}<b>EPJA activo en {{ est.nombre }}.</b> Los cursos EPJA aparecen en el libro de clases, en Cursos y notas y en los informes; sus OA, en Currículum (OA).{% else %}<b>EPJA no está activo en {{ est.nombre }}.</b> {% if puede_activar %}Actívelo si el establecimiento imparte educación para jóvenes y adultos.{% else %}Solo el administrador del establecimiento o el superadministrador pueden activarlo.{% endif %}{% endif %}
   <div class="small text-muted mt-1">Tiempo escolar EPJA: 36 semanas de clases (Ord. DEG N° 4369 de 2026), organizadas según el calendario escolar nacional o regional. Marco curricular: {{ decreto }}, en implementación gradual.</div></div>
 </div>
 

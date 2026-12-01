@@ -36,7 +36,7 @@ class EstablecimientoForm(BootstrapMixin, forms.ModelForm):
     class Meta:
         model = Establecimiento
         fields = ["nombre", "sostenedor", "rbd", "oferta", "comuna", "region", "director", "jefe_utp", "activo",
-                  "modulos"]
+                  "modulos", "epja"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

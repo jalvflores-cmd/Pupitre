@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}Demostraciones{% endblock %}
+{% block contenido %}
+<h4 class="mb-1">Demostraciones de Pupitre</h4>
+<p class="text-muted">Elija un tipo de establecimiento para recorrer la plataforma con datos ficticios.</p>
+{% include "academico/_demo_tarjetas.html" %}
+{% endblock %}
+{% block publico %}
+<div class="p-vitrina">
+  <header class="p-vitrina-cab">
+    <img src="{% static 'pupitre/emblema.svg' %}" alt="">
+    <div>
+      <h1>Pupitre</h1>
+      <p>Gestión curricular para establecimientos educacionales: libro de clases digital, notas, informes, currículum con OA actualizados, convivencia escolar y más.</p>
+    </div>
+  </header>
+  <main class="p-vitrina-cuerpo">
+    <h2 class="h4 mb-1">Elija un tipo de establecimiento</h2>
+    <p class="text-muted mb-4">Cada demostración muestra un establecimiento con datos ficticios. Puede entrar con distintos cargos (director, UTP, docentes y otros) sin contraseña.</p>
+    {% include "academico/_demo_tarjetas.html" %}
+    <p class="text-muted small mt-5 mb-0">Propiedad de Javier Álvarez Flores.</p>
+  </main>
+</div>
+{% endblock %}
