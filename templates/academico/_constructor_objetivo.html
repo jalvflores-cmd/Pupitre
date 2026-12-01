@@ -1,0 +1,187 @@
+{# Constructor de objetivo de clase con la rúbrica de la Evaluación Docente. Se abre con un botón .btn-constructor-objetivo #}
+{# data-url: endpoint del curso-asignatura · data-destino: id del textarea del objetivo · data-oas: name de los checkbox de OA #}
+<div class="modal fade" id="modalObjetivo" tabindex="-1" aria-labelledby="modalObjetivoTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title" id="modalObjetivoTitulo"><i class="bi bi-bullseye text-primary"></i> Constructor de objetivo de clase</h5>
+          <div class="small text-muted">Parte del OA del Ministerio y sigue la rúbrica «Formulación de objetivos de aprendizaje» de la Evaluación Docente (Portafolio 2026).</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-4">
+          <div class="col-lg-7">
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="co-oa">OA de base (currículum nacional)</label>
+              <select class="form-select form-select-sm" id="co-oa"></select>
+              <div class="form-text" id="co-oa-texto"></div>
+              <div class="form-text text-muted d-none" id="co-sin-oa">No hay OA para elegir: escriba la habilidad y el contenido, y Pupitre revisará el objetivo igual.</div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="co-habilidad">1. Habilidad <span class="fw-normal text-muted small">(qué hacen los estudiantes; verbo en infinitivo)</span></label>
+              <div id="co-habilidades" class="d-flex flex-wrap gap-1 mb-1"></div>
+              <input class="form-control form-control-sm" id="co-habilidad" placeholder="Ej.: explicar, resolver, comparar">
+              <div class="form-text" id="co-nivel-oa"></div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="co-contenido">2. Conocimiento <span class="fw-normal text-muted small">(qué se aprende hoy; puede ser solo una parte del OA)</span></label>
+              <div id="co-contenidos" class="d-flex flex-wrap gap-1 mb-1"></div>
+              <textarea class="form-control form-control-sm" id="co-contenido" rows="2" placeholder="Ej.: las causas de la Independencia de Chile"></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="co-condicion">3. Condición o contexto <span class="fw-normal text-muted small">(opcional)</span></label>
+              <div id="co-condiciones" class="d-flex flex-wrap gap-1 mb-1"></div>
+              <input class="form-control form-control-sm" id="co-condicion" placeholder="Ej.: a partir de fuentes escritas · en problemas de la vida diaria · usando material concreto">
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold" for="co-actitud">4. Actitud <span class="fw-normal text-muted small">(opcional; integra el nivel Destacado)</span></label>
+              <div id="co-actitudes" class="d-flex flex-wrap gap-1 mb-1"></div>
+              <input class="form-control form-control-sm" id="co-actitud" placeholder="Ej.: respetando las opiniones de los demás">
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="border rounded-3 p-3 bg-light mb-3">
+              <div class="small text-uppercase text-muted fw-semibold mb-1">Objetivo de la clase</div>
+              <textarea class="form-control mb-2" id="co-objetivo" rows="3" placeholder="Se arma con los pasos 1 a 4. También puede escribirlo o pegarlo aquí para revisarlo."></textarea>
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="small">Nivel estimado:</span><span class="badge" id="co-nivel">—</span>
+              </div>
+              <div class="small text-muted" id="co-descriptor"></div>
+            </div>
+            <div class="small fw-semibold mb-1">Revisión con la rúbrica</div>
+            <ul class="list-unstyled small mb-2" id="co-criterios"></ul>
+            <div class="small text-muted mb-1" id="co-aviso"></div>
+            <div class="small text-warning-emphasis" id="co-error-conceptual"></div>
+            <div id="co-error" class="text-danger small"></div>
+          </div>
+        </div>
+        <details class="mt-3 small">
+          <summary class="fw-semibold">¿En qué se basa? Rúbrica y fuentes oficiales</summary>
+          <p class="mt-2 mb-1">Indicador <b>«Formulación de objetivos de aprendizaje»</b> (Portafolio, Módulo 1, Tarea 1). Niveles de desempeño:</p>
+          <ul class="mb-2">{% for nombre, texto in rubrica.niveles %}<li><b>{{ nombre }}:</b> {{ texto }}</li>{% endfor %}</ul>
+          <p class="mb-1">No dan cuenta del aprendizaje los objetivos redactados como tarea del docente, los que acumulan demasiadas habilidades o conocimientos y los que solo describen la actividad (nota 1 del indicador). Los objetivos solo actitudinales deben decir con claridad la actitud y respecto de qué.</p>
+          <p class="mb-1">Los criterios marcados <span class="badge bg-secondary-subtle text-secondary-emphasis">criterio de Pupitre</span> (coherencia con el OA por palabras y nivel de Bloom, y si es lograble en el tiempo de la clase) son una ayuda propia y no textos de la rúbrica. Las actitudes sugeridas son una síntesis de las Bases Curriculares.</p>
+          <ul class="mb-0">{% for f in rubrica.fuentes %}<li><a href="{{ f.url }}" target="_blank" rel="noopener">{{ f.titulo }}</a>. {{ f.detalle }}</li>{% endfor %}</ul>
+        </details>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="co-usar"><i class="bi bi-check2"></i> Usar este objetivo</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var modalEl = document.getElementById('modalObjetivo'); if (!modalEl) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var estado = {url: '', destino: '', bloques: null, editado: false}, temporizador = null;
+  var COLORES = {insatisfactorio: 'bg-danger', basico: 'bg-warning text-dark', competente: 'bg-success', destacado: 'bg-primary'};
+
+  function chip(cont, texto, titulo, alClic, marcado) {
+    var b = document.createElement('button'); b.type = 'button';
+    b.className = 'btn btn-sm ' + (marcado ? 'btn-primary' : 'btn-outline-secondary') + ' py-0';
+    b.textContent = texto; if (titulo) b.title = titulo;
+    b.addEventListener('click', alClic); cont.appendChild(b);
+  }
+  function params(extra) {
+    var p = new URLSearchParams({habilidad: $('co-habilidad').value, contenido: $('co-contenido').value,
+      condicion: $('co-condicion').value, actitud: $('co-actitud').value, bloques: estado.bloques ? (estado.bloques.value || 2) : 2});
+    if ($('co-oa').value) p.set('oa', $('co-oa').value);
+    if (estado.editado && $('co-objetivo').value.trim()) p.set('objetivo', $('co-objetivo').value);
+    Object.keys(extra || {}).forEach(function (k) { p.set(k, extra[k]); });
+    return p;
+  }
+  function pintarRevision(r) {
+    var ul = $('co-criterios'); ul.innerHTML = '';
+    if (!r) { $('co-nivel').textContent = '—'; $('co-nivel').className = 'badge bg-secondary'; $('co-descriptor').textContent = ''; $('co-aviso').textContent = ''; $('co-error-conceptual').textContent = ''; return; }
+    r.criterios.forEach(function (c) {
+      var li = document.createElement('li'); li.className = 'mb-2 d-flex gap-2';
+      var ic = document.createElement('i');
+      ic.className = 'bi ' + (c.ok ? 'bi-check-circle-fill text-success' : c.aviso ? 'bi-exclamation-circle-fill text-warning' : 'bi-x-circle-fill text-danger');
+      var d = document.createElement('div');
+      var t = document.createElement('div'); t.className = 'fw-semibold'; t.textContent = c.titulo;
+      if (c.inferido) { var s = document.createElement('span'); s.className = 'badge bg-secondary-subtle text-secondary-emphasis ms-1 fw-normal'; s.textContent = 'criterio de Pupitre'; t.appendChild(s); }
+      var x = document.createElement('div'); x.textContent = c.detalle;
+      var f = document.createElement('div'); f.className = 'text-muted'; f.style.fontSize = '.75rem'; f.textContent = 'Fuente: ' + c.fuente;
+      d.append(t, x, f); li.append(ic, d); ul.appendChild(li);
+    });
+    $('co-nivel').textContent = r.nivel_nombre; $('co-nivel').className = 'badge ' + COLORES[r.nivel];
+    $('co-descriptor').textContent = r.descriptor; $('co-aviso').textContent = r.aviso;
+    $('co-error-conceptual').textContent = r.nota_error_conceptual;
+  }
+  function pintarSugerencias(s) {
+    var h = $('co-habilidades'), c = $('co-contenidos'), a = $('co-actitudes'), k = $('co-condiciones');
+    h.innerHTML = ''; c.innerHTML = ''; a.innerHTML = ''; k.innerHTML = '';
+    if (!s) { $('co-nivel-oa').textContent = ''; return; }
+    s.habilidades.forEach(function (x) {
+      chip(h, x.verbo + (x.del_oa ? ' (del OA)' : ''), 'Nivel: ' + x.nivel_nombre, function () { $('co-habilidad').value = x.verbo; estado.editado = false; pedir(); }, x.del_oa);
+    });
+    $('co-nivel-oa').textContent = 'El OA está en el nivel «' + s.nivel_oa_nombre + '». Se sugieren verbos de ese nivel y del anterior, como paso hacia el OA.';
+    s.contenidos.forEach(function (x, i) {
+      chip(c, x.length > 70 ? x.slice(0, 68) + '…' : x, x, function () { $('co-contenido').value = x; estado.editado = false; pedir(); }, false);
+    });
+    s.condiciones.forEach(function (x) { chip(k, x.length > 70 ? x.slice(0, 68) + '…' : x, x, function () { $('co-condicion').value = x; estado.editado = false; pedir(); }, false); });
+    s.actitudes.forEach(function (x) { chip(a, x, '', function () { $('co-actitud').value = x; estado.editado = false; pedir(); }, false); });
+  }
+  function pedir(inicial) {
+    $('co-error').textContent = '';
+    fetch(estado.url + '?' + params().toString()).then(function (r) { return r.json(); }).then(function (p) {
+      if (p.error) { $('co-error').textContent = p.error; return; }
+      if (inicial) {
+        pintarSugerencias(p.sugerencias);
+        $('co-oa-texto').textContent = p.oa || '';
+        if (p.sugerencias && !$('co-habilidad').value) {
+          $('co-habilidad').value = p.sugerencias.verbo_oa || '';
+          $('co-contenido').value = p.sugerencias.contenido_sugerido || '';
+          return pedir(false);
+        }
+      }
+      if (!estado.editado) $('co-objetivo').value = p.objetivo || '';
+      pintarRevision(p.revision);
+    }).catch(function () { $('co-error').textContent = 'No se pudo revisar el objetivo.'; });
+  }
+  function luego() { clearTimeout(temporizador); temporizador = setTimeout(function () { pedir(false); }, 350); }
+  ['co-habilidad', 'co-contenido', 'co-condicion', 'co-actitud'].forEach(function (id) {
+    $(id).addEventListener('input', function () { estado.editado = false; luego(); });
+  });
+  $('co-objetivo').addEventListener('input', function () { estado.editado = true; luego(); });
+  $('co-oa').addEventListener('change', function () {
+    ['co-habilidad', 'co-contenido'].forEach(function (id) { $(id).value = ''; }); estado.editado = false; pedir(true);
+  });
+  document.querySelectorAll('.btn-constructor-objetivo').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      estado.oas = btn.dataset.oas; estado.url = btn.dataset.url; estado.destino = btn.dataset.destino; estado.bloques = document.getElementById(btn.dataset.bloques || 'id_bloques');
+      var sel = $('co-oa'); sel.innerHTML = '';
+      var cajas = Array.prototype.slice.call(document.querySelectorAll('input[name="' + btn.dataset.oas + '"]'));
+      cajas.sort(function (a, b) { return (b.checked ? 1 : 0) - (a.checked ? 1 : 0); });
+      cajas.forEach(function (c) {
+        var lbl = document.querySelector('label[for="' + c.id + '"]');
+        var o = document.createElement('option'); o.value = c.value;
+        o.textContent = (lbl ? lbl.textContent : c.value).replace(/\s+/g, ' ').trim().slice(0, 160); sel.appendChild(o);
+      });
+      var vacia = document.createElement('option'); vacia.value = ''; vacia.textContent = 'Sin OA (escribir libremente)'; sel.appendChild(vacia);
+      $('co-sin-oa').classList.toggle('d-none', cajas.length > 0);
+      ['co-habilidad', 'co-contenido', 'co-condicion', 'co-actitud'].forEach(function (id) { $(id).value = ''; });
+      var destino = document.getElementById(estado.destino);
+      var actual = destino ? destino.value.trim() : '';
+      $('co-objetivo').value = actual; estado.editado = !!actual;  // si ya hay objetivo escrito, primero se revisa ese
+      pintarRevision(null); pintarSugerencias(null); $('co-oa-texto').textContent = '';
+      pedir(true);
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    });
+  });
+  $('co-usar').addEventListener('click', function () {
+    var destino = document.getElementById(estado.destino), v = $('co-objetivo').value.trim();
+    if (!destino || !v) { $('co-error').textContent = 'Primero arme o escriba el objetivo.'; return; }
+    if ($('co-oa').value) {  // deja marcado el OA de base en la planificación
+      var c = document.querySelector('input[name="' + estado.oas + '"][value="' + $('co-oa').value + '"]'); if (c) c.checked = true;
+    }
+    destino.value = v;
+    bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+    destino.scrollIntoView({behavior: 'smooth', block: 'center'});
+  });
+})();
+</script>

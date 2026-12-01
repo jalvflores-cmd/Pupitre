@@ -23,7 +23,7 @@ from django.views.decorators.http import require_POST
 
 from django.http import JsonResponse
 
-from . import curriculo, recursos3d
+from . import curriculo, objetivo_clase, recursos3d
 from .forms import ClaseForm, ObjetivoForm, VisadoForm
 from .models import (
     GRADOS_CURRICULUM, AsignaturaCurso, Establecimiento, AsistenciaClase, Clase, Curso, Estudiante, Evaluacion, ObjetivoAprendizaje,
@@ -228,6 +228,7 @@ def clase_form(request, ac_pk=None, pk=None):
         "marcados": marcados, "es_parvularia": grado_actual == curriculo.GRADO_PARVULARIA,
         "grado_txt": dict(GRADOS_CURRICULUM).get(curriculo.grado_de_curso(ac.curso), ""),
         "titulo": f"{'Editar' if pk else 'Planificar'} clase – {ac.asignatura} · {ac.curso.nombre_corto}",
+        "rubrica": objetivo_clase.contexto_rubrica(),
     })
 
 
@@ -451,6 +452,34 @@ def asistente_clase(request, ac_pk):
         propuesta["recursos"] = "; ".join(filter(None, [propuesta.get("recursos", "")] + [
             f"Animación 3D «{r['titulo']}» (Pupitre)" for r in recursos]))[:250]
     return JsonResponse(propuesta)
+
+
+@login_required
+def constructor_objetivo(request, ac_pk):
+    """Constructor del objetivo de la clase desde el OA, con la rúbrica de la Evaluación Docente (JSON, sin IA)."""
+    ac = get_object_or_404(AsignaturaCurso.objects.select_related("curso__nivel", "asignatura"), pk=ac_pk)
+    exigir(puede_ver_asignatura_curso(request.user, ac))
+    g = request.GET
+    oa_texto = ""
+    if g.get("oa"):
+        oa = get_object_or_404(curriculo.oas_para(ac, anteriores=True), pk=g["oa"])
+        oa_texto = f"OA {oa.numero}: {oa.texto}"
+    try:
+        bloques = max(1, min(6, int(g.get("bloques") or 2)))
+    except ValueError:
+        bloques = 2
+    es_parvularia = curriculo.grado_de_curso(ac.curso) == curriculo.GRADO_PARVULARIA
+    clave = curriculo.clave_asignatura(ac.asignatura.nombre, ac.asignatura.tipo)
+    respuesta = {"oa": oa_texto}
+    if oa_texto:
+        respuesta["sugerencias"] = objetivo_clase.sugerencias(oa_texto, clave, es_parvularia)
+    construido = objetivo_clase.construir(g.get("habilidad", "")[:60], g.get("contenido", "")[:600],
+                                          g.get("condicion", "")[:300], g.get("actitud", "")[:200])
+    objetivo = (g.get("objetivo") or construido or "").strip()[:2000]
+    respuesta["objetivo"] = construido or objetivo
+    if objetivo:
+        respuesta["revision"] = objetivo_clase.revisar(objetivo, oa_texto, bloques)
+    return JsonResponse(respuesta)
 
 
 @login_required

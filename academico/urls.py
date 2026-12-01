@@ -91,6 +91,7 @@ urlpatterns = [
     path("notas/<int:ac_pk>/clases/nueva/", libro.clase_form, name="clase_crear"),
     path("notas/<int:ac_pk>/clases/leccionario.pdf", libro.leccionario_pdf, name="leccionario_pdf"),
     path("notas/<int:ac_pk>/asistente/", libro.asistente_clase, name="asistente_clase"),
+    path("notas/<int:ac_pk>/objetivo/", libro.constructor_objetivo, name="constructor_objetivo"),
     path("notas/<int:ac_pk>/evaluacion-unidad/", libro.evaluacion_unidad, name="evaluacion_unidad"),
     path("curriculum/", libro.curriculum, name="curriculum"),
     path("epja/", epja.panel, name="epja"),
