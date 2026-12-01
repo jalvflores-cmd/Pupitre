@@ -3115,3 +3115,75 @@ class VitrinaDemoTests(TestCase):
             self.assertNotIn(reverse("plataforma"), html)
         with self.settings(MODO_DEMO=False):
             self.assertEqual(self.client.get(reverse("demo_vitrina")).status_code, 404)
+
+
+class HorasPIETests(BaseDatos):
+    """Horas de los profesionales PIE por curso según el Decreto 170/2009 (arts. 86 b, 87, 89 y 94)."""
+
+    def setUp(self):
+        from .models import ApoyoPIE, Estudiante as E, Funcionario
+        self.ApoyoPIE = ApoyoPIE
+        self.pie_user = User.objects.create_user("coord-pie", password="x")
+        Perfil.objects.create(usuario=self.pie_user, rol=Perfil.Rol.PIE)
+        E.objects.filter(pk=self.est.pk).update(pie="TRANSITORIA", pie_diagnostico="TEL mixto", en_pie=True)
+        # diagnóstico sin pertenecer al PIE: no suma a las horas exigidas
+        E.objects.filter(pk=self.est_b.pk).update(pie="PERMANENTE", pie_diagnostico="TEA", en_pie=False)
+        self.dif = Funcionario.objects.create(rut="15.555.555-5", nombres="Vero", apellido_paterno="Díaz",
+                                              cargo="DOCENTE", titulo="Profesora de Educación Diferencial",
+                                              horas_contrato=44)
+        self.jefe = Funcionario.objects.create(rut="16.666.666-6", nombres="Jorge", apellido_paterno="Reyes",
+                                               cargo="DOCENTE", horas_contrato=38, usuario=self.profe_len)
+
+    def _fila(self, jec=True):
+        from .pie_horas import calcular
+        filas = calcular(2026, jec)
+        self.assertEqual(len(filas), 1)  # el curso B solo tiene un diagnóstico fuera del PIE
+        return filas[0]
+
+    def test_minimos_con_y_sin_jec(self):
+        f = self._fila(jec=True)
+        self.assertEqual((f["req_total"], f["req_aula"], f["grupos"]), (10, 8, 1))
+        self.assertEqual(f["tel"], 1)
+        self.assertFalse(f["ok"])
+        f = self._fila(jec=False)
+        self.assertEqual((f["req_total"], f["req_aula"]), (7, 6))
+
+    def test_cumple_con_horas_suficientes(self):
+        A = self.ApoyoPIE
+        A.objects.create(curso=self.curso, funcionario=self.dif, funcion="DIFERENCIAL", horas_aula=8,
+                         horas_fuera=2, horas_colaborativo=1, horas_otras=1)  # 6 + 2 + 1 + 1 = 10 cronológicas
+        A.objects.create(curso=self.curso, funcionario=self.jefe, funcion="REGULAR", horas_colaborativo=3)
+        f = self._fila()
+        self.assertEqual(f["total"], Decimal("10.0"))
+        self.assertTrue(any("TEL" in t for _, t in f["alertas"]))  # falta fonoaudiólogo(a)
+        A.objects.create(curso=self.curso, funcionario=self.dif, funcion="FONOAUDIOLOGO", horas_fuera=1)
+        self.assertTrue(self._fila()["ok"])
+
+    def test_cupos_y_grupos(self):
+        from .models import Estudiante as E
+        for i in range(6):
+            E.objects.create(rut=f"2{i}.000.000-{i}", nombres="X", apellido_paterno=f"Y{i}", curso=self.curso,
+                             pie="PERMANENTE" if i < 3 else "TRANSITORIA", en_pie=True)
+        f = self._fila()
+        self.assertEqual(f["estudiantes"], 7)
+        self.assertEqual((f["grupos"], f["req_total"]), (2, 20))
+        self.assertTrue(any("permanentes" in t for _, t in f["alertas"]))
+
+    def test_vista_y_dotacion(self):
+        self.client.force_login(self.pie_user)
+        r = self.client.post(reverse("pie_horas") + "?anio=2026", {
+            "curso": self.curso.pk, "funcionario": self.dif.pk, "funcion": "DIFERENCIAL", "horas_aula": "8",
+            "horas_fuera": "2", "horas_colaborativo": "1", "horas_otras": "1"})
+        self.assertEqual(r.status_code, 302)
+        r = self.client.get(reverse("pie_horas") + "?anio=2026")
+        self.assertContains(r, "Díaz")
+        self.assertContains(r, "Decreto Supremo 170/2009")
+        from .personal import dotacion
+        from .models import Establecimiento
+        d = dotacion(Establecimiento.actual(), 2026)
+        fila = next(x for x in d["filas"] if x["f"].pk == self.dif.pk)
+        self.assertEqual(fila["pie"], Decimal("10.7"))  # 8 pedagógicas + 2 cronológicas = 8 + 2,67
+        self.assertNotEqual(fila["estado"], "sin_carga")
+        # un profesor(a) no puede asignar horas PIE
+        self.client.force_login(self.profe_mat)
+        self.assertEqual(self.client.get(reverse("pie_horas")).status_code, 403)

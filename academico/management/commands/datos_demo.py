@@ -219,6 +219,7 @@ class Command(BaseCommand):
                 est.pie_apoyos = ("Apoyo en aula de recursos 3 horas semanales y co-docencia en Lenguaje."
                                   if est.en_pie else "")
                 est.save(update_fields=["pie", "pie_diagnostico", "en_pie", "pie_fecha_ingreso", "pie_apoyos"])
+        self.demo_horas_pie(anio)
         # Solo estudiantes ficticios de la demo (RUT 21.xxx.xxx); nunca se inventa el credo de estudiantes reales
         for est in Estudiante.objects.filter(religion="", rut__regex=r"^21[0-9]{6}-[0-9K]$"):
             est.religion = random.choices([Religion.CATOLICA, Religion.EVANGELICA, Religion.NO_OPTA], [65, 25, 10])[0]
@@ -243,6 +244,32 @@ class Command(BaseCommand):
         self.corregir_director()
         self.demo_convivencia(anio)
 
+
+    def demo_horas_pie(self, anio):
+        """Horas de los profesionales PIE (Decreto 170) en los cursos de la demo con estudiantes en el programa."""
+        from academico.models import ApoyoPIE
+        if ApoyoPIE.objects.exists():
+            return
+        coord = User.objects.filter(username="coord.pie").first()
+        dif = Funcionario.objects.filter(usuario=coord).first() if coord else None
+        dif = dif or Funcionario.objects.get_or_create(rut=f"{20_111_222}-{calcular_dv(20_111_222)}", defaults={
+            "usuario": coord, "nombres": "Verónica", "apellido_paterno": "Henríquez", "apellido_materno": "Lagos",
+            "cargo": "DOCENTE", "titulo": "Profesora de Educación Diferencial", "mencion": "Trastornos del aprendizaje",
+            "tipo_contrato": "TITULAR", "horas_contrato": 44})[0]
+        fono, _ = Funcionario.objects.get_or_create(rut=f"{20_333_444}-{calcular_dv(20_333_444)}", defaults={
+            "nombres": "Ignacio", "apellido_paterno": "Fuentes", "apellido_materno": "Mora", "cargo": "ASISTENTE",
+            "titulo": "Fonoaudiólogo", "tipo_contrato": "CONTRATA", "horas_contrato": 22})
+        cursos = Curso.objects.filter(anio=anio, estudiantes__en_pie=True).distinct().order_by("nivel__orden")
+        for i, curso in enumerate(cursos):
+            completo = i % 2 == 0  # un curso queda corto en horas para que se vea la alerta
+            ApoyoPIE.objects.create(curso=curso, funcionario=dif, funcion="DIFERENCIAL",
+                                    horas_aula=8 if completo else 6, horas_fuera=2, horas_colaborativo=1,
+                                    horas_otras=1, observaciones="Co-enseñanza en Lenguaje y Matemática.")
+            if curso.profesor_jefe and (jefe := Funcionario.objects.filter(usuario=curso.profesor_jefe).first()):
+                ApoyoPIE.objects.create(curso=curso, funcionario=jefe, funcion="REGULAR", horas_colaborativo=3)
+            if curso.estudiantes.filter(en_pie=True, pie_diagnostico__icontains="lenguaje").exists():
+                ApoyoPIE.objects.create(curso=curso, funcionario=fono, funcion="FONOAUDIOLOGO", horas_fuera=2,
+                                        observaciones="Sesiones de 30 min en grupos de hasta 3 (art. 88).")
 
     def demo_parvularia(self, anio, educadora):
         """Prekínder (NT1) y Kínder (NT2) con los núcleos de las Bases Curriculares. Solo crea lo que falta."""

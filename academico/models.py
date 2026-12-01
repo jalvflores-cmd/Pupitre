@@ -1108,6 +1108,74 @@ class InformeAvancePIE(models.Model):
         return f"Informe de avance PIE {self.get_periodo_display()} {self.anio} – {self.estudiante}"
 
 
+class ApoyoPIE(models.Model):
+    """Horas semanales de un(a) profesional en un curso con PIE (Decreto 170/2009, arts. 86 b, 87, 88 y 89).
+
+    Sigue los tres usos del tiempo que pide el art. 89: a) apoyo en la sala de clases regular (co-enseñanza),
+    b) planificación y evaluación con los profesores de educación regular (trabajo colaborativo) y c) trabajo con
+    el estudiante individual o en grupos pequeños, con la familia, otros profesionales y el equipo directivo.
+    El cálculo de lo exigido por curso está en academico/pie_horas.py.
+    """
+    objects = PorEstablecimientoManager.por("curso__establecimiento")
+    todos = models.Manager()
+
+    class Funcion(models.TextChoices):
+        DIFERENCIAL = "DIFERENCIAL", "Profesor(a) de educación diferencial / especial"
+        PSICOPEDAGOGO = "PSICOPEDAGOGO", "Psicopedagogo(a)"
+        FONOAUDIOLOGO = "FONOAUDIOLOGO", "Fonoaudiólogo(a)"
+        PSICOLOGO = "PSICOLOGO", "Psicólogo(a)"
+        TERAPEUTA = "TERAPEUTA", "Terapeuta ocupacional"
+        KINESIOLOGO = "KINESIOLOGO", "Kinesiólogo(a)"
+        INTERPRETE = "INTERPRETE", "Intérprete de lengua de señas / asesor(a) sordo(a)"
+        ASISTENTE = "ASISTENTE", "Técnico o asistente de aula PIE"
+        REGULAR = "REGULAR", "Profesor(a) de aula regular (trabajo colaborativo)"
+
+    curso = models.ForeignKey(Curso, on_delete=models.CASCADE, related_name="apoyos_pie")
+    funcionario = models.ForeignKey(Funcionario, on_delete=models.CASCADE, related_name="apoyos_pie",
+                                    verbose_name="profesional")
+    funcion = models.CharField("función en el curso", max_length=15, choices=Funcion.choices,
+                               default=Funcion.DIFERENCIAL)
+    horas_aula = models.DecimalField(
+        "apoyo en el aula regular (horas pedagógicas)", max_digits=4, decimal_places=1, default=0,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("44"))],
+        help_text="Co-enseñanza en la sala de clases regular (art. 89 a). Mínimo del curso: 8 horas pedagógicas "
+                  "con JEC y 6 sin JEC.")
+    horas_fuera = models.DecimalField(
+        "apoyo fuera del aula (horas cronológicas)", max_digits=4, decimal_places=1, default=0,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("44"))],
+        help_text="Trabajo con el estudiante individual o en grupos pequeños, aula de recursos (art. 89 c).")
+    horas_colaborativo = models.DecimalField(
+        "trabajo colaborativo (horas cronológicas)", max_digits=4, decimal_places=1, default=0,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("44"))],
+        help_text="Planificación, evaluación y preparación de material con los profesores de aula regular "
+                  "(art. 89 b). Los profesores de aula regular tienen 3 horas por curso (art. 86 b).")
+    horas_otras = models.DecimalField(
+        "familia, otros profesionales y equipo directivo (horas cronológicas)", max_digits=4, decimal_places=1,
+        default=0, validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("44"))],
+        help_text="Art. 89 c: trabajo con la familia, con otros profesionales y con el equipo directivo.")
+    observaciones = models.CharField(max_length=200, blank=True,
+                                     help_text="Ej.: co-enseñanza en Lenguaje y Matemática; aula de recursos martes.")
+
+    class Meta:
+        verbose_name = "horas de apoyo PIE"
+        verbose_name_plural = "horas de apoyo PIE"
+        ordering = ["curso__nivel__orden", "curso__letra", "funcion"]
+        constraints = [models.UniqueConstraint(fields=["curso", "funcionario", "funcion"],
+                                               name="apoyo_pie_unico")]
+
+    def __str__(self):
+        return f"{self.funcionario} · {self.get_funcion_display()} · {self.curso}"
+
+    @property
+    def horas_aula_cronologicas(self):
+        return (self.horas_aula * Decimal(45) / Decimal(60)).quantize(Decimal("0.01"))
+
+    @property
+    def total_cronologicas(self):
+        """Tiempo semanal total en el curso, en horas cronológicas (la unidad del art. 87)."""
+        return self.horas_aula_cronologicas + self.horas_fuera + self.horas_colaborativo + self.horas_otras
+
+
 @receiver(post_save, sender=Establecimiento)
 def _nuevo_establecimiento(sender, instance, created, raw=False, **kwargs):
     """Cada establecimiento nuevo parte con las listas de protocolos y redes por defecto."""
