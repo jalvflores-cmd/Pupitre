@@ -802,6 +802,25 @@ class VariosEstablecimientosTests(TestCase):
         self.assertNotContains(r, 'value="ADMIN_SOSTENEDOR"')
         self.assertNotContains(r, 'name="perfil-0-establecimiento"')
 
+    def test_manuales_solo_para_el_superadministrador(self):
+        self.client.force_login(self.ua)  # UTP de un establecimiento
+        self.assertEqual(self.client.get(reverse("manuales")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("manual_pdf", args=["04-director"])).status_code, 403)
+        self.client.force_login(self.sa)
+        r = self.client.get(reverse("manuales"))
+        self.assertContains(r, "Superadministrador(a) · Manual completo")
+        self.assertContains(r, "Profesor(a) de EPJA")
+        self.assertContains(r, reverse("manual_pdf", args=["18-profesor-epja"]))
+        r = self.client.get(reverse("manual_pdf", args=["04-director"]))
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        self.assertTrue(b"".join(r.streaming_content).startswith(b"%PDF"))
+        r = self.client.get(reverse("manual_pdf", args=["04-director"]) + "?descargar=1")
+        self.assertIn("attachment", r["Content-Disposition"])
+        self.assertEqual(self.client.get(reverse("manual_pdf", args=["no-existe"])).status_code, 404)
+        # se ve en el menú, también trabajando dentro de un establecimiento
+        self.client.post(reverse("plataforma_entrar", args=[self.b.pk]))
+        self.assertContains(self.client.get(reverse("estudiantes")), reverse("manuales"))
+
     def test_superadministrador(self):
         self.client.force_login(self.sa)
         self.assertRedirects(self.client.get("/cursos/"), reverse("plataforma"), fetch_redirect_response=False)
