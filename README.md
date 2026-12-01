@@ -47,6 +47,15 @@ El archivo `render.yaml` crea el sitio web y su base de datos PostgreSQL en el p
 con datos ficticios y usuarios de prueba (`MODO_DEMO=true`, contraseña `demo1234`):
 `sostenedor`, `director`, `utp`, `inspector`, `convivencia`, `profe.historia`, `profe.lenguaje`, `profe.matematica`, `profe.ciencias`.
 
+### Enlaces de demostración por tipo de establecimiento
+
+Con `MODO_DEMO=true`, cada enlace muestra un solo establecimiento y deja entrar con sus cargos sin contraseña
+(sin superadministrador ni otros establecimientos; no se puede cambiar la contraseña ni entrar a `/admin/`):
+`/demo/basica/`, `/demo/rural/`, `/demo/cientifico-humanista/`, `/demo/tecnico-profesional/`,
+`/demo/polivalente/`, `/demo/epja/` y `/demo/sostenedor/` (red de establecimientos). El catálogo está en
+`academico/demo.py`. La pantalla de ingreso ya no muestra la lista de usuarios de prueba.
+Defina `SUPERADMIN_CLAVE` para que `datos_demo` deje al superadministrador con esa clave privada.
+
 Limitaciones del plan gratuito: el sitio "se duerme" tras 15 minutos sin uso (la primera visita después tarda
 cerca de un minuto) y la base de datos gratuita vence a los 30 días. Para uso real con datos de estudiantes,
 cambie a un plan pagado, ponga `MODO_DEMO=false` y cree los usuarios reales.

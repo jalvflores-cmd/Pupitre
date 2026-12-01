@@ -1,11 +1,13 @@
 from django.urls import path
 
-from . import (actividades_lectivas, apoyo, epja, informe_pie, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
+from . import (actividades_lectivas, demo, apoyo, epja, informe_pie, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
                resultados, views)
 
 urlpatterns = [
     path("", views.inicio, name="inicio"),
     path("bienvenida/", views.bienvenida, name="bienvenida"),
+    path("demo/<slug:slug>/", demo.pagina, name="demo"),
+    path("demo/<slug:slug>/entrar/", demo.entrar, name="demo_entrar"),
     path("plataforma/", plataforma.plataforma, name="plataforma"),
     path("plataforma/nuevo/", plataforma.establecimiento_form, name="plataforma_nuevo"),
     path("plataforma/<int:pk>/", plataforma.establecimiento_form, name="plataforma_editar"),

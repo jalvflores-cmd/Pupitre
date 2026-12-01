@@ -86,14 +86,15 @@
     <div class="fw-semibold">{{ user.get_full_name|default:user.username }}</div>
     <div class="rol mb-2">{{ rol_usuario }}</div>
     <div class="acciones">
-      <a href="{% url 'password_change' %}"><i class="bi bi-key"></i> Cambiar contraseña</a>
-      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button><i class="bi bi-box-arrow-left"></i> Cerrar sesión</button></form>
+      {% if not demo_slug %}<a href="{% url 'password_change' %}"><i class="bi bi-key"></i> Cambiar contraseña</a>{% endif %}
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}{% if demo_slug %}<input type="hidden" name="next" value="{% url 'demo' demo_slug %}">{% endif %}<button><i class="bi bi-box-arrow-left"></i> Cerrar sesión</button></form>
     </div>
   </div>
 </aside>
 {% endwith %}
 <div class="p-contenido">
-  {% if modo_demo %}<div class="p-demo"><i class="bi bi-info-circle"></i> Versión de prueba con datos ficticios.</div>{% endif %}
+  {% if demo_slug %}<div class="p-demo"><i class="bi bi-info-circle"></i> Demostración: {{ demo_titulo }} · datos ficticios · <a href="{% url 'demo' demo_slug %}"><i class="bi bi-arrow-left-right"></i> Cambiar de cargo</a></div>
+  {% elif modo_demo %}<div class="p-demo"><i class="bi bi-info-circle"></i> Versión de prueba con datos ficticios.</div>{% endif %}
   <div class="p-barra">
     <button class="btn btn-sm btn-outline-primary p-movil" onclick="document.getElementById('sidebar').classList.toggle('abierto')"><i class="bi bi-list"></i></button>
     <span class="fecha">{% now "l j \d\e F \d\e Y" %}</span>
