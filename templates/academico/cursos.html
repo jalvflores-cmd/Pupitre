@@ -10,6 +10,16 @@
     {% for a in anios %}<option value="{{ a }}" {% if a == anio %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></form>
   </div>
 </div>
+{% if combinados %}
+<div class="card p-3 mb-3">
+  <h6 class="mb-2"><i class="bi bi-diagram-3 text-primary"></i> Cursos combinados (multigrado)</h6>
+  <p class="small text-muted mb-2">Escuela rural: varios niveles comparten sala y profesor(a). Cada nivel conserva sus notas, OA, acta y certificado.</p>
+  {% for comb, cursos_comb in combinados %}
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-1"><b>{{ comb }}</b>{% if comb.profesor %}<span class="small text-muted">· {{ comb.profesor.get_full_name }}</span>{% endif %}
+    {% for c in cursos_comb %}<a class="btn btn-sm btn-outline-primary" href="{% url 'curso_detalle' c.pk %}">{{ c.nombre_corto }}</a>{% endfor %}</div>
+  {% endfor %}
+</div>
+{% endif %}
 {% for nivel, lista in por_nivel.items %}
   <h6 class="text-muted text-uppercase small fw-semibold mt-4 mb-2">{{ nivel }}</h6>
   <div class="row g-3">
@@ -19,6 +29,7 @@
         <div class="letra">{{ c.letra }}</div>
         <div><div class="fw-semibold">{{ c.nombre_corto }}</div>
           {% if c.modalidad %}<div class="small"><span class="badge {% if c.modalidad == 'TP' %}bg-warning-subtle text-warning-emphasis{% else %}bg-info-subtle text-info-emphasis{% endif %}">{% if c.modalidad == 'TP' %}TP · {{ c.especialidad }}{% else %}Científico-Humanista{% endif %}</span></div>{% endif %}
+          {% if c.combinado_id %}<div class="small"><span class="badge bg-primary-subtle text-primary-emphasis"><i class="bi bi-diagram-3"></i> multigrado</span></div>{% endif %}
           <div class="small text-muted"><i class="bi bi-people"></i> {{ c.n_est }} estudiantes</div>
           <div class="small text-muted"><i class="bi bi-person-badge"></i> {{ c.profesor_jefe.get_full_name|default:"Sin profesor jefe" }}</div></div>
       </a>

@@ -5,7 +5,7 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group, User
 
 from .models import (
-    Anotacion, Asignatura, AsignaturaCurso, Calificacion, Curso, Establecimiento, Estudiante, Evaluacion, Nivel,
+    Anotacion, Asignatura, AsignaturaCurso, Calificacion, Curso, CursoCombinado, Establecimiento, Estudiante, Evaluacion, Nivel,
     Comentario, Entrevista, EvaluacionPendiente, Funcionario, Perfil, RedApoyo, SolicitudCambio,
 )
 from .permisos import administra_establecimiento, es_superadmin, usuarios_establecimiento
@@ -145,9 +145,31 @@ class AsignaturaCursoInline(admin.TabularInline):
 
 @admin.register(Curso)
 class CursoAdmin(SoloGestion, admin.ModelAdmin):
-    list_display = ("__str__", "nivel", "letra", "anio", "modalidad", "especialidad", "profesor_jefe")
+    list_display = ("__str__", "nivel", "letra", "anio", "modalidad", "especialidad", "profesor_jefe", "combinado")
     list_filter = ("anio", "nivel")
     inlines = [AsignaturaCursoInline]
+
+
+class CursoDelCombinadoInline(admin.TabularInline):
+    model = Curso
+    fk_name = "combinado"
+    fields = ("nivel", "letra", "anio", "profesor_jefe")
+    readonly_fields = ("nivel", "letra", "anio", "profesor_jefe")
+    extra = 0
+    can_delete = False
+    verbose_name = "nivel del curso combinado"
+    verbose_name_plural = "Niveles que forman la sala (se agregan desde cada curso, campo «curso combinado»)"
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CursoCombinado)
+class CursoCombinadoAdmin(SoloGestion, admin.ModelAdmin):
+    """Escuelas rurales: agrupa dos o más niveles en una sala con un mismo profesor(a)."""
+    list_display = ("__str__", "anio", "profesor")
+    list_filter = ("anio",)
+    inlines = [CursoDelCombinadoInline]
 
 
 @admin.register(Asignatura)

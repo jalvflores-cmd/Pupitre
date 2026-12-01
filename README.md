@@ -47,6 +47,18 @@ El archivo `render.yaml` crea el sitio web y su base de datos PostgreSQL en el p
 con datos ficticios y usuarios de prueba (`MODO_DEMO=true`, contraseña `demo1234`):
 `sostenedor`, `director`, `utp`, `inspector`, `convivencia`, `profe.historia`, `profe.lenguaje`, `profe.matematica`, `profe.ciencias`.
 
+También se crea la **Escuela Rural Los Maitenes** (rural multigrado, datos ficticios): tres cursos combinados
+(NT1-NT2, 1°-2°-3° y 4°-5°-6° básico), cinco docentes y un profesor encargado que también hace clases. Usuarios:
+`rural.encargado` (profesor encargado, cargo Director), `rural.profesora`, `rural.parvularia`, `rural.profesor`, `rural.pie`.
+
+### Escuelas rurales multigrado (cursos combinados)
+
+Cada nivel sigue siendo un curso propio (como en SIGE): sus estudiantes tienen las notas, el acta, el certificado y
+los OA de su nivel (Decreto 67/2018). Un **curso combinado** (*Configuración › Cursos combinados*, y en cada curso el
+campo «curso combinado») agrupa los niveles que comparten sala y profesor(a). En el libro de clases se planifica una
+**clase multigrado**: actividad común, OA de cada nivel, una sola asistencia y una sola firma para toda la sala.
+El generador de horarios ubica cada asignatura una vez para toda la sala.
+
 ### Enlaces de demostración por tipo de establecimiento
 
 Con `MODO_DEMO=true`, cada enlace muestra un solo establecimiento y deja entrar con sus cargos sin contraseña

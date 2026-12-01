@@ -2677,6 +2677,90 @@ class ActividadesLectivasTests(BaseDatos):
         self.assertTrue(AnioLectivo.objects.filter(anio=2028, jec=True).exists())
 
 
+class EscuelaRuralMultigradoTests(TestCase):
+    """Escuela rural de demostración: cursos combinados, clase multigrado y horario de sala única."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from .curriculo import cargar_oficiales
+        from .demo_rural import crear_escuela_rural
+        from .models import ObjetivoAprendizaje
+
+        cargar_oficiales(ObjetivoAprendizaje)
+        cls.est = crear_escuela_rural()
+
+    def setUp(self):
+        self.client.login(username="rural.encargado", password="demo1234")
+
+    def test_estructura_normativa(self):
+        from .models import CursoCombinado, Funcionario
+        from .tenencia import en_establecimiento
+
+        self.assertTrue(self.est.rural)
+        self.assertIsNone(__import__("academico.demo_rural", fromlist=["x"]).crear_escuela_rural())  # idempotente
+        with en_establecimiento(self.est):
+            self.assertLessEqual(Funcionario.objects.filter(cargo__in=["DOCENTE", "DIRECTIVO"]).count(), 5)
+            combinados = list(CursoCombinado.objects.all())
+            self.assertEqual(len(combinados), 3)
+            self.assertTrue(any(c.cursos.count() == 3 for c in combinados))  # más de dos niveles por sala
+            # El profesor encargado (Director) también hace clases
+            encargado = User.objects.get(username="rural.encargado")
+            self.assertEqual(encargado.perfil.rol, Perfil.Rol.DIRECTOR)
+            self.assertTrue(AsignaturaCurso.objects.filter(profesor=encargado).exists())
+            # Cada nivel es su propio curso, con sus estudiantes y notas
+            for curso in Curso.objects.filter(combinado__isnull=False):
+                self.assertTrue(curso.estudiantes.exists())
+            self.assertTrue(Calificacion.objects.exists())
+
+    def test_clase_multigrado_y_firma_unica(self):
+        from .models import Asignatura, Clase, CursoCombinado
+
+        comb = CursoCombinado.todos.get(establecimiento=self.est, profesor__username="rural.encargado")
+        mat = Asignatura.todos.get(establecimiento=self.est, nombre="Matemática")
+        url = reverse("clase_multigrado", args=[comb.pk, mat.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        acs = list(AsignaturaCurso.todos.filter(curso__combinado=comb, asignatura=mat).order_by("curso__nivel__orden"))
+        datos = {"fecha": "2026-03-10", "hora_inicio": "08:30", "bloques": 2, "unidad": "Números",
+                 "actividades": "Inicio común; trabajo por nivel; cierre común", "recursos": ""}
+        for ac in acs:
+            datos[f"objetivo_{ac.pk}"] = f"Objetivo de {ac.curso.nivel}"
+        r = self.client.post(url, datos)
+        self.assertEqual(r.status_code, 302)
+        clases = list(Clase.todos.filter(fecha="2026-03-10", asignatura_curso__in=acs))
+        self.assertEqual(len(clases), 3)
+        self.assertEqual(len({c.grupo_multigrado for c in clases}), 1)
+        # Una sola firma registra la asistencia de toda la sala
+        clase = clases[0]
+        r = self.client.post(reverse("clase_detalle", args=[clase.pk]), {"accion": "firmar", "clave": "demo1234"})
+        self.assertEqual(r.status_code, 302)
+        for c in Clase.todos.filter(grupo_multigrado=clase.grupo_multigrado):
+            self.assertTrue(c.firmada and c.asistencia_registrada)
+            self.assertEqual(c.asistencias.count(), c.asignatura_curso.curso.estudiantes.filter(activo=True).count()
+                             - sum(1 for e in c.asignatura_curso.curso.estudiantes.filter(activo=True)
+                                   if not e.cursa(c.asignatura_curso.asignatura)))
+
+    def test_horario_de_sala_unica(self):
+        from .horarios import generar, pendientes
+        from .models import HorarioClase
+        from .tenencia import en_establecimiento
+
+        with en_establecimiento(self.est):
+            cursos = Curso.objects.all()
+            generar(cursos, semilla=1)
+            self.assertEqual(pendientes(cursos), [])
+            for comb_cursos in [list(c.cursos.all()) for c in __import__("academico.models", fromlist=["x"]).CursoCombinado.objects.all()]:
+                celdas = [set(HorarioClase.objects.filter(curso=c).values_list("dia", "bloque", "asignatura_curso__asignatura"))
+                          for c in comb_cursos]
+                self.assertTrue(all(x == celdas[0] for x in celdas))  # todos los niveles, mismo horario
+
+    def test_paginas(self):
+        for nombre in ("libro", "cursos", "horarios"):
+            self.assertEqual(self.client.get(reverse(nombre)).status_code, 200, nombre)
+        curso = Curso.todos.filter(establecimiento=self.est, combinado__isnull=False).first()
+        r = self.client.get(reverse("curso_detalle", args=[curso.pk]))
+        self.assertContains(r, str(curso.combinado))
+
+
 class EnlacesDemoTests(TestCase):
     """Enlaces de demostración por tipo de establecimiento: nunca superadmin ni otro establecimiento."""
 

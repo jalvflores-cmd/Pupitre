@@ -12,6 +12,11 @@
     {% if editable and not clase.firmada %}<a class="btn btn-outline-primary btn-sm" href="{% url 'clase_editar' clase.pk %}"><i class="bi bi-pencil"></i> Editar planificación</a>{% endif %}
   </div>
 </div>
+{% if multigrado %}
+<div class="alert alert-primary py-2"><i class="bi bi-diagram-3"></i> <b>Clase multigrado</b> del curso combinado: se hizo junto con
+  {% for sec in secciones %}{% if sec.clase.pk != clase.pk %}<a href="{% url 'clase_detalle' sec.clase.pk %}">{{ sec.curso.nivel }}</a>{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}.
+  La asistencia de toda la sala y la firma se registran aquí una sola vez; cada nivel conserva su clase, sus OA y su libro de notas.</div>
+{% endif %}
 {% if clase.firmada %}
 <div class="alert alert-success d-flex justify-content-between align-items-center">
   <span><i class="bi bi-patch-check-fill"></i> Clase firmada por <b>{{ clase.firmada_por.get_full_name|default:clase.firmada_por.username }}</b> el {{ clase.firmada_en|date:"d/m/Y H:i" }}. El registro ya no se puede modificar.</span>
@@ -29,6 +34,8 @@
       {% with oas=clase.oas.all %}{% if oas %}<div class="small text-muted text-uppercase fw-semibold">OA del currículum nacional</div>
       <ul class="small">{% for o in oas %}<li><b>{{ o.codigo }}</b> {{ o.texto }}</li>{% endfor %}</ul>
       {% for o in oas %}{% for r in o|recursos3d %}<a class="btn btn-sm btn-outline-primary mb-2 me-1" target="_blank" href="{% url 'recurso_3d' r.slug %}"><i class="bi bi-badge-3d me-1"></i>Proyectar animación 3D: {{ r.titulo }}</a>{% endfor %}{% endfor %}{% endif %}{% endwith %}
+      {% if multigrado %}{% for sec in secciones %}{% if sec.clase.pk != clase.pk %}<div class="small text-muted text-uppercase fw-semibold">Objetivo · {{ sec.curso.nivel }}</div>
+      <p class="small">{{ sec.clase.objetivo|linebreaksbr }}</p>{% endif %}{% endfor %}{% endif %}
       {% if clase.actividades %}<div class="small text-muted text-uppercase fw-semibold">Contenidos y actividades</div><p>{{ clase.actividades|linebreaksbr }}</p>{% endif %}
       {% if clase.recursos %}<div class="small text-muted text-uppercase fw-semibold">Recursos</div><p>{{ clase.recursos }}</p>{% endif %}
       {% if clase.evaluacion %}<div class="alert alert-warning py-2 mb-0"><i class="bi bi-pencil-square"></i> Evaluación: <b>{{ clase.evaluacion.nombre }}</b> ({{ clase.evaluacion.get_semestre_display }}). <a href="{% url 'libro_notas' ac.pk %}">Ingresar notas</a></div>{% endif %}
@@ -49,13 +56,16 @@
       <form method="post" id="form-asistencia">{% csrf_token %}
         <p class="small text-muted mt-2 mb-2">Todos parten como presentes: marque solo a quienes faltaron, llegaron atrasados o se retiraron.</p>
         <table class="table table-sm align-middle">
-          {% for est, estado in filas %}
+          {% for sec in secciones %}
+          {% if multigrado %}<tr class="table-light"><th colspan="2"><span class="badge bg-primary">{{ sec.curso.nivel }}</span> {{ sec.filas|length }} estudiante(s){% if sec.clase.firmada %} · <span class="text-success">ya firmada</span>{% endif %}</th></tr>{% endif %}
+          {% for est, estado in sec.filas %}
           <tr><td>{{ forloop.counter }}. {{ est.nombre_completo }}</td>
             <td class="text-end"><div class="btn-group btn-group-sm" role="group">
               {% for k, n in estados %}<input type="radio" class="btn-check" name="a_{{ est.id }}" id="a{{ est.id }}{{ k }}" value="{{ k }}"{% if estado == k or not estado and k == 'P' %} checked{% endif %}>
               <label class="btn btn-outline-{% if k == 'P' %}success{% elif k == 'A' %}danger{% else %}warning{% endif %}" for="a{{ est.id }}{{ k }}" title="{{ n }}">{{ k }}</label>{% endfor %}
             </div></td></tr>
           {% empty %}<tr><td class="text-muted">No hay estudiantes en esta asignatura.</td></tr>{% endfor %}
+          {% endfor %}
         </table>
         <label class="form-label small">Observaciones de la clase (lo realizado, incidentes)</label>
         <textarea name="observaciones" class="form-control mb-3" rows="2">{{ clase.observaciones }}</textarea>
@@ -70,8 +80,9 @@
       </form>
       {% elif clase.asistencia_registrada %}
         <table class="table table-sm mt-2">
-          {% for est, estado in filas %}<tr><td>{{ forloop.counter }}. {{ est.nombre_completo }}</td>
-            <td class="text-end">{% if estado == 'A' %}<span class="badge bg-danger">Ausente</span>{% elif estado == 'T' %}<span class="badge bg-warning text-dark">Atrasado(a)</span>{% elif estado == 'R' %}<span class="badge bg-warning text-dark">Retirado(a)</span>{% elif estado == 'P' %}<span class="text-success small">Presente</span>{% else %}<span class="text-muted small">—</span>{% endif %}</td></tr>{% endfor %}
+          {% for sec in secciones %}{% if multigrado %}<tr class="table-light"><th colspan="2"><span class="badge bg-primary">{{ sec.curso.nivel }}</span></th></tr>{% endif %}
+          {% for est, estado in sec.filas %}<tr><td>{{ forloop.counter }}. {{ est.nombre_completo }}</td>
+            <td class="text-end">{% if estado == 'A' %}<span class="badge bg-danger">Ausente</span>{% elif estado == 'T' %}<span class="badge bg-warning text-dark">Atrasado(a)</span>{% elif estado == 'R' %}<span class="badge bg-warning text-dark">Retirado(a)</span>{% elif estado == 'P' %}<span class="text-success small">Presente</span>{% else %}<span class="text-muted small">—</span>{% endif %}</td></tr>{% endfor %}{% endfor %}
         </table>
         {% if clase.observaciones %}<div class="small"><b>Observaciones:</b> {{ clase.observaciones|linebreaksbr }}</div>{% endif %}
       {% else %}<p class="text-muted mt-2 mb-0">Aún no se registra la asistencia.</p>{% endif %}
