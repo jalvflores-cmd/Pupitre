@@ -243,7 +243,7 @@ def nivel_canonico(cod_tipo, cod_grado, descripcion):
             if tipo < 300:
                 g = 20 + grado if 1 <= grado <= 3 else 21 if grado <= 4 else 22 if grado <= 6 else 23
             else:
-                g = 24 if grado <= 2 else 25
+                g = 24 if grado <= 2 else 26 if tipo >= 400 and grado >= 4 else 25
         return nivel_epja(g)
     if 110 <= tipo < 300:
         return f"{grado}° Básico", grado + 2, N.Ensenanza.BASICA

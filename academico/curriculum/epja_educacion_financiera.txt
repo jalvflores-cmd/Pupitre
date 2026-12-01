@@ -1,0 +1,8 @@
+# EPJA – Formación instrumental: Educación Financiera (Bases Curriculares EPJA, DS N° 10 de 2022).
+# Síntesis orientadora; el texto oficial de los OA está en curriculumnacional.cl. Se sugiere en el 2° nivel medio.
+1er nivel medio EPJA | OA1 | Elaborar y controlar un presupuesto personal y familiar, distinguiendo ingresos, gastos fijos y variables.
+2° nivel medio EPJA | OA1 | Elaborar y evaluar un presupuesto personal y familiar, tomando decisiones de gasto, ahorro e inversión.
+2° nivel medio EPJA | OA2 | Comparar productos financieros (cuentas, créditos, tarjetas, seguros), calculando costos, intereses y la carga anual equivalente (CAE).
+2° nivel medio EPJA | OA3 | Analizar el endeudamiento responsable y estrategias para salir del sobreendeudamiento.
+2° nivel medio EPJA | OA4 | Comprender el sistema previsional, de salud y tributario chileno y sus efectos en la remuneración y la jubilación.
+2° nivel medio EPJA | OA5 | Ejercer sus derechos como consumidor financiero y reconocer fraudes y estafas, incluidas las digitales.

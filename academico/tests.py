@@ -1984,33 +1984,73 @@ class EpjaTests(BaseDatos):
         self.assertEqual(curso.letra, "A")
         modulos = set(curso.asignaturas_curso.filter(asignatura__tipo="MODULO_EPJA")
                       .values_list("asignatura__nombre", flat=True))
-        self.assertEqual(modulos, {"Convivencia Social", "Inserción Laboral",
-                                   "Tecnologías de la Información y Comunicación"})
+        # 1er nivel medio HC en 2026: Bases Curriculares (DS 10/2022), instrumentales sugeridas por el Ord. 4369
+        self.assertEqual(modulos, {"Pensamiento Computacional", "Responsabilidad Personal y Social"})
+        self.assertEqual(curso.asignaturas_curso.get(asignatura__nombre="Lengua y Literatura").horas_semanales, 4)
         self.assertContains(self.client.get(reverse("curso_detalle", args=[curso.pk])), "Formación instrumental EPJA")
         # OA EPJA: disponibles y en la planificación de cada asignatura o módulo
         self.assertTrue(ObjetivoAprendizaje.disponibles().filter(grado=24).exists())
-        ac = curso.asignaturas_curso.get(asignatura__nombre="Inserción Laboral")
+        ac = curso.asignaturas_curso.get(asignatura__nombre="Responsabilidad Personal y Social")
         ac.profesor = self.profe_mat
         ac.save()
         oas = curriculo.oas_para(ac, anteriores=True)
         self.assertTrue(oas.exists())
         self.assertTrue(set(oas.values_list("grado", flat=True)) <= {22, 23, 24})
-        mate = curso.asignaturas_curso.get(asignatura__nombre="Educación Matemática")
+        mate = curso.asignaturas_curso.get(asignatura__nombre="Matemática")
         self.assertFalse(curriculo.oas_para(mate, anteriores=True).filter(grado__lt=21).exclude(grado=0).exists())
         # 5° básico regular no ve OA EPJA como nivelación
         self.assertFalse(curriculo.oas_para(self.len, anteriores=True).filter(grado__gte=21).exists())
         self.client.force_login(self.profe_mat)
         self.assertEqual(self.client.get(reverse("epja")).status_code, 403)
-        self.assertContains(self.client.get(reverse("libro")), "Módulo EPJA")
+        self.assertContains(self.client.get(reverse("libro")), "EPJA · instrumental")
         r = self.client.get(reverse("clase_crear", args=[ac.pk]))
         self.assertContains(r, oas.filter(grado=24).first().texto[:40])
         # al desactivar, los cursos EPJA salen del libro y sus OA del currículum (los datos se conservan)
         self.client.force_login(self.director)
         self.client.post(reverse("epja"), {"accion": "desactivar"})
         self.client.force_login(self.profe_mat)
-        self.assertNotContains(self.client.get(reverse("libro")), "<b>Inserción Laboral</b>")
+        self.assertNotContains(self.client.get(reverse("libro")), "<b>Responsabilidad Personal y Social</b>")
         self.assertEqual(self.client.get(reverse("leccionario", args=[ac.pk])).status_code, 404)
         self.assertTrue(Curso.objects.filter(pk=curso.pk).exists())
+
+    def test_gradualidad_y_formaciones_ord_4369(self):
+        from . import curriculo
+        from .epja import crear_curso
+        from .plan_oficial import decreto_epja, decreto_evaluacion, plan_epja
+        self.assertEqual(curriculo.clave_asignatura("Pensamiento Computacional"), "epja_pensamiento")
+        self.assertEqual(curriculo.clave_asignatura("Pensamiento Computacional y Programación"),
+                         "e_pensamiento_computacional_y_programacion")
+        self.assertEqual(curriculo.grado_desde_texto("3er Nivel Medio EPJA"), 26)
+        # 3er nivel básico: Decreto 257 en 2026, Bases Curriculares desde 2027
+        b26, _ = crear_curso(23, "A", 2026)
+        b27, _ = crear_curso(23, "A", 2027)
+        self.assertIn("Estudios Sociales", [n for n, _, _ in plan_epja(b26)])
+        self.assertEqual({n: h for n, h, _ in plan_epja(b27)},
+                         {"Lenguaje y Comunicación": 4, "Matemática": 4, "Ciencias Naturales": 4,
+                          "Historia, Geografía y Cs. Sociales": 4})
+        self.assertIn("257", decreto_epja(b26))
+        self.assertIn("N° 10 de 2022", b27.decreto_plan_estudios)
+        self.assertEqual(decreto_evaluacion(b27), "Decreto Exento N° 2169 de 2007")
+        self.assertEqual(decreto_evaluacion(self.curso), "Decreto N° 67 de 2018")
+        # 1er nivel básico: dos asignaturas de 5 horas
+        self.assertEqual(sum(h for _, h, _ in plan_epja(crear_curso(21, "A", 2027)[0])), 10)
+        # 2° nivel medio TP con especialidades: 10 h de formación general + 2 h instrumental
+        tp, _ = crear_curso(25, "B", 2027, formacion="TP", especialidad="Electricidad")
+        self.assertEqual((tp.modalidad, tp.especialidad), ("TP", "Electricidad"))
+        self.assertEqual(sum(h for _, h, t in plan_epja(tp) if t == "ASIGNATURA"), 10)
+        self.assertEqual(sum(h for _, h, t in plan_epja(tp) if t == "MODULO_EPJA"), 2)
+        # 1er nivel medio TP con oficios: 20 h general + 2 h instrumental
+        ofi, _ = crear_curso(24, "C", 2027, formacion="OFICIOS", especialidad="Gasfitería")
+        self.assertTrue(ofi.especialidad.startswith("Formación en oficios"))
+        self.assertEqual(sum(h for _, h, _ in plan_epja(ofi)), 22)
+        # 3er nivel medio: solo TP; en 2027 sigue el Decreto 257
+        m3, _ = crear_curso(26, "A", 2027)
+        self.assertEqual(m3.modalidad, "TP")
+        self.assertIn("257", decreto_epja(m3))
+        self.client.force_login(self.director)
+        r = self.client.get(reverse("epja"))
+        self.assertContains(r, "Ord. N° 4369")
+        self.assertContains(r, "Decreto Exento N° 2169 de 2007")
 
     def test_iv_medio_no_promueve_a_epja(self):
         from .exportacion import _siguiente_nivel

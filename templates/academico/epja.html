@@ -20,7 +20,7 @@
 <div class="alert {% if est.epja %}alert-success{% else %}alert-secondary{% endif %} d-flex gap-2 align-items-start">
   <i class="bi {% if est.epja %}bi-check-circle{% else %}bi-info-circle{% endif %} fs-5"></i>
   <div>{% if est.epja %}<b>EPJA activo en {{ est.nombre }}.</b> Los cursos EPJA aparecen en el libro de clases, en Cursos y notas y en los informes; sus OA, en Currículum (OA).{% else %}<b>EPJA no está activo en {{ est.nombre }}.</b> {% if puede_activar %}Actívelo si el establecimiento imparte educación para jóvenes y adultos.{% else %}Solo la Dirección puede activarlo.{% endif %}{% endif %}
-  <div class="small text-muted mt-1">Año lectivo EPJA: 36 semanas de clases, según el calendario escolar regional (la educación regular tiene 38 semanas con JEC y 40 sin JEC). Marco curricular: {{ decreto }}.</div></div>
+  <div class="small text-muted mt-1">Tiempo escolar EPJA: 36 semanas de clases (Ord. DEG N° 4369 de 2026), organizadas según el calendario escolar nacional o regional. Marco curricular: {{ decreto }}, en implementación gradual.</div></div>
 </div>
 
 {% if est.epja %}
@@ -38,17 +38,19 @@
       {% empty %}<p class="text-muted mb-0">Aún no hay cursos EPJA este año. Créelos aquí o impórtelos con la nómina de SIGE (los códigos de enseñanza de adultos se reconocen solos).</p>{% endfor %}
       </div>
       {% if cursos %}<div class="mt-3"><a class="btn btn-outline-primary btn-sm" href="{% url 'libro' %}"><i class="bi bi-journal-bookmark"></i> Ir al libro de clases</a>
-        <a class="btn btn-outline-primary btn-sm" href="{% url 'curriculum' %}?grado={{ niveles.0.grado }}"><i class="bi bi-diagram-3"></i> Ver OA EPJA</a></div>{% endif %}
+        <a class="btn btn-outline-primary btn-sm" href="{% url 'curriculum' %}?grado=24"><i class="bi bi-diagram-3"></i> Ver OA EPJA</a></div>{% endif %}
     </div>
   </div>
   {% if puede_plan %}
   <div class="col-lg-5">
     <div class="card p-3 p-lg-4 h-100">
       <h5><i class="bi bi-plus-circle text-success"></i> Crear curso EPJA</h5>
-      <p class="small text-muted">Se crea con su plan de estudios: formación general y módulos de formación instrumental. Después asigne los profesores en la página del curso.</p>
+      <p class="small text-muted">Se crea con el plan de estudios de su nivel y año (Bases Curriculares o Decreto 257, según la gradualidad): formación general y formación instrumental. Después asigne los profesores en la página del curso.</p>
       <form method="post" class="d-flex flex-wrap gap-2 align-items-end">{% csrf_token %}<input type="hidden" name="accion" value="curso">
         <div><label class="form-label small mb-0">{{ form.grado.label }}</label>{{ form.grado }}</div>
         <div><label class="form-label small mb-0">{{ form.letra.label }}</label>{{ form.letra }}</div>
+        <div><label class="form-label small mb-0">{{ form.formacion.label }}</label>{{ form.formacion }}</div>
+        <div class="flex-grow-1"><label class="form-label small mb-0">{{ form.especialidad.label }}</label>{{ form.especialidad }}</div>
         <button class="btn btn-success btn-sm"><i class="bi bi-check-lg"></i> Crear</button>
       </form>
     </div>
@@ -57,20 +59,47 @@
 </div>
 {% endif %}
 
+<div class="card p-3 p-lg-4 mb-4" id="normativa">
+  <h5><i class="bi bi-bookmark-star text-danger"></i> Normativa vigente: Bases Curriculares EPJA</h5>
+  <p class="small text-muted mb-2">Ord. N° 4369 de la División de Educación General (30 de noviembre de 2026), que instruye la implementación de las Bases Curriculares de Educación Básica y Media de Personas Jóvenes y Adultas.</p>
+  <div class="row g-3">
+    <div class="col-lg-5">
+      <table class="table table-sm align-middle mb-1">
+        <thead><tr><th>Año</th><th>Niveles que implementan las Bases Curriculares</th></tr></thead>
+        {% for a, niv in gradualidad %}<tr{% if a == anio %} class="table-warning"{% endif %}><td><b>{{ a }}</b></td><td class="small">{{ niv|join:", " }}</td></tr>{% endfor %}
+      </table>
+      <div class="small text-muted">DS N° 136 de 2025. El {{ decreto_257 }} sigue vigente en los niveles que aún no implementan las Bases Curriculares. Hay una priorización del marco curricular de uso voluntario.</div>
+    </div>
+    <div class="col-lg-7 small">
+      <ul class="mb-0 ps-3">
+        <li><b>Bases Curriculares:</b> {{ decreto }}; programas de estudio en curriculumnacional.cl.</li>
+        <li><b>Tiempo escolar:</b> 36 semanas de clases. Cualquier cambio justificado al calendario se informa al Departamento Provincial.</li>
+        <li><b>Formación general:</b> básica, media HC y media TP.</li>
+        <li><b>Formación instrumental (obligatoria):</b> dos asignaturas por nivel en media HC (desde el nivel 1). Se sugiere en el nivel 1 Pensamiento Computacional y Responsabilidad Personal y Social, y en el nivel 2 Educación Financiera y Emprendimiento y Empleabilidad. En TP con especialidades va en los niveles 2 y 3, y en TP con oficios en los niveles 1 y 2 (se sugiere ofrecer solo dos asignaturas). Los docentes deben tener, de preferencia, experiencia en EPJA y formación afín a la asignatura; se considera la opinión del director(a).</li>
+        <li><b>Formación diferenciada:</b> en HC se ofrecen al menos dos asignaturas por nivel y cada estudiante cursa una; en TP corresponde a especialidades (DS N° 452 de 2013) u oficios.</li>
+        <li><b>Evaluación:</b> sigue vigente el {{ decreto_evaluacion }} para todos los niveles de la modalidad, hasta que rija el nuevo decreto de evaluación.</li>
+        <li><b>Formación en oficios:</b> opcional en los niveles 2 y 3 de básica y nueva oferta en media TP. En 2027 se pueden prorrogar las resoluciones vigentes de programas de oficio; los programas nuevos usan el formato de años anteriores.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
 <div class="card p-3 p-lg-4">
-  <h5><i class="bi bi-list-columns text-primary"></i> Niveles y plan de estudios EPJA</h5>
-  <p class="small text-muted">Horas semanales referenciales de la modalidad regular; ajústelas al plan aprobado del establecimiento en la página de cada curso. Los OA son una síntesis de los Objetivos Fundamentales y Contenidos Mínimos de cada nivel.</p>
+  <h5><i class="bi bi-list-columns text-primary"></i> Plan de estudios EPJA {{ anio }}</h5>
+  <p class="small text-muted">Horas semanales según el Ord. N° 4369 para los niveles con Bases Curriculares; en los demás, horas referenciales del Decreto 257. Al crear un curso se carga el plan de su nivel y año; ajústelo en la página del curso.</p>
   <div class="table-responsive">
   <table class="table table-sm align-middle">
-    <thead><tr><th>Nivel</th><th>Formación general</th><th>Formación instrumental (módulos)</th><th class="text-center">OA</th></tr></thead>
-    {% for n in niveles %}
-    <tr><td><b>{{ n.nombre }}</b><div class="small text-muted">{{ n.descripcion }}</div></td>
+    <thead><tr><th>Nivel</th><th>Formación general</th><th>Formación instrumental</th><th>Se completa con</th><th class="text-center">OA</th></tr></thead>
+    {% for n in filas %}
+    <tr><td><b>{{ n.nombre }}</b><div class="small text-muted">{{ n.descripcion }} · {{ n.formacion }}</div>
+        <span class="badge {% if n.bases %}bg-success-subtle text-success-emphasis{% else %}bg-secondary-subtle text-secondary-emphasis{% endif %}">{% if n.bases %}Bases Curriculares{% else %}Decreto 257 (Bases desde {{ n.desde }}){% endif %}</span></td>
       <td class="small">{% for a in n.general %}{{ a.0 }} ({{ a.1 }} h){% if not forloop.last %} · {% endif %}{% endfor %}</td>
-      <td class="small">{% for a in n.modulos %}{{ a.0 }} ({{ a.1 }} h){% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</td>
-      <td class="text-center">{% if est.epja %}<a href="{% url 'curriculum' %}?grado={{ n.grado }}">{{ n.n_oas }}</a>{% else %}{{ n.n_oas }}{% endif %}</td></tr>
+      <td class="small">{% for a in n.instrumental %}{{ a.0 }} ({{ a.1 }} h){% if not forloop.last %} · {% endif %}{% empty %}—{% endfor %}</td>
+      <td class="small text-muted">{{ n.complemento|default:"—" }}</td>
+      <td class="text-center">{% if est.epja %}<a href="{% url 'curriculum' %}?grado={% if n.grado == 26 %}25{% else %}{{ n.grado }}{% endif %}">{{ n.n_oas }}</a>{% else %}{{ n.n_oas }}{% endif %}</td></tr>
     {% endfor %}
   </table>
   </div>
-  <p class="small text-muted mb-0">Media Técnico-Profesional de adultos: agregue los módulos de la especialidad en cada curso como «Módulo de especialidad TP» y sus OA como OA propios.</p>
+  <p class="small text-muted mb-0">Los OA precargados son una síntesis orientadora; el texto oficial de las Bases Curriculares EPJA está en curriculumnacional.cl. Los OA de especialidades y oficios se agregan como OA propios.</p>
 </div>
 {% endblock %}

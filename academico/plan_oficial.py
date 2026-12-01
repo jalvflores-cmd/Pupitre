@@ -199,40 +199,119 @@ def aplicar_plan_media(curso, electivos=None):
 
 
 # --------------------------------------------------------------------------- EPJA (módulo opcional)
-# Educación de Personas Jóvenes y Adultas, modalidad regular: formación general + formación instrumental (módulos).
-# Horas semanales referenciales: cada establecimiento las ajusta a su plan aprobado.
+# Educación de Personas Jóvenes y Adultas. Bases Curriculares EPJA (Decreto Supremo N° 10 de 2022), implementación
+# gradual según el DS N° 136 de 2025 e instrucciones del Ord. DEG N° 4369 de 2026 (tiempo escolar de 36 semanas).
+# Los niveles que aún no implementan las Bases Curriculares siguen con el Decreto Supremo N° 257 de 2009.
 
-DECRETO_EPJA = "Decreto Supremo N° 257 de 2009 y Decreto Exento N° 1000 de 2009 (EPJA)"
-_GENERAL_BASICA = [("Lenguaje y Comunicación", 6), ("Educación Matemática", 6), ("Ciencias Naturales", 4),
-                   ("Estudios Sociales", 4)]
-_GENERAL_MEDIA = [("Lengua Castellana y Comunicación", 5), ("Educación Matemática", 5),
-                  ("Idioma Extranjero: Inglés", 3), ("Ciencias Naturales", 4), ("Estudios Sociales", 4)]
+DECRETO_EPJA = "Decreto Supremo N° 10 de 2022 (Bases Curriculares EPJA)"
+DECRETO_EPJA_257 = "Decreto Supremo N° 257 de 2009 (marco curricular EPJA)"
+DECRETO_EVALUACION_EPJA = "Decreto Exento N° 2169 de 2007"
+DECRETO_EVALUACION = "Decreto N° 67 de 2018"
+
+A, I, D = "ASIGNATURA", "MODULO_EPJA", "DIFERENCIADA"
+HISTORIA = "Historia, Geografía y Cs. Sociales"
+_MEDIA_20H = {1: [("Lengua y Literatura", 4, A), ("Matemática", 4, A), ("Ciencias Naturales", 4, A),
+                  (HISTORIA, 4, A), ("Inglés", 4, A)],
+              2: [("Lengua y Literatura", 4, A), ("Matemática", 4, A), ("Ciencias Naturales", 4, A),
+                  ("Educación Ciudadana", 4, A), ("Inglés", 4, A)]}
+_MEDIA_TP_10H = [("Lengua y Literatura", 2, A), ("Matemática", 2, A), ("Ciencias Naturales", 2, A),
+                 ("Educación Ciudadana", 2, A), ("Inglés", 2, A)]
+# Formación instrumental: la unidad educativa elige el orden; estas son las sugeridas por el Ord. 4369.
+INSTRUMENTAL_EPJA = ["Pensamiento Computacional", "Responsabilidad Personal y Social", "Educación Financiera",
+                     "Emprendimiento y Empleabilidad"]
+DIFERENCIADA_HC_EPJA = ["Artes Visuales", "Educación Física y Salud", "Filosofía"]
+
+# (grado, formación) → [(asignatura, horas semanales, tipo)]. Formación: "" (básica), HC, TP (especialidades), OFICIOS.
 PLAN_EPJA = {
-    21: [("Lenguaje y Comunicación", 8, "ASIGNATURA"), ("Educación Matemática", 8, "ASIGNATURA"),
-         ("Ciencias Naturales", 2, "ASIGNATURA"), ("Estudios Sociales", 2, "ASIGNATURA")],
-    22: [(n, h, "ASIGNATURA") for n, h in _GENERAL_BASICA] + [
-        ("Inserción Laboral", 2, "MODULO_EPJA"), ("Convivencia Social", 2, "MODULO_EPJA"),
-        ("Consumo y Calidad de Vida", 2, "MODULO_EPJA")],
-    23: [(n, h, "ASIGNATURA") for n, h in _GENERAL_BASICA] + [
-        ("Inserción Laboral", 2, "MODULO_EPJA"), ("Convivencia Social", 2, "MODULO_EPJA"),
-        ("Consumo y Calidad de Vida", 2, "MODULO_EPJA")],
-    24: [(n, h, "ASIGNATURA") for n, h in _GENERAL_MEDIA] + [
-        ("Convivencia Social", 2, "MODULO_EPJA"), ("Inserción Laboral", 2, "MODULO_EPJA"),
-        ("Tecnologías de la Información y Comunicación", 2, "MODULO_EPJA")],
-    25: [(n, h, "ASIGNATURA") for n, h in _GENERAL_MEDIA] + [
-        ("Consumo y Calidad de Vida", 2, "MODULO_EPJA"), ("Convivencia Social", 2, "MODULO_EPJA"),
-        ("Tecnologías de la Información y Comunicación", 2, "MODULO_EPJA")],
+    (21, ""): [("Lenguaje y Comunicación", 5, A), ("Matemática", 5, A)],
+    (22, ""): [("Lenguaje y Comunicación", 4, A), ("Matemática", 4, A), ("Ciencias Naturales", 4, A), (HISTORIA, 4, A)],
+    (24, "HC"): _MEDIA_20H[1] + [("Pensamiento Computacional", 2, I), ("Responsabilidad Personal y Social", 2, I)],
+    (25, "HC"): _MEDIA_20H[2] + [("Educación Financiera", 2, I), ("Emprendimiento y Empleabilidad", 2, I)],
+    (24, "TP"): _MEDIA_20H[1],
+    (25, "TP"): _MEDIA_TP_10H + [("Responsabilidad Personal y Social", 2, I)],
+    (26, "TP"): _MEDIA_TP_10H + [("Emprendimiento y Empleabilidad", 2, I)],
+    (24, "OFICIOS"): _MEDIA_20H[1] + [("Responsabilidad Personal y Social", 2, I)],
+    (25, "OFICIOS"): _MEDIA_20H[2] + [("Emprendimiento y Empleabilidad", 2, I)],
 }
-ORDEN_EPJA = ["Lenguaje y Comunicación", "Lengua Castellana y Comunicación", "Educación Matemática",
-              "Idioma Extranjero: Inglés", "Ciencias Naturales", "Estudios Sociales", "Inserción Laboral",
-              "Convivencia Social", "Consumo y Calidad de Vida", "Tecnologías de la Información y Comunicación"]
+PLAN_EPJA[(23, "")] = PLAN_EPJA[(22, "")]
+# Qué se completa en cada curso además del plan (lo agrega el establecimiento: depende de su oferta)
+COMPLEMENTO_EPJA = {
+    "": "Optativo en los niveles 2 y 3: Inglés (4 h) y/o formación en oficios (mínimo 4 h).",
+    "HC": "Formación diferenciada HC (2 h): ofrezca al menos dos asignaturas (p. ej. Artes Visuales, Educación Física "
+          "y Salud, Filosofía); cada estudiante cursa una por nivel, distinta en el nivel 1 y en el 2.",
+    "TP": "Formación diferenciada en la especialidad: 4 h en el nivel 1 y al menos 12 h en los niveles 2 y 3 "
+          "(módulos del DS N° 452 de 2013).",
+    "OFICIOS": "Formación en oficios: 4 h semanales en los niveles 1 y 2.",
+}
+NOMBRES_FORMACION = {"": "Educación Básica", "HC": "Media Humanístico-Científica",
+                     "TP": "Media TP con formación en especialidades", "OFICIOS": "Media TP con formación en oficios", "MEDIA": "Educación Media"}
+
+# Plan del Decreto 257 de 2009 (niveles que aún no implementan las Bases Curriculares). Horas referenciales.
+_GENERAL_BASICA_257 = [("Lenguaje y Comunicación", 6, A), ("Educación Matemática", 6, A), ("Ciencias Naturales", 4, A),
+                       ("Estudios Sociales", 4, A)]
+_GENERAL_MEDIA_257 = [("Lengua Castellana y Comunicación", 5, A), ("Educación Matemática", 5, A),
+                      ("Idioma Extranjero: Inglés", 3, A), ("Ciencias Naturales", 4, A), ("Estudios Sociales", 4, A)]
+_INSTRUMENTAL_BASICA_257 = [("Inserción Laboral", 2, I), ("Convivencia Social", 2, I), ("Consumo y Calidad de Vida", 2, I)]
+PLAN_EPJA_257 = {
+    21: [("Lenguaje y Comunicación", 8, A), ("Educación Matemática", 8, A), ("Ciencias Naturales", 2, A),
+         ("Estudios Sociales", 2, A)],
+    22: _GENERAL_BASICA_257 + _INSTRUMENTAL_BASICA_257,
+    23: _GENERAL_BASICA_257 + _INSTRUMENTAL_BASICA_257,
+    24: _GENERAL_MEDIA_257 + [("Convivencia Social", 2, I), ("Inserción Laboral", 2, I),
+                              ("Tecnologías de la Información y Comunicación", 2, I)],
+    25: _GENERAL_MEDIA_257 + [("Consumo y Calidad de Vida", 2, I), ("Convivencia Social", 2, I),
+                              ("Tecnologías de la Información y Comunicación", 2, I)],
+}
+PLAN_EPJA_257[26] = PLAN_EPJA_257[25]
+ORDEN_EPJA = ["Lenguaje y Comunicación", "Lengua y Literatura", "Lengua Castellana y Comunicación", "Matemática",
+              "Educación Matemática", "Ciencias Naturales", HISTORIA, "Estudios Sociales", "Educación Ciudadana",
+              "Inglés", "Idioma Extranjero: Inglés"] + INSTRUMENTAL_EPJA + [
+              "Inserción Laboral", "Convivencia Social", "Consumo y Calidad de Vida",
+              "Tecnologías de la Información y Comunicación"]
+
+
+def formacion_epja(curso):
+    """'' (básica), HC, TP (especialidades) u OFICIOS."""
+    from .curriculo import grado_de_curso
+
+    grado = grado_de_curso(curso)
+    if grado is None or grado <= 23:
+        return ""
+    if grado == 26:
+        return "TP"
+    if curso.modalidad == "TP":
+        return "OFICIOS" if "oficio" in (curso.especialidad or "").lower() else "TP"
+    return "HC"
+
+
+def usa_bases_epja(grado, anio):
+    """¿El nivel ya implementa las Bases Curriculares EPJA ese año? (gradualidad del DS N° 136 de 2025)"""
+    from .curriculo import IMPLEMENTACION_BBCC_EPJA
+
+    return grado in IMPLEMENTACION_BBCC_EPJA and anio >= IMPLEMENTACION_BBCC_EPJA[grado]
 
 
 def plan_epja(curso):
-    """Lista de (nombre, horas, tipo) del plan EPJA del curso; None si no es un curso EPJA."""
+    """Lista de (nombre, horas, tipo) del plan EPJA del curso según su nivel, formación y año; None si no es EPJA."""
     from .curriculo import grado_de_curso
 
-    return PLAN_EPJA.get(grado_de_curso(curso))
+    grado = grado_de_curso(curso)
+    if grado not in PLAN_EPJA_257:
+        return None
+    if usa_bases_epja(grado, curso.anio):
+        return PLAN_EPJA.get((grado, formacion_epja(curso))) or PLAN_EPJA.get((grado, "HC")) or PLAN_EPJA[(26, "TP")]
+    return PLAN_EPJA_257[grado]
+
+
+def decreto_epja(curso):
+    from .curriculo import grado_de_curso
+
+    return DECRETO_EPJA if usa_bases_epja(grado_de_curso(curso), curso.anio) else DECRETO_EPJA_257
+
+
+def decreto_evaluacion(curso):
+    """La EPJA mantiene su reglamento de evaluación (Decreto Exento 2169/2007) hasta que se dicte uno nuevo."""
+    return DECRETO_EVALUACION_EPJA if curso is not None and curso.es_epja else DECRETO_EVALUACION
 
 
 def aplicar_plan_epja(curso):
@@ -246,4 +325,7 @@ def aplicar_plan_epja(curso):
         _, creada = AsignaturaCurso.objects.get_or_create(curso=curso, asignatura=asignatura,
                                                           defaults={"horas_semanales": horas})
         agregadas += creada
+    if not curso.decreto_plan_estudios:
+        curso.decreto_plan_estudios = decreto_epja(curso)
+        curso.save(update_fields=["decreto_plan_estudios"])
     return agregadas

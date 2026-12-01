@@ -1,4 +1,5 @@
 # EPJA – Formación instrumental: Inserción Laboral. Síntesis de los OF-CMO del Decreto Supremo N° 257 de 2009.
+# Plan del Decreto 257 de 2009: se usa solo en los niveles que aún no implementan las Bases Curriculares EPJA.
 2° nivel básico EPJA | OA1 | Reconocer sus intereses, habilidades y experiencias como base para definir un proyecto laboral personal.
 2° nivel básico EPJA | OA2 | Identificar los derechos y deberes básicos del trabajador y del empleador (contrato, remuneración, jornada).
 2° nivel básico EPJA | OA3 | Elaborar documentos para buscar empleo (currículum, carta de presentación) y prepararse para una entrevista.

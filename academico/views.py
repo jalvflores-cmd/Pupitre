@@ -101,7 +101,7 @@ def curso_detalle(request, pk):
         "curso": curso, "asignaturas": asignaturas, "resumenes": resumenes,
         "del_plan": del_plan, "talleres": talleres,
         "grupos": [("Formación general" if (diferenciado or modulos_tp or modulos_epja) else "Plan de estudios", del_plan),
-                   ("Formación instrumental EPJA (módulos)", modulos_epja),
+                   ("Formación instrumental EPJA", modulos_epja),
                    ("Plan diferenciado Científico-Humanista (electivos)", diferenciado),
                    (f"Módulos de la especialidad{': ' + curso.especialidad if curso.especialidad else ''}", modulos_tp),
                    ("Talleres JEC (Jornada Escolar Completa)", talleres),

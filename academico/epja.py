@@ -47,12 +47,23 @@ def nivel_de(grado):
     return nivel
 
 
-def crear_curso(grado, letra, anio=None):
-    """Crea (o recupera) un curso EPJA con su plan de estudios. Devuelve (curso, creado)."""
+def crear_curso(grado, letra, anio=None, formacion="HC", especialidad=""):
+    """Crea (o recupera) un curso EPJA con su plan de estudios. Devuelve (curso, creado).
+
+    formacion (solo media): HC, TP (con formación en especialidades) u OFICIOS (TP con formación en oficios)."""
     from .plan_oficial import aplicar_plan_epja
 
+    if grado == 26:
+        formacion = "TP"  # el 3er nivel medio existe solo en TP con especialidades
     curso, creado = Curso.objects.get_or_create(nivel=nivel_de(grado), letra=letra.strip().upper() or "A",
                                                 anio=anio or anio_actual())
+    if creado and grado >= 24:
+        curso.modalidad = "HC" if formacion == "HC" else "TP"
+        if formacion == "OFICIOS":
+            curso.especialidad = f"Formación en oficios{': ' + especialidad if especialidad else ''}"[:120]
+        elif formacion == "TP":
+            curso.especialidad = especialidad[:120]
+        curso.save(update_fields=["modalidad", "especialidad"])
     aplicar_plan_epja(curso)
     return curso, creado
 
@@ -63,6 +74,11 @@ class CursoEpjaForm(forms.Form):
                               widget=forms.Select(attrs={"class": "form-select"}))
     letra = forms.CharField(label="Letra", max_length=5, initial="A",
                             widget=forms.TextInput(attrs={"class": "form-control", "style": "max-width:6rem"}))
+    formacion = forms.ChoiceField(label="Formación (solo media)", initial="HC", required=False, choices=[
+        ("HC", "Humanístico-Científica"), ("TP", "TP con formación en especialidades"),
+        ("OFICIOS", "TP con formación en oficios")], widget=forms.Select(attrs={"class": "form-select"}))
+    especialidad = forms.CharField(label="Especialidad u oficio (opcional)", max_length=100, required=False,
+                                   widget=forms.TextInput(attrs={"class": "form-control"}))
 
 
 @login_required
@@ -88,7 +104,9 @@ def panel(request):
         if accion == "curso":
             exigir(puede_plan and est.epja)
             if form.is_valid():
-                curso, creado = crear_curso(int(form.cleaned_data["grado"]), form.cleaned_data["letra"])
+                d = form.cleaned_data
+                curso, creado = crear_curso(int(d["grado"]), d["letra"], formacion=d["formacion"] or "HC",
+                                            especialidad=d["especialidad"].strip())
                 if creado:
                     messages.success(request, f"Curso {curso.nombre_corto} creado con su plan EPJA. Asigne ahora "
                                               "los profesores de cada asignatura y módulo.")
@@ -98,12 +116,30 @@ def panel(request):
     oas = (ObjetivoAprendizaje.objects.filter(establecimiento__isnull=True, grado__in=list(curriculo.GRADOS_EPJA))
            .values("grado").annotate(n=Count("id")))
     n_oas = {r["grado"]: r["n"] for r in oas}
-    from .plan_oficial import DECRETO_EPJA, PLAN_EPJA
-    niveles = [{"grado": g, "nombre": n, "descripcion": "Equivale a " + d.split("(")[-1].rstrip(")"), "n_oas": n_oas.get(g, 0),
-                "general": [p for p in PLAN_EPJA[g] if p[2] == "ASIGNATURA"],
-                "modulos": [p for p in PLAN_EPJA[g] if p[2] == "MODULO_EPJA"]}
-               for g, (n, d, _, _) in curriculo.GRADOS_EPJA.items()]
+    from .plan_oficial import (COMPLEMENTO_EPJA, DECRETO_EPJA, DECRETO_EPJA_257, DECRETO_EVALUACION_EPJA,
+                               NOMBRES_FORMACION, PLAN_EPJA, PLAN_EPJA_257, usa_bases_epja)
+    anio = anio_actual()
+    filas = []
+    for (g, formacion), plan in sorted(PLAN_EPJA.items(), key=lambda x: (x[0][0], ["", "HC", "TP", "OFICIOS"].index(x[0][1]))):
+        nombre, d, _, _ = curriculo.GRADOS_EPJA[g]
+        vigente = usa_bases_epja(g, anio)
+        if not vigente:
+            if any(f["grado"] == g for f in filas):
+                continue  # con el Decreto 257 el nivel tiene un solo plan
+            plan, formacion = PLAN_EPJA_257[g], "" if g <= 23 else "TP" if g == 26 else "MEDIA"
+        filas.append({
+            "grado": g, "nombre": nombre, "descripcion": "Equivale a " + d.split("(")[-1].rstrip(")").split(", solo")[0],
+            "formacion": NOMBRES_FORMACION[formacion], "bases": vigente,
+            "desde": curriculo.IMPLEMENTACION_BBCC_EPJA[g], "n_oas": n_oas.get(min(g, 25), 0),
+            "general": [p for p in plan if p[2] == "ASIGNATURA"],
+            "instrumental": [p for p in plan if p[2] == "MODULO_EPJA"],
+            "complemento": COMPLEMENTO_EPJA[formacion] if vigente and g != 21 else ""})
+    gradualidad = {}
+    for g, desde in curriculo.IMPLEMENTACION_BBCC_EPJA.items():
+        gradualidad.setdefault(desde, []).append(curriculo.GRADOS_EPJA[g][0].replace(" EPJA", ""))
     return render(request, "academico/epja.html", {
         "est": est, "puede_activar": puede_activar, "puede_plan": puede_plan, "form": form,
-        "cursos": cursos_epja() if est.epja else [], "niveles": niveles, "decreto": DECRETO_EPJA,
+        "cursos": cursos_epja() if est.epja else [], "filas": filas, "anio": anio,
+        "gradualidad": sorted(gradualidad.items()), "decreto": DECRETO_EPJA, "decreto_257": DECRETO_EPJA_257,
+        "decreto_evaluacion": DECRETO_EVALUACION_EPJA,
     })
