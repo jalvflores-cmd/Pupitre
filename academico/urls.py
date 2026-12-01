@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
+from . import (cuentas, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
                resultados, views)
 
 urlpatterns = [
@@ -115,6 +115,9 @@ urlpatterns = [
     path("solicitudes/<int:pk>/resolver/", views.solicitud_resolver, name="solicitud_resolver"),
     path("comentarios/", views.comentarios, name="comentarios"),
     path("comentarios/enviar/", views.comentario_enviar, name="comentario_enviar"),
+    path("cuentas/", cuentas.lista, name="cuentas"),
+    path("cuentas/<int:pk>/", cuentas.ficha, name="cuenta_ficha"),
+    path("cuentas/<int:pk>/clave/", cuentas.restablecer_clave, name="cuenta_clave"),
     path("funcionarios/", views.funcionarios, name="funcionarios"),
     path("funcionarios/prioritarios/", views.prioritarios, name="prioritarios"),
     path("funcionarios/nuevo/", views.funcionario_form, name="funcionario_crear"),

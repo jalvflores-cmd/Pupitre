@@ -2915,6 +2915,115 @@ class EnlacesDemoTests(TestCase):
         self.assertFalse(su.check_password("demo1234"))
 
 
+class CuentasFuncionariosTests(TestCase):
+    """Funcionarios en la plataforma: cuentas (ficha y contraseña) y uso, según cargo y establecimiento."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.core.management import call_command
+        call_command("datos_demo", stdout=StringIO())
+
+    def como(self, usuario):
+        u = User.objects.get(username=usuario)
+        self.client.force_login(u)
+        return u
+
+    def test_admin_ve_y_gestiona_solo_su_establecimiento(self):
+        self.como("admin.escuela")
+        html = self.client.get(reverse("cuentas")).content.decode()
+        self.assertIn("profe.lenguaje", html)
+        self.assertNotIn("director.hc", html)  # otro establecimiento
+        self.assertNotIn("superadmin", html)
+        otro = User.objects.get(username="director.hc")
+        self.assertEqual(self.client.get(reverse("cuenta_ficha", args=[otro.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("cuenta_clave", args=[otro.pk])).status_code, 404)
+        su = User.objects.get(username="superadmin")
+        self.assertEqual(self.client.post(reverse("cuenta_clave", args=[su.pk])).status_code, 404)
+
+    def test_restablecer_clave_obliga_a_cambiarla(self):
+        self.como("admin.escuela")
+        profe = User.objects.get(username="profe.lenguaje")
+        r = self.client.post(reverse("cuenta_clave", args=[profe.pk]))
+        self.assertEqual(r.status_code, 200)
+        temporal = r.context["clave_temporal"]
+        profe.refresh_from_db()
+        self.assertTrue(profe.check_password(temporal))
+        self.assertTrue(profe.perfil.debe_cambiar_clave)
+        self.client.logout()
+        self.client.force_login(profe)
+        self.assertRedirects(self.client.get(reverse("inicio")), reverse("password_change"))
+        r = self.client.post(reverse("password_change"), {"old_password": temporal, "new_password1": "Nueva-clave-2026",
+                                                          "new_password2": "Nueva-clave-2026"})
+        self.assertEqual(r.status_code, 302)
+        profe.refresh_from_db()
+        self.assertFalse(profe.perfil.debe_cambiar_clave)
+        self.assertEqual(self.client.get(reverse("inicio")).status_code, 200)
+
+    def test_admin_edita_ficha_sin_subir_a_cargos_del_sostenedor(self):
+        self.como("admin.escuela")
+        profe = User.objects.get(username="profe.historia")
+        url = reverse("cuenta_ficha", args=[profe.pk])
+        datos = {"first_name": "Ana", "last_name": "Rojas", "email": "ana@ejemplo.cl", "rut": "12.345.678-5",
+                 "rol": "SOSTENEDOR", "is_active": "on"}
+        r = self.client.post(url, datos)
+        self.assertEqual(r.status_code, 200)  # cargo no permitido: el formulario rechaza
+        profe.refresh_from_db()
+        self.assertNotEqual(profe.perfil.rol, "SOSTENEDOR")
+        r = self.client.post(url, {**datos, "rol": "CICLO"})
+        self.assertRedirects(r, url)
+        profe.refresh_from_db()
+        self.assertEqual((profe.first_name, profe.perfil.rol, profe.perfil.rut), ("Ana", "CICLO", "12345678-5"))
+        r = self.client.post(url, {**datos, "rol": "CICLO", "is_active": ""})
+        profe.refresh_from_db()
+        self.assertFalse(profe.is_active)
+
+    def test_superadmin_ve_todos_los_establecimientos(self):
+        self.como("superadmin")
+        html = self.client.get(reverse("cuentas")).content.decode()
+        for usuario in ("profe.lenguaje", "director.hc", "admin.red"):
+            self.assertIn(usuario, html)
+        otro = User.objects.get(username="director.hc")
+        r = self.client.post(reverse("cuenta_clave", args=[otro.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("clave_temporal", r.context)
+
+    def test_uso_por_jerarquia_y_sin_gestion_para_utp(self):
+        director = User.objects.get(username="director")
+        self.como("director")
+        self.client.get(reverse("estudiantes"))
+        from .models import UsoDiario
+        self.assertIn("Estudiantes", UsoDiario.objects.get(usuario=director).secciones)
+        self.client.logout()
+        self.como("utp")
+        r = self.client.get(reverse("cuentas"))
+        self.assertEqual(r.status_code, 200)
+        usuarios = [f["u"].username for f in r.context["filas"]]
+        self.assertIn("profe.lenguaje", usuarios)
+        self.assertNotIn("director", usuarios)  # no hacia arriba
+        profe = User.objects.get(username="profe.lenguaje")
+        self.assertEqual(self.client.post(reverse("cuenta_clave", args=[profe.pk])).status_code, 403)
+        self.client.logout()
+        self.como("director")
+        usuarios = [f["u"].username for f in self.client.get(reverse("cuentas")).context["filas"]]
+        self.assertIn("utp", usuarios)
+
+    def test_profesor_no_entra(self):
+        self.como("profe.lenguaje")
+        self.assertEqual(self.client.get(reverse("cuentas")).status_code, 403)
+
+    def test_demo_no_restablece_ni_edita(self):
+        with self.settings(MODO_DEMO=True):
+            self.client.post(reverse("demo_entrar", args=["basica"]), {"usuario": "admin.escuela"})
+            profe = User.objects.get(username="profe.lenguaje")
+            antes = profe.password
+            self.assertEqual(self.client.get(reverse("cuenta_ficha", args=[profe.pk])).status_code, 200)
+            self.assertEqual(self.client.post(reverse("cuenta_clave", args=[profe.pk])).status_code, 403)
+            self.client.post(reverse("cuenta_ficha", args=[profe.pk]), {"first_name": "X", "rol": "PROFESOR"})
+            profe.refresh_from_db()
+            self.assertEqual((profe.password, profe.is_active), (antes, True))
+            self.assertNotEqual(profe.first_name, "X")
+
+
 class VitrinaDemoTests(TestCase):
     def test_vitrina_lista_tipos_sin_superadmin(self):
         from .demo import DEMOS

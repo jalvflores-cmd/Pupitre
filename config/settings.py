@@ -73,6 +73,7 @@ MIDDLEWARE = [
     "academico.middleware.EstablecimientoMiddleware",
     "academico.asistente.AsistenteMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "academico.cuentas.UsoMiddleware",
     "academico.primera_vez.PrimeraConfiguracionMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "academico.propiedad.PropiedadMiddleware",

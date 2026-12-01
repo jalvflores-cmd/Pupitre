@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titulo %}Funcionarios en la plataforma{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-person-lines-fill text-primary"></i> {% if superadmin %}Funcionarios y cuentas de la plataforma{% else %}Funcionarios en la plataforma{% endif %}</h3>
+    <div class="sub">Quiénes tienen cuenta, cuándo ingresaron por última vez y qué herramientas usaron en los últimos 30 días.{% if gestiona %} Desde la ficha de cada persona puede corregir sus datos, activar o desactivar la cuenta y restablecer la contraseña.{% endif %}</div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><a class="card p-kpi text-decoration-none text-reset" href="?{% if superadmin %}est={{ filtro_est }}&{% endif %}uso=activo"><div class="icono ic-verde"><i class="bi bi-check2-circle"></i></div><div><div class="valor">{{ totales.activo|default:0 }}</div><div class="etiqueta">Usaron la plataforma esta semana</div></div></a></div>
+  <div class="col-6 col-lg-3"><a class="card p-kpi text-decoration-none text-reset" href="?{% if superadmin %}est={{ filtro_est }}&{% endif %}uso=poco"><div class="icono ic-amarillo"><i class="bi bi-hourglass"></i></div><div><div class="valor">{{ totales.poco|default:0 }}</div><div class="etiqueta">Sin uso esta semana (sí este mes)</div></div></a></div>
+  <div class="col-6 col-lg-3"><a class="card p-kpi text-decoration-none text-reset" href="?{% if superadmin %}est={{ filtro_est }}&{% endif %}uso=sin_uso"><div class="icono ic-rojo"><i class="bi bi-moon"></i></div><div><div class="valor">{{ totales.sin_uso|default:0 }}</div><div class="etiqueta">Más de 30 días sin uso</div></div></a></div>
+  <div class="col-6 col-lg-3"><a class="card p-kpi text-decoration-none text-reset" href="?{% if superadmin %}est={{ filtro_est }}&{% endif %}uso=nunca"><div class="icono ic-rojo"><i class="bi bi-person-x"></i></div><div><div class="valor">{{ totales.nunca|default:0 }}</div><div class="etiqueta">Nunca han ingresado</div></div></a></div>
+</div>
+
+<form class="d-flex flex-wrap gap-2 mb-3" method="get">
+  {% if superadmin %}<select name="est" class="form-select form-select-sm w-auto" onchange="this.form.submit()" aria-label="Establecimiento">
+    <option value="todos">Todos los establecimientos</option>
+    <option value="sost"{% if filtro_est == "sost" %} selected{% endif %}>Nivel sostenedor</option>
+    {% for e in establecimientos %}<option value="{{ e.pk }}"{% if filtro_est == e.pk|stringformat:"s" %} selected{% endif %}>{{ e.nombre }}</option>{% endfor %}
+  </select>{% endif %}
+  <select name="cargo" class="form-select form-select-sm w-auto" onchange="this.form.submit()" aria-label="Cargo">
+    <option value="">Todos los cargos</option>
+    {% for c, n in cargos %}<option value="{{ c }}"{% if cargo == c %} selected{% endif %}>{{ n }}</option>{% endfor %}
+  </select>
+  <select name="uso" class="form-select form-select-sm w-auto" onchange="this.form.submit()" aria-label="Uso">
+    <option value="">Cualquier uso</option>
+    <option value="activo"{% if filtro_uso == "activo" %} selected{% endif %}>Activos esta semana</option>
+    <option value="poco"{% if filtro_uso == "poco" %} selected{% endif %}>Sin uso esta semana</option>
+    <option value="sin_uso"{% if filtro_uso == "sin_uso" %} selected{% endif %}>Más de 30 días sin uso</option>
+    <option value="nunca"{% if filtro_uso == "nunca" %} selected{% endif %}>Nunca han ingresado</option>
+    <option value="inactiva"{% if filtro_uso == "inactiva" %} selected{% endif %}>Cuentas desactivadas</option>
+  </select>
+  <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm w-auto" placeholder="Nombre, usuario, RUT o correo">
+  <button class="btn btn-sm btn-outline-primary"><i class="bi bi-search"></i> Buscar</button>
+</form>
+
+<div class="card p-2 p-lg-3">
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th>Funcionario(a)</th><th>Cargo</th>{% if superadmin %}<th>Establecimiento</th>{% endif %}<th>Último uso</th><th class="text-center">Días con uso<div class="small fw-normal text-muted">últimos 30</div></th><th>Herramientas que usa</th><th></th></tr></thead>
+    <tbody>
+    {% for f in filas %}
+      <tr class="{% if not f.u.is_active %}text-muted{% endif %}">
+        <td><b>{{ f.u.get_full_name|default:f.u.username }}</b><div class="small text-muted">{{ f.u.username }}{% if f.u.email %} · {{ f.u.email }}{% endif %}</div></td>
+        <td class="small">{{ f.u.perfil.get_rol_display }}</td>
+        {% if superadmin %}<td class="small">{% if f.u.perfil.establecimiento %}{{ f.u.perfil.establecimiento.nombre }}{% elif f.u.perfil.sostenedor %}<span class="text-muted">Sostenedor:</span> {{ f.u.perfil.sostenedor.nombre }}{% else %}—{% endif %}</td>{% endif %}
+        <td class="small text-nowrap"><span class="badge bg-{{ f.color }}">{{ f.estado_texto }}</span>{% if f.ultimo %}<div class="text-muted">{{ f.ultimo|date:"d-m-Y H:i" }}</div>{% endif %}</td>
+        <td class="text-center fw-semibold">{{ f.dias }}</td>
+        <td class="small">{% for h in f.herramientas|slice:":4" %}<span class="badge text-bg-light border me-1">{{ h }}</span>{% empty %}<span class="text-muted">—</span>{% endfor %}{% if f.herramientas|length > 4 %}<span class="text-muted">+{{ f.herramientas|length|add:"-4" }}</span>{% endif %}</td>
+        <td class="text-end text-nowrap"><a class="btn btn-sm {% if f.gestiona %}btn-outline-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'cuenta_ficha' f.u.pk %}" title="{% if f.gestiona %}Ver y editar ficha{% else %}Ver detalle{% endif %}"><i class="bi {% if f.gestiona %}bi-pencil{% else %}bi-eye{% endif %}"></i> Ficha</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="text-muted p-3">No hay cuentas que coincidan con el filtro.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<p class="small text-muted mt-3">{{ total }} cuenta{{ total|pluralize }}. «Último uso» es el último ingreso o la última página abierta.
+  {% if not superadmin and not ve_todo_nivel %}Se muestran los cargos de su nivel y los inferiores.{% endif %}
+  {% if en_demo %}En la demostración puede revisar las fichas, pero no modificarlas ni restablecer contraseñas.{% endif %}</p>
+{% endblock %}

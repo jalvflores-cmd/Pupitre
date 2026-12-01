@@ -55,9 +55,11 @@ AREAS = OrderedDict([
         ("asistencia_personal", "Asistencia del personal", [D, I, SE, S], "asistencia_personal"),
         ("funcionarios", "Fichas de funcionarios", [D, SE, S, AS], "funcionarios"),
         ("personal", "Gestión de personal (dotación y horas)", [D, S, AS], "funcionarios"),
+        ("uso_plataforma", "Uso de la plataforma: quiénes ingresan y qué herramientas usan (cada cargo ve su nivel y los inferiores)", [D, U, A, AS], None),
     ]),
     ("Técnica", [
         ("configuracion", "Configuración del establecimiento y permisos por cargo", [A, D, AS], None),
+        ("cuentas_usuarios", "Cuentas de los funcionarios: editar fichas, activar o desactivar y restablecer contraseñas", [A, AS], None),
         ("comentarios", "Comentarios y sugerencias de los usuarios", [A, D, AS], None),
         ("respaldos", "Respaldos de la base de datos (instalación local)", [A, AS], None),
     ]),

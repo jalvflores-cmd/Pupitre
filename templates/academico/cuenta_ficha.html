@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block titulo %}{{ obj.get_full_name|default:obj.username }}{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-person-vcard text-primary"></i> {{ obj.get_full_name|default:obj.username }}</h3>
+    <div class="sub">{{ perfil.get_rol_display }}{% if perfil.establecimiento %} · {{ perfil.establecimiento.nombre }}{% elif perfil.sostenedor %} · Sostenedor {{ perfil.sostenedor.nombre }}{% endif %} · usuario <b>{{ obj.username }}</b></div></div>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'cuentas' %}"><i class="bi bi-arrow-left"></i> Volver al listado</a>
+</div>
+
+{% if clave_temporal %}
+<div class="alert alert-success">
+  <h6 class="mb-2"><i class="bi bi-key"></i> Contraseña restablecida</h6>
+  <p class="mb-2">Entregue esta contraseña temporal a {{ obj.get_full_name|default:obj.username }}. Solo se muestra esta vez:</p>
+  <div class="d-flex align-items-center gap-2 mb-2"><code class="fs-4 px-3 py-1 bg-white border rounded" id="claveTemporal">{{ clave_temporal }}</code>
+    <button type="button" class="btn btn-sm btn-outline-success" onclick="navigator.clipboard.writeText(document.getElementById('claveTemporal').textContent)"><i class="bi bi-clipboard"></i> Copiar</button></div>
+  <p class="small mb-0">Al ingresar con usuario <b>{{ obj.username }}</b> y esta contraseña, la plataforma le pedirá elegir una nueva. Las sesiones que tenía abiertas se cerraron.</p>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card p-3 mb-4">
+      <h6 class="mb-3">Ficha de la cuenta</h6>
+      {% if form %}
+      <form method="post">{% csrf_token %}
+        <div class="row g-3">
+          {% for campo in form %}{% if campo.name != "is_active" %}
+          <div class="col-md-6"><label class="form-label small" for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo }}
+            {% for e in campo.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+          {% endif %}{% endfor %}
+          <div class="col-12"><div class="form-check form-switch">{{ form.is_active }} <label class="form-check-label" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label></div>
+            <div class="small text-muted">Desactive la cuenta cuando la persona deja el establecimiento: no podrá ingresar, pero se conserva todo lo que registró.</div></div>
+        </div>
+        <div class="mt-3">{% if en_demo %}<span class="small text-muted"><i class="bi bi-info-circle"></i> En la demostración no se pueden guardar cambios.</span>{% else %}<button class="btn btn-primary btn-sm"><i class="bi bi-check2"></i> Guardar ficha</button>{% endif %}</div>
+      </form>
+      {% else %}
+      <dl class="row small mb-0">
+        <dt class="col-sm-4">Nombre</dt><dd class="col-sm-8">{{ obj.get_full_name|default:"—" }}</dd>
+        <dt class="col-sm-4">Correo</dt><dd class="col-sm-8">{{ obj.email|default:"—" }}</dd>
+        <dt class="col-sm-4">RUT</dt><dd class="col-sm-8">{{ perfil.rut|default:"—" }}</dd>
+        <dt class="col-sm-4">Cargo</dt><dd class="col-sm-8">{{ perfil.get_rol_display }}</dd>
+        <dt class="col-sm-4">Estado</dt><dd class="col-sm-8">{% if obj.is_active %}Cuenta activa{% else %}Cuenta desactivada{% endif %}</dd>
+      </dl>
+      {% endif %}
+    </div>
+
+    {% if gestiona or clave_temporal %}
+    <div class="card p-3 mb-4">
+      <h6>Contraseña</h6>
+      {% if perfil.debe_cambiar_clave %}<p class="small text-warning-emphasis mb-2"><i class="bi bi-exclamation-circle"></i> Tiene una contraseña temporal: deberá cambiarla al ingresar.</p>{% endif %}
+      {% if gestiona %}
+      <p class="small text-muted">Si la persona olvidó su contraseña, genere una temporal. La anterior deja de funcionar de inmediato.</p>
+      {% if en_demo %}<span class="small text-muted"><i class="bi bi-info-circle"></i> No disponible en la demostración.</span>
+      {% else %}<form method="post" action="{% url 'cuenta_clave' obj.pk %}" onsubmit="return confirm('¿Restablecer la contraseña de {{ obj.get_full_name|default:obj.username|escapejs }}? La actual dejará de funcionar.')">{% csrf_token %}
+        <button class="btn btn-outline-danger btn-sm"><i class="bi bi-key"></i> Restablecer contraseña</button></form>{% endif %}
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if funcionario or asignaturas or jefaturas %}
+    <div class="card p-3 mb-4">
+      <h6>En el establecimiento</h6>
+      {% if funcionario %}<p class="small mb-2"><b>Ficha de funcionario:</b> {{ funcionario.get_cargo_display }} · {{ funcionario.get_tipo_contrato_display }} · {{ funcionario.horas_contrato|floatformat:"-1" }} h{% if funcionario.telefono %} · tel. {{ funcionario.telefono }}{% endif %}
+        {% if edita_funcionario %}<a class="ms-1" href="{% url 'funcionario_editar' funcionario.pk %}">Editar contrato y título</a>{% endif %}</p>{% endif %}
+      {% if jefaturas %}<p class="small mb-2"><b>Profesor(a) jefe:</b> {% for c in jefaturas %}{{ c }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      {% if asignaturas %}<p class="small mb-0"><b>Asignaturas que dicta:</b> {% for ac in asignaturas %}{{ ac.asignatura }} ({{ ac.curso }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card p-3 mb-4">
+      <h6>Uso de la plataforma</h6>
+      <dl class="row small mb-3">
+        <dt class="col-6">Estado</dt><dd class="col-6"><span class="badge bg-{{ estado_color }}">{{ estado_texto }}</span></dd>
+        <dt class="col-6">Último ingreso</dt><dd class="col-6">{{ obj.last_login|date:"d-m-Y H:i"|default:"Nunca" }}</dd>
+        <dt class="col-6">Última actividad</dt><dd class="col-6">{{ perfil.ultima_actividad|date:"d-m-Y H:i"|default:"—" }}</dd>
+        <dt class="col-6">Días con uso (30 días)</dt><dd class="col-6">{{ uso.dias }}</dd>
+        <dt class="col-6">Cuenta creada</dt><dd class="col-6">{{ obj.date_joined|date:"d-m-Y" }}</dd>
+      </dl>
+      <div class="small text-muted mb-1">Últimos 30 días</div>
+      <div class="d-flex flex-wrap gap-1 mb-3">{% for d in dias %}<span title="{{ d.fecha|date:'D d-m' }}{% if d.uso %}: usó la plataforma{% endif %}" style="width:14px;height:14px;border-radius:3px;display:inline-block" class="{% if d.uso %}bg-success{% else %}bg-body-secondary{% endif %}"></span>{% endfor %}</div>
+      {% if uso.herramientas %}<div class="small text-muted mb-1">Herramientas (días de uso)</div>
+      <ul class="list-unstyled small mb-0">{% for nombre, n in uso.herramientas %}<li class="d-flex justify-content-between border-bottom py-1"><span>{{ nombre }}</span><b>{{ n }}</b></li>{% endfor %}</ul>
+      {% else %}<p class="small text-muted mb-0">Sin actividad registrada en los últimos 30 días.</p>{% endif %}
+    </div>
+    {% if detalle %}
+    <div class="card p-3">
+      <h6>Detalle por día</h6>
+      <ul class="list-unstyled small mb-0">{% for d in detalle|slice:":10" %}<li class="py-1 border-bottom"><b>{{ d.fecha|date:"D d-m" }}</b> · {{ d.secciones|join:", "|default:"Inicio" }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
