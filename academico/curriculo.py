@@ -45,6 +45,28 @@ AMBITOS = OrderedDict([
     ("Interacción y Comprensión del Entorno", ["p_entorno_natural", "p_sociocultural", "p_pensamiento_matematico"]),
 ])
 COMPLEMENTARIOS.update({clave: [archivo] for clave, (_, _, archivo) in NUCLEOS.items()})
+# Educación de Personas Jóvenes y Adultas (EPJA, Decreto Supremo N° 257 de 2009). Módulo opcional: lo activa la
+# Dirección de cada establecimiento. Los niveles EPJA usan grados propios (21 a 25) para no mezclarse con los de la
+# educación regular. La formación general usa las mismas claves de asignatura (Lenguaje, Matemática, Ciencias,
+# Estudios Sociales → Historia, Inglés); la formación instrumental tiene módulos propios.
+GRADOS_EPJA = OrderedDict([
+    (21, ("1er Nivel Básico EPJA", "1er nivel básico EPJA (1° a 4° básico)", "basico", 1)),
+    (22, ("2° Nivel Básico EPJA", "2° nivel básico EPJA (5° y 6° básico)", "basico", 2)),
+    (23, ("3er Nivel Básico EPJA", "3er nivel básico EPJA (7° y 8° básico)", "basico", 3)),
+    (24, ("1er Nivel Medio EPJA", "1er nivel medio EPJA (I y II medio)", "medio", 1)),
+    (25, ("2° Nivel Medio EPJA", "2° nivel medio EPJA (III y IV medio)", "medio", 2)),
+])
+MODULOS_EPJA = OrderedDict([
+    ("epja_insercion", ("Inserción Laboral", "insercion laboral", "epja_insercion_laboral.txt")),
+    ("epja_convivencia", ("Convivencia Social", "convivencia social", "epja_convivencia_social.txt")),
+    ("epja_consumo", ("Consumo y Calidad de Vida", "consumo y calidad", "epja_consumo.txt")),
+    ("epja_tic", ("Tecnologías de la Información y Comunicación", "tecnologias de la informacion", "epja_tic.txt")),
+])
+for _clave, _archivo in (("lenguaje", "epja_lenguaje.txt"), ("matematica", "epja_matematica.txt"),
+                         ("ciencias", "epja_ciencias.txt"), ("historia", "epja_estudios_sociales.txt"),
+                         ("ingles", "epja_ingles.txt")):
+    COMPLEMENTARIOS.setdefault(_clave, []).append(_archivo)
+COMPLEMENTARIOS.update({clave: [archivo] for clave, (_, _, archivo) in MODULOS_EPJA.items()})
 ARCHIVO_ELECTIVOS = "electivos.txt"  # plan diferenciado Científico-Humanista (III y IV medio)
 ARCHIVOS = BASALES  # compatibilidad
 ROMANOS = {"I": 9, "II": 10, "III": 11, "IV": 12}
@@ -54,9 +76,39 @@ def _sin_tildes(texto):
     return "".join(c for c in unicodedata.normalize("NFD", texto or "") if unicodedata.category(c) != "Mn").lower()
 
 
+def es_grado_epja(grado):
+    return grado in GRADOS_EPJA
+
+
+def _grado_epja(t):
+    """'1er Nivel Básico EPJA' → 21 · '2° nivel medio' → 25 · 'Educación Media Adultos Segundo Nivel' → 25."""
+    m = re.search(r"nivel\s+(basico|medio)", t)
+    if not m and not re.search(r"epja|adulto", t):
+        return None
+    tipo = m.group(1) if m else ("medio" if "medi" in t else "basico" if "basic" in t else None)
+    if tipo is None:
+        return None
+    num = None
+    palabras = {"primer": 1, "segundo": 2, "tercer": 3}
+    m2 = (re.search(r"\b([123])\s*(?:er|ero|do|ro|°|º|o)?\s*nivel", t)
+          or re.search(r"nivel\s+(?:basico|medio)\s*([123])\b", t)
+          or re.search(r"\b(primer|segundo|tercer)o?\s+nivel", t)
+          or re.search(r"nivel\s+(?:basico|medio)?\s*(primer|segundo|tercer)o?\b", t))
+    if m2:
+        num = palabras.get(m2.group(1)) or int(m2.group(1))
+    if num is None:
+        return None
+    if tipo == "basico":
+        return 20 + min(num, 3)
+    return 23 + min(num, 2)  # Media TP de adultos tiene 3 niveles: el 3° (IV medio) se planifica con el 2°
+
+
 def grado_desde_texto(texto):
-    """'5° básico' → 5 · 'I medio' / '1° medio' → 9 · '8' → 8."""
+    """'5° básico' → 5 · 'I medio' / '1° medio' → 9 · '8' → 8 · '1er Nivel Básico EPJA' → 21."""
     t = _sin_tildes(texto).strip()
+    epja = _grado_epja(t)
+    if epja is not None:
+        return epja
     if re.search(r"\bnt\s*[12]\b|kinder|transicion|parvul", t):
         return GRADO_PARVULARIA
     m = re.match(r"^(iv|iii|ii|i)\s*(°|º)?\s*(ano\s+)?medio", t)
@@ -89,6 +141,7 @@ def grado_minimo_oficial(est):
     grados = {grado_desde_texto(n) for n in
               Curso.todos.filter(establecimiento=est).values_list("nivel__nombre", flat=True).distinct()}
     grados.discard(None)
+    grados -= set(GRADOS_EPJA)  # EPJA se habilita aparte (módulo opcional)
     if GRADO_PARVULARIA in grados:
         return 1
     if grados:
@@ -111,9 +164,11 @@ def electivos():
 def clave_asignatura(nombre, tipo=None):
     """Asignatura del establecimiento → clave del currículum."""
     n = _sin_tildes(nombre)
-    for clave, (_, patron, _) in NUCLEOS.items():
+    for clave, (_, patron, _) in list(NUCLEOS.items()) + list(MODULOS_EPJA.items()):
         if patron in n:
             return clave
+    if n.startswith("estudios sociales"):
+        return "historia"
     if tipo == "DIFERENCIADA" or tipo is None:
         clave = f"e_{_slug(nombre)}"[:60]
         if clave in electivos():
@@ -205,7 +260,9 @@ def oas_para(ac, anteriores=False):
     clave = clave_asignatura(ac.asignatura.nombre, ac.asignatura.tipo)
     disponibles = ObjetivoAprendizaje.disponibles()
     filtro_grado = Q(grado=0)
-    if grado is not None:
+    if grado is not None and es_grado_epja(grado):
+        filtro_grado |= Q(grado__gte=min(GRADOS_EPJA), grado__lte=grado) if anteriores else Q(grado=grado)
+    elif grado is not None:
         filtro_grado |= Q(grado__lte=grado) & ~Q(grado=GRADO_PARVULARIA) if anteriores and grado != GRADO_PARVULARIA \
             else Q(grado=grado)
     propios = Q(asignatura_propia=ac.asignatura)

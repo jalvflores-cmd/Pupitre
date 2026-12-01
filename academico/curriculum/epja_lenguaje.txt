@@ -1,0 +1,28 @@
+# EPJA – Lenguaje y Comunicación (básica) / Lengua Castellana y Comunicación (media).
+# Síntesis de los Objetivos Fundamentales y Contenidos Mínimos del Decreto Supremo N° 257 de 2009 (EPJA).
+1er nivel básico EPJA | OA1 | Leer comprensivamente textos breves y significativos de la vida cotidiana (avisos, recetas, cartas, boletas, instrucciones), reconociendo su propósito y la información explícita.
+1er nivel básico EPJA | OA2 | Decodificar con fluidez palabras, oraciones y párrafos, apoyándose en la relación entre letras y sonidos y en el contexto.
+1er nivel básico EPJA | OA3 | Escribir textos breves con propósitos funcionales (completar formularios, redactar recados, listas y cartas simples), con letra legible y ortografía básica.
+1er nivel básico EPJA | OA4 | Expresarse oralmente con claridad en situaciones comunicativas cotidianas (presentarse, solicitar información, dar instrucciones), adecuándose al interlocutor.
+1er nivel básico EPJA | OA5 | Escuchar comprensivamente mensajes orales de la vida diaria, de los medios de comunicación y del trabajo, identificando la información principal.
+1er nivel básico EPJA | OA6 | Valorar la lectura y la escritura como herramientas para participar en la vida familiar, laboral y ciudadana.
+2° nivel básico EPJA | OA1 | Leer comprensivamente textos literarios y no literarios de mediana extensión, distinguiendo ideas principales, secundarias y la intención del emisor.
+2° nivel básico EPJA | OA2 | Producir textos escritos (cartas formales, solicitudes, relatos de experiencias) organizando las ideas en párrafos y revisando su coherencia y ortografía.
+2° nivel básico EPJA | OA3 | Participar en conversaciones, entrevistas y exposiciones breves, expresando opiniones fundamentadas y respetando los turnos de habla.
+2° nivel básico EPJA | OA4 | Analizar mensajes de los medios de comunicación (noticias, avisos publicitarios), distinguiendo hechos de opiniones.
+2° nivel básico EPJA | OA5 | Utilizar un vocabulario cada vez más preciso y las reglas básicas de puntuación, acentuación y concordancia en sus producciones.
+3er nivel básico EPJA | OA1 | Leer y comprender textos literarios (narrativos, líricos y dramáticos) relacionándolos con su experiencia de vida y su contexto sociocultural.
+3er nivel básico EPJA | OA2 | Comprender y evaluar textos informativos y argumentativos, identificando tesis, argumentos y la confiabilidad de las fuentes.
+3er nivel básico EPJA | OA3 | Escribir textos expositivos y argumentativos breves con una estructura adecuada, usando conectores y un registro formal.
+3er nivel básico EPJA | OA4 | Exponer y debatir oralmente sobre temas de interés comunitario o laboral, fundamentando sus puntos de vista.
+3er nivel básico EPJA | OA5 | Reconocer y usar estrategias de comprensión lectora (predecir, inferir, resumir) en textos de estudio y de trabajo.
+1er nivel medio EPJA | OA1 | Comprender y analizar textos literarios de distintos géneros y épocas, interpretando su sentido y su relación con el contexto de producción.
+1er nivel medio EPJA | OA2 | Leer críticamente textos de los medios de comunicación, reconociendo su propósito, sus recursos persuasivos y su postura frente al tema.
+1er nivel medio EPJA | OA3 | Producir textos escritos expositivos y argumentativos coherentes y cohesionados, planificando, redactando y revisando sus borradores.
+1er nivel medio EPJA | OA4 | Participar en situaciones de comunicación oral formal (exposiciones, foros, entrevistas laborales), adecuando el registro y el lenguaje no verbal.
+1er nivel medio EPJA | OA5 | Aplicar conocimientos de gramática, léxico y ortografía para mejorar la corrección y precisión de sus textos.
+2° nivel medio EPJA | OA1 | Interpretar obras literarias significativas de la literatura chilena, latinoamericana y universal, considerando su visión de mundo y sus temas.
+2° nivel medio EPJA | OA2 | Evaluar críticamente discursos argumentativos (columnas de opinión, debates, discursos públicos), identificando falacias y estrategias de persuasión.
+2° nivel medio EPJA | OA3 | Escribir ensayos y textos argumentativos que defiendan una postura propia con evidencias y contraargumentos.
+2° nivel medio EPJA | OA4 | Producir textos orales y escritos propios del ámbito laboral y ciudadano (currículum vitae, informes, cartas de reclamo, presentaciones).
+2° nivel medio EPJA | OA5 | Investigar sobre un tema de interés usando fuentes diversas y comunicar los resultados de forma oral y escrita.

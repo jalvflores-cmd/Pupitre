@@ -69,6 +69,8 @@ class Command(BaseCommand):
                 with en_establecimiento(liceo):
                     self.demo_libro(anio, cursos=1)
                     self.demo_resultados(liceo)
+                    if datos["sufijo"] == "poli":
+                        self.demo_epja(anio, liceo, datos)
         self.demo_red(escuela)
         self.demo_personal(escuela)
         self.demo_horarios(anio)
@@ -440,12 +442,14 @@ class Command(BaseCommand):
                     c.save(update_fields=["nota"])
 
     # ------------------------------------------------------------------ Libro de clases
-    def demo_libro(self, anio, cursos=1):
-        """Leccionario y asistencia de las últimas semanas (solo si el establecimiento aún no tiene clases)."""
+    def demo_libro(self, anio, cursos=1, lista=None):
+        """Leccionario y asistencia de las últimas semanas (solo si el establecimiento aún no tiene clases).
+
+        lista: cursos específicos (solo los que aún no tienen clases), p. ej. los cursos EPJA de demostración."""
         from academico.libro import recalcular_asistencia, semestre_de
 
         hoy = date.today()
-        if Clase.objects.exists() or hoy.year != anio:
+        if hoy.year != anio or (lista is None and Clase.objects.exists()):
             return
         rnd = random.Random(f"libro-{anio}")
         dias = []
@@ -454,8 +458,11 @@ class Command(BaseCommand):
             if d.weekday() < 5:
                 dias.append(d)
             d += timedelta(days=1)
-        lista = (Curso.objects.filter(anio=anio, profesor_jefe__isnull=False)
-                 .order_by("-nivel__orden", "letra")[:cursos])
+        if lista is None:
+            lista = (Curso.objects.filter(anio=anio, profesor_jefe__isnull=False)
+                     .order_by("-nivel__orden", "letra")[:cursos])
+        else:
+            lista = [c for c in lista if not Clase.objects.filter(asignatura_curso__curso=c).exists()]
         from academico.curriculo import oas_para
 
         for curso in lista:
@@ -499,6 +506,52 @@ class Command(BaseCommand):
                         clase.firmada_en = timezone.make_aware(datetime.combine(d, clase.hora_inicio)) + timedelta(hours=1, minutes=25)
                     clase.save()
             recalcular_asistencia(curso)
+
+    def demo_epja(self, anio, liceo, datos):
+        """Módulo opcional EPJA activo en el liceo polivalente: tres cursos vespertinos con su plan, estudiantes
+        jóvenes y adultos, notas y leccionario. Solo la primera vez (si la Dirección lo desactiva, se respeta)."""
+        from academico.epja import crear_curso
+
+        if Curso.objects.filter(nivel__ensenanza__in=["EPJA_BASICA", "EPJA_MEDIA"]).exists():
+            return
+        liceo.epja = True
+        liceo.save(update_fields=["epja"])
+        rnd = random.Random("epja")
+        sx = datos["sufijo"]
+        profes = [Perfil.objects.get(usuario__username=f"profe.{sx}" if i == 0 else f"profe{i + 1}.{sx}").usuario
+                  for i in range(len(datos["profesores"]))]
+        rut_base = 9_400_000
+        cursos = []
+        for c, grado in enumerate((23, 24, 25)):
+            curso, _ = crear_curso(grado, "A", anio)
+            curso.profesor_jefe = profes[c % len(profes)]
+            curso.save(update_fields=["profesor_jefe"])
+            cursos.append(curso)
+            for i, ac in enumerate(curso.asignaturas_curso.select_related("asignatura")):
+                ac.profesor = profes[(i + c) % len(profes)]
+                ac.save(update_fields=["profesor"])
+            ests = []
+            for _ in range(9):
+                rut_base += rnd.randint(40_000, 900_000)
+                nombre = rnd.choice(NOMBRES)
+                ests.append(Estudiante.objects.create(
+                    rut=f"{rut_base}-{calcular_dv(rut_base)}", nombres=nombre,
+                    apellido_paterno=rnd.choice(APELLIDOS), apellido_materno=rnd.choice(APELLIDOS), curso=curso,
+                    fecha_nacimiento=date(anio - rnd.randint(18, 52), rnd.randint(1, 12), rnd.randint(1, 28)),
+                    genero="F" if nombre in FEMENINOS else "M",
+                    direccion=f"{rnd.choice(CALLES)} {rnd.randint(100, 2500)}", comuna="Chillán",
+                    telefono=f"+56 9 {rnd.randint(1000, 9999)} {rnd.randint(1000, 9999)}",
+                    religion=Religion.NO_OPTA,
+                    porcentaje_asistencia=Decimal(str(round(rnd.uniform(75, 98), 1)))))
+            notas = []
+            for ac in curso.asignaturas_curso.all():
+                for sem, mes in ((1, 5), (2, 9)):
+                    ev = Evaluacion.objects.create(asignatura_curso=ac, nombre="Evaluación 1", semestre=sem,
+                                                   fecha=date(anio, mes, 12))
+                    notas += [Calificacion(evaluacion=ev, estudiante=e, nota=Decimal(str(round(
+                        min(7, max(2.5, rnd.gauss(5.3, 0.8))), 1)))) for e in ests]
+            Calificacion.objects.bulk_create(notas)
+        self.demo_libro(anio, lista=cursos)
 
     # ------------------------------------------------------------------ Plataforma con varios establecimientos
 

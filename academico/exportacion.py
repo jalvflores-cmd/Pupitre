@@ -250,6 +250,8 @@ def _descripcion_nivel(nivel):
         return primero + " año de Enseñanza Media"
     if nivel.ensenanza == "PARVULARIA":
         return f"{nombre} (Educación Parvularia)"
+    if nivel.ensenanza in ("EPJA_BASICA", "EPJA_MEDIA"):
+        return f"{nombre} ({nivel.get_ensenanza_display()})"
     return nombre
 
 
@@ -268,7 +270,11 @@ def _tipo_ensenanza(nivel, curso=None):
 
 def _siguiente_nivel(nivel):
     from .models import Nivel
-    return Nivel.objects.filter(orden__gt=nivel.orden).order_by("orden").first()
+    epja = [Nivel.Ensenanza.EPJA_BASICA, Nivel.Ensenanza.EPJA_MEDIA]
+    siguientes = Nivel.objects.filter(orden__gt=nivel.orden)
+    # La educación regular y la EPJA son trayectorias distintas: IV medio no «promueve» a un nivel EPJA.
+    siguientes = siguientes.filter(ensenanza__in=epja) if nivel.ensenanza in epja else siguientes.exclude(ensenanza__in=epja)
+    return siguientes.order_by("orden").first()
 
 
 def _membrete(titulo, subtitulo="", decreto=True):

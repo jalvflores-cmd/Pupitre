@@ -73,6 +73,8 @@ def aplicar_plan(curso, asignaturas=None):
     """Agrega al curso las asignaturas del plan oficial que le falten. Devuelve cuántas agregó (None si no aplica)."""
     if es_parvularia(curso):
         return aplicar_plan_parvularia(curso)
+    if curso.es_epja:
+        return aplicar_plan_epja(curso)
     grado = grado_basica(curso)
     if grado is None:
         return aplicar_plan_media(curso)
@@ -192,5 +194,56 @@ def aplicar_plan_media(curso, electivos=None):
         _, creada = AsignaturaCurso.objects.get_or_create(
             curso=curso, asignatura=_asignatura(nombre, tipo, orden=60 if tipo != "ASIGNATURA" else 50),
             defaults={"horas_semanales": horas})
+        agregadas += creada
+    return agregadas
+
+
+# --------------------------------------------------------------------------- EPJA (módulo opcional)
+# Educación de Personas Jóvenes y Adultas, modalidad regular: formación general + formación instrumental (módulos).
+# Horas semanales referenciales: cada establecimiento las ajusta a su plan aprobado.
+
+DECRETO_EPJA = "Decreto Supremo N° 257 de 2009 y Decreto Exento N° 1000 de 2009 (EPJA)"
+_GENERAL_BASICA = [("Lenguaje y Comunicación", 6), ("Educación Matemática", 6), ("Ciencias Naturales", 4),
+                   ("Estudios Sociales", 4)]
+_GENERAL_MEDIA = [("Lengua Castellana y Comunicación", 5), ("Educación Matemática", 5),
+                  ("Idioma Extranjero: Inglés", 3), ("Ciencias Naturales", 4), ("Estudios Sociales", 4)]
+PLAN_EPJA = {
+    21: [("Lenguaje y Comunicación", 8, "ASIGNATURA"), ("Educación Matemática", 8, "ASIGNATURA"),
+         ("Ciencias Naturales", 2, "ASIGNATURA"), ("Estudios Sociales", 2, "ASIGNATURA")],
+    22: [(n, h, "ASIGNATURA") for n, h in _GENERAL_BASICA] + [
+        ("Inserción Laboral", 2, "MODULO_EPJA"), ("Convivencia Social", 2, "MODULO_EPJA"),
+        ("Consumo y Calidad de Vida", 2, "MODULO_EPJA")],
+    23: [(n, h, "ASIGNATURA") for n, h in _GENERAL_BASICA] + [
+        ("Inserción Laboral", 2, "MODULO_EPJA"), ("Convivencia Social", 2, "MODULO_EPJA"),
+        ("Consumo y Calidad de Vida", 2, "MODULO_EPJA")],
+    24: [(n, h, "ASIGNATURA") for n, h in _GENERAL_MEDIA] + [
+        ("Convivencia Social", 2, "MODULO_EPJA"), ("Inserción Laboral", 2, "MODULO_EPJA"),
+        ("Tecnologías de la Información y Comunicación", 2, "MODULO_EPJA")],
+    25: [(n, h, "ASIGNATURA") for n, h in _GENERAL_MEDIA] + [
+        ("Consumo y Calidad de Vida", 2, "MODULO_EPJA"), ("Convivencia Social", 2, "MODULO_EPJA"),
+        ("Tecnologías de la Información y Comunicación", 2, "MODULO_EPJA")],
+}
+ORDEN_EPJA = ["Lenguaje y Comunicación", "Lengua Castellana y Comunicación", "Educación Matemática",
+              "Idioma Extranjero: Inglés", "Ciencias Naturales", "Estudios Sociales", "Inserción Laboral",
+              "Convivencia Social", "Consumo y Calidad de Vida", "Tecnologías de la Información y Comunicación"]
+
+
+def plan_epja(curso):
+    """Lista de (nombre, horas, tipo) del plan EPJA del curso; None si no es un curso EPJA."""
+    from .curriculo import grado_de_curso
+
+    return PLAN_EPJA.get(grado_de_curso(curso))
+
+
+def aplicar_plan_epja(curso):
+    plan = plan_epja(curso)
+    if plan is None:
+        return None
+    agregadas = 0
+    for nombre, horas, tipo in plan:
+        asignatura, _ = Asignatura.objects.get_or_create(nombre=nombre, defaults={
+            "orden": 70 + ORDEN_EPJA.index(nombre), "tipo": tipo})
+        _, creada = AsignaturaCurso.objects.get_or_create(curso=curso, asignatura=asignatura,
+                                                          defaults={"horas_semanales": horas})
         agregadas += creada
     return agregadas

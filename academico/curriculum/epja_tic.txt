@@ -1,0 +1,9 @@
+# EPJA – Formación instrumental: Tecnologías de la Información y Comunicación. Síntesis de los OF-CMO del Decreto Supremo N° 257 de 2009.
+1er nivel medio EPJA | OA1 | Usar el computador y el teléfono inteligente para tareas básicas: archivos, procesador de texto, correo electrónico.
+1er nivel medio EPJA | OA2 | Buscar, seleccionar y evaluar información en internet, reconociendo fuentes confiables.
+1er nivel medio EPJA | OA3 | Realizar trámites y servicios en línea (ClaveÚnica, banca, salud, postulaciones) de forma segura.
+1er nivel medio EPJA | OA4 | Aplicar normas de seguridad y privacidad digital (contraseñas, fraudes, protección de datos personales).
+2° nivel medio EPJA | OA1 | Usar planillas de cálculo para organizar datos, hacer cálculos y gráficos de uso laboral y doméstico.
+2° nivel medio EPJA | OA2 | Elaborar presentaciones y documentos digitales para comunicar información en el trabajo y los estudios.
+2° nivel medio EPJA | OA3 | Comunicarse y colaborar en entornos digitales (videollamadas, documentos compartidos) con responsabilidad.
+2° nivel medio EPJA | OA4 | Analizar el impacto de las tecnologías digitales en el trabajo, la vida social y la ciudadanía.

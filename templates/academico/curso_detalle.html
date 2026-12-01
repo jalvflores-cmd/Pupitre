@@ -4,6 +4,8 @@
 {% block contenido %}
 <div class="p-encabezado">
   <div><div class="miga"><a href="{% url 'cursos' %}">Cursos</a> / {{ curso.nombre_corto }}</div><h3>{{ curso }}</h3>
+    {% if curso.es_epja %}<div class="mb-1"><span class="badge bg-success-subtle text-success-emphasis"><i class="bi bi-mortarboard"></i> {{ curso.nivel.get_ensenanza_display }}</span></div>{% endif %}
+    {% if epja_inactivo %}<div class="alert alert-warning py-1 px-2 small mb-1">El módulo EPJA está desactivado: este curso no aparece en el libro de clases. La Dirección puede activarlo en <a href="{% url 'epja' %}">EPJA</a>.</div>{% endif %}
     {% if curso.modalidad %}<div class="mb-1"><span class="badge {% if curso.modalidad == 'TP' %}bg-warning-subtle text-warning-emphasis{% else %}bg-info-subtle text-info-emphasis{% endif %}">{{ curso.descripcion_modalidad }}</span></div>{% endif %}
     <div class="sub">Profesor(a) jefe: {{ curso.profesor_jefe.get_full_name|default:"sin asignar" }} · {{ resumenes|length }} estudiantes · <a href="{% url 'convivencia' %}?curso={{ curso.pk }}">{{ n_anotaciones }} anotaciones</a></div></div>
   {% if informes or informe_pie %}

@@ -23,6 +23,7 @@ AREAS = OrderedDict([
         ("notas_editar_todas", "Ingresar y corregir notas de cualquier asignatura", [D, U], "curricular"),
         ("evaluaciones_pendientes", "Evaluaciones atrasadas de todos los cursos: motivo (ausencia, licencia) y recuperación", [D, U], "curricular"),
         ("plan_estudios", "Plan de estudios: asignaturas, carga horaria y profesores de cada curso", [D, U], "curricular"),
+        ("epja_activar", "Activar o desactivar el módulo EPJA (educación de personas jóvenes y adultas)", [D], "curricular"),
         ("curriculum_editar", "Currículum: agregar o importar OA propios", [U], "curricular"),
         ("horarios_editar", "Armar y editar horarios", [D, U], "curricular"),
         ("ensayos", "Ensayos SIMCE, DIA y PAES (crear, imprimir, analizar y material de apoyo)", [U], "curricular"),

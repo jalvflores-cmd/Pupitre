@@ -1,0 +1,26 @@
+# EPJA – Educación Matemática. Síntesis de los OF-CMO del Decreto Supremo N° 257 de 2009.
+1er nivel básico EPJA | OA1 | Leer, escribir, ordenar y comparar números naturales hasta el millón, usándolos en situaciones de la vida diaria (precios, boletas, sueldos).
+1er nivel básico EPJA | OA2 | Resolver problemas cotidianos con adición, sustracción, multiplicación y división de números naturales, con y sin calculadora.
+1er nivel básico EPJA | OA3 | Usar unidades de medida de longitud, masa, capacidad y tiempo en situaciones del hogar y del trabajo.
+1er nivel básico EPJA | OA4 | Reconocer figuras y cuerpos geométricos en el entorno y describir sus características.
+1er nivel básico EPJA | OA5 | Leer e interpretar información presentada en tablas y gráficos simples (cuentas de servicios, horarios, encuestas).
+2° nivel básico EPJA | OA1 | Resolver problemas que involucren fracciones y números decimales en contextos de compra, medición y recetas.
+2° nivel básico EPJA | OA2 | Calcular e interpretar porcentajes en situaciones de consumo (descuentos, intereses, IVA).
+2° nivel básico EPJA | OA3 | Calcular perímetros y áreas de figuras planas en situaciones prácticas (terrenos, pintura, construcción).
+2° nivel básico EPJA | OA4 | Organizar datos en tablas y gráficos de barras y calcular el promedio para analizar información cotidiana.
+2° nivel básico EPJA | OA5 | Reconocer y aplicar la proporcionalidad directa en problemas de la vida diaria.
+3er nivel básico EPJA | OA1 | Operar con números enteros y racionales, resolviendo problemas en contextos laborales y económicos.
+3er nivel básico EPJA | OA2 | Usar expresiones algebraicas y ecuaciones de primer grado para modelar y resolver problemas.
+3er nivel básico EPJA | OA3 | Aplicar la proporcionalidad directa e inversa y el cálculo de porcentajes en presupuestos y créditos.
+3er nivel básico EPJA | OA4 | Calcular áreas y volúmenes de cuerpos geométricos simples (prismas, cilindros) en situaciones prácticas.
+3er nivel básico EPJA | OA5 | Interpretar información estadística de medios de comunicación usando medidas de tendencia central.
+1er nivel medio EPJA | OA1 | Resolver problemas con números reales, potencias y raíces en contextos científicos, laborales y financieros.
+1er nivel medio EPJA | OA2 | Plantear y resolver ecuaciones, inecuaciones y sistemas de ecuaciones lineales que modelen situaciones reales.
+1er nivel medio EPJA | OA3 | Representar e interpretar funciones lineales y afines en el plano cartesiano (tarifas, costos, ingresos).
+1er nivel medio EPJA | OA4 | Aplicar el teorema de Pitágoras, la semejanza y la congruencia de figuras en problemas geométricos.
+1er nivel medio EPJA | OA5 | Analizar datos y calcular probabilidades de eventos simples para tomar decisiones informadas.
+2° nivel medio EPJA | OA1 | Modelar situaciones con funciones cuadráticas, exponenciales y logarítmicas (crecimiento, interés compuesto, depreciación).
+2° nivel medio EPJA | OA2 | Resolver problemas de matemática financiera: interés simple y compuesto, créditos, cuotas y ahorro.
+2° nivel medio EPJA | OA3 | Aplicar razones trigonométricas y nociones de geometría analítica en problemas de medición.
+2° nivel medio EPJA | OA4 | Interpretar críticamente información estadística (muestras, dispersión, gráficos) de estudios y encuestas.
+2° nivel medio EPJA | OA5 | Calcular probabilidades y analizar su uso en la toma de decisiones personales y laborales.

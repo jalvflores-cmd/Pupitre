@@ -96,10 +96,12 @@ def curso_detalle(request, pk):
     diferenciado = [ac for ac in asignaturas if ac.asignatura.tipo == Asignatura.Tipo.DIFERENCIADA]
     modulos_tp = [ac for ac in asignaturas if ac.asignatura.tipo == Asignatura.Tipo.MODULO_TP]
     talleres = [ac for ac in asignaturas if ac.asignatura.tipo == Asignatura.Tipo.TALLER]
+    modulos_epja = [ac for ac in asignaturas if ac.asignatura.tipo == Asignatura.Tipo.MODULO_EPJA]
     return render(request, "academico/curso_detalle.html", {
         "curso": curso, "asignaturas": asignaturas, "resumenes": resumenes,
         "del_plan": del_plan, "talleres": talleres,
-        "grupos": [("Formación general" if (diferenciado or modulos_tp) else "Plan de estudios", del_plan),
+        "grupos": [("Formación general" if (diferenciado or modulos_tp or modulos_epja) else "Plan de estudios", del_plan),
+                   ("Formación instrumental EPJA (módulos)", modulos_epja),
                    ("Plan diferenciado Científico-Humanista (electivos)", diferenciado),
                    (f"Módulos de la especialidad{': ' + curso.especialidad if curso.especialidad else ''}", modulos_tp),
                    ("Talleres JEC (Jornada Escolar Completa)", talleres),
@@ -112,6 +114,7 @@ def curso_detalle(request, pk):
         "informe_pie": puede_informe_pie(request.user, curso),
         "n_pie": len(estudiantes_con_informe(curso)),
         "n_anotaciones": Anotacion.objects.filter(estudiante__curso=curso).count(),
+        "epja_inactivo": curso.es_epja and not curso.establecimiento.epja,
     })
 
 

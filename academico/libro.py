@@ -35,6 +35,13 @@ from .permisos import (
 )
 
 ESTADOS = AsistenciaClase.Estado
+EPJA = ["EPJA_BASICA", "EPJA_MEDIA"]
+
+
+def exigir_epja(curso):
+    """Los cursos EPJA solo se usan en el libro de clases si la Dirección activó el módulo EPJA."""
+    if curso.es_epja and not getattr(curso.establecimiento, "epja", False):
+        raise Http404("El módulo EPJA no está activo en este establecimiento.")
 NOMBRES_MES = ["", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
                "octubre", "noviembre", "diciembre"]
 
@@ -125,7 +132,10 @@ def _sincronizar_evaluacion(request, clase, datos):
 @login_required
 def libro(request):
     """Entrada del menú: las asignaturas del usuario y los libros de curso que puede ver."""
-    acs = (asignaturas_curso_visibles(request.user).filter(curso__anio=anio_actual())
+    acs = asignaturas_curso_visibles(request.user).filter(curso__anio=anio_actual())
+    if not Establecimiento.actual().epja:  # módulo opcional EPJA desactivado: sus cursos no se muestran
+        acs = acs.exclude(curso__nivel__ensenanza__in=EPJA)
+    acs = (acs
            .annotate(n_clases=Count("clases", distinct=True),
                      n_firmadas=Count("clases", filter=Q(clases__firmada_en__isnull=False), distinct=True))
            .order_by("curso__nivel__orden", "curso__letra", "asignatura__orden", "asignatura__nombre"))
@@ -147,6 +157,7 @@ def libro(request):
 def leccionario(request, ac_pk):
     ac = get_object_or_404(AsignaturaCurso.objects.select_related("curso__nivel", "asignatura", "profesor"), pk=ac_pk)
     exigir(puede_ver_asignatura_curso(request.user, ac))
+    exigir_epja(ac.curso)
     clases = list(ac.clases.select_related("evaluacion", "firmada_por")
                   .annotate(ausentes=Count("asistencias", filter=Q(asistencias__estado=ESTADOS.AUSENTE)))
                   .order_by("-fecha", "-hora_inicio", "-id"))
@@ -176,6 +187,7 @@ def clase_form(request, ac_pk=None, pk=None):
             except ValueError:
                 pass
     exigir(puede_editar_notas(request.user, ac) and not es_solo_lectura(request.user))
+    exigir_epja(ac.curso)
     if clase.firmada:
         messages.warning(request, "La clase ya está firmada y no se puede modificar.")
         return redirect("clase_detalle", pk=clase.pk)
@@ -353,6 +365,7 @@ def datos_mes(curso, anio, mes):
 def libro_curso(request, pk):
     curso = get_object_or_404(Curso.objects.select_related("nivel", "profesor_jefe"), pk=pk)
     exigir(puede_ver_informe_curso(request.user, curso))
+    exigir_epja(curso)
     anio, mes = _mes(request, curso)
     datos = datos_mes(curso, anio, mes)
     previo = datetime.date(anio, mes, 1) - datetime.timedelta(days=1)
@@ -542,9 +555,12 @@ def curriculum(request):
              for a in Asignatura.objects.exclude(tipo=Asignatura.Tipo.ASIGNATURA).order_by("nombre")]
     return render(request, "academico/curriculum.html", {
         "secciones": secciones, "total": qs.count(), "form": form, "puede": puede, "tiene_propias": bool(propias),
-        "asignaturas": ObjetivoAprendizaje._meta.get_field("asignatura").choices, "otras": otras,
+        "asignaturas": [(c, n) for c, n in ObjetivoAprendizaje._meta.get_field("asignatura").choices
+                        if Establecimiento.actual().epja or not c.startswith("epja_")], "otras": otras,
         "grados": [(g, n) for g, n in GRADOS_CURRICULUM
-                   if g == 0 or (g >= curriculo.grado_minimo_oficial(Establecimiento.actual())
-                                 and not (g == 13 and curriculo.grado_minimo_oficial(Establecimiento.actual()) > 1))],
+                   if g == 0 or (Establecimiento.actual().epja if curriculo.es_grado_epja(g) else
+                                 (g >= curriculo.grado_minimo_oficial(Establecimiento.actual())
+                                  and not (g == 13 and curriculo.grado_minimo_oficial(Establecimiento.actual()) > 1)))],
+        "epja": Establecimiento.actual().epja,
         "asig": asig, "grado": grado, "q": q,
     })
