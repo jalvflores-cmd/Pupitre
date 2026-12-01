@@ -12,6 +12,18 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+
+def _equipo_liceo(sx, especialidad=(), profesor_jefe="Profesor(a) jefe"):
+    """Cargos de un liceo demo: los mismos de la escuela básica, sin educador(a) de párvulos."""
+    return [(f"director.{sx}", "Director(a)"), (f"utp.{sx}", "Jefe(a) de UTP"), (f"profe.{sx}", profesor_jefe),
+            (f"profe.edfisica.{sx}", "Profesor(a) de asignatura"), *especialidad,
+            (f"inspector.{sx}", "Inspector(a) general"), (f"convivencia.{sx}", "Encargado(a) de convivencia"),
+            (f"orientador.{sx}", "Orientador(a)"), (f"dupla.{sx}", "Dupla psicosocial"),
+            (f"coord.pie.{sx}", "Coordinador(a) PIE"), (f"encargado.sep.{sx}", "Encargado(a) SEP"),
+            (f"coord.ciclo.{sx}", "Coordinador(a) de ciclo"), (f"secretaria.{sx}", "Secretaría"),
+            (f"admin.{sx}", "Administrador(a) del establecimiento")]
+
+
 # slug -> datos del enlace. «establecimiento» es el nombre exacto creado por `datos_demo`;
 # None = demo del nivel sostenedor (red de establecimientos).
 DEMOS = {
@@ -49,28 +61,27 @@ DEMOS = {
         "titulo": "Liceo Científico-Humanista", "establecimiento": "Liceo Los Coigües",
         "descripcion": "Liceo de Enseñanza Media Científico-Humanista (I a IV medio) con plan diferenciado.",
         "destacados": ["Plan de estudios oficial de I a IV medio", "Plan diferenciado con electivos", "Libro de clases digital, notas e informes", "Resultados SIMCE y PAES"],
-        "usuarios": [("director.hc", "Director(a)"), ("utp.hc", "Jefe(a) de UTP"), ("profe.hc", "Profesor(a) jefe")],
+        "usuarios": _equipo_liceo("hc"),
     },
     "tecnico-profesional": {
         "titulo": "Liceo Técnico-Profesional", "establecimiento": "Liceo Industrial y Comercial Las Araucarias",
         "descripcion": "Liceo Técnico-Profesional con especialidades y módulos de formación diferenciada.",
         "destacados": ["Especialidades y módulos de la formación diferenciada", "Actas de IV medio TP", "Libro de clases digital, notas e informes", "Horarios por curso y por profesor"],
-        "usuarios": [("director.tp", "Director(a)"), ("utp.tp", "Jefe(a) de UTP"),
-                     ("profe.tp", "Profesor(a) de especialidad")],
+        "usuarios": _equipo_liceo("tp", especialidad=[("profe.admin.tp", "Profesor(a) de especialidad: Administración"),
+                                                       ("profe.mecanica.tp", "Profesor(a) de especialidad: Mecánica Automotriz")]),
     },
     "polivalente": {
         "titulo": "Liceo Polivalente", "establecimiento": "Liceo Polivalente Río Ñuble",
         "descripcion": "Liceo con formación Científico-Humanista y Técnico-Profesional en el mismo establecimiento.",
         "destacados": ["Cursos HC y TP en el mismo establecimiento", "Plan de estudios oficial por modalidad", "Libro de clases digital, notas e informes", "Convivencia escolar y apoyo a estudiantes"],
-        "usuarios": [("director.poli", "Director(a)"), ("utp.poli", "Jefe(a) de UTP"),
-                     ("profe.poli", "Profesor(a) jefe")],
+        "usuarios": _equipo_liceo("poli", especialidad=[("profe.gastronomia.poli",
+                                                         "Profesor(a) de especialidad: Gastronomía")]),
     },
     "epja": {
         "titulo": "Educación de personas jóvenes y adultas (EPJA)", "establecimiento": "Liceo Polivalente Río Ñuble",
         "descripcion": "Modalidad EPJA activa: cursos vespertinos con su plan de estudios (Ord. 4369 / DS 136/2025).",
         "destacados": ["Cursos vespertinos con plan EPJA vigente", "OA de las Bases Curriculares EPJA", "Libro de clases digital EPJA", "Notas e informes por nivel"],
-        "usuarios": [("director.poli", "Director(a)"), ("utp.poli", "Jefe(a) de UTP"),
-                     ("profe.poli", "Profesor(a) EPJA")],
+        "usuarios": _equipo_liceo("poli", profesor_jefe="Profesor(a) jefe (también EPJA)"),
     },
     "sostenedor": {
         "titulo": "Sostenedor con varios establecimientos", "establecimiento": None,

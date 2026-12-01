@@ -79,6 +79,8 @@ class Command(BaseCommand):
         crear_escuela_unidocente(anio)  # escuela unidocente: una docente con todos los niveles
         self.demo_red(escuela)
         self.demo_personal(escuela)
+        for datos in LICEOS:
+            self.demo_funcionarios_liceo(datos)
         self.demo_horarios(anio)
         self.demo_administrativo(anio)
         self.demo_calendario()
@@ -669,6 +671,69 @@ class Command(BaseCommand):
         if escuela.sostenedor_id is None and not ParametrosPersonal.objects.filter(establecimiento=escuela).exists():
             ParametrosPersonal.objects.create(establecimiento=escuela, **montos)
 
+    def demo_funcionarios_liceo(self, datos):
+        """Completa en cada liceo demo los mismos cargos que tiene la Escuela Gabriela Mistral (sin educadora de
+        párvulos: los liceos no tienen NT1 ni NT2) y, en los liceos con TP, profesores de especialidad.
+        Idempotente: solo crea las cuentas y fichas que faltan; solo reasigna asignaturas que siguen en manos de
+        los profesores generados por la demo."""
+        from academico.models import AsistenciaFuncionario
+
+        liceo = Establecimiento.objects.filter(nombre=datos["nombre"]).first()
+        if liceo is None:
+            return
+        sx = datos["sufijo"]
+        rnd = random.Random(f"funcionarios-{sx}")
+        with en_establecimiento(liceo):
+            originales = list(User.objects.filter(username__in=[f"profe.{sx}"] + [
+                f"profe{i + 1}.{sx}" for i in range(1, len(datos["profesores"]))]))
+            nuevas = []
+            for i, (username, nombre, apellido, rol, cargo, titulo, mencion, horas) in enumerate(datos["personal"]):
+                u, creado = User.objects.get_or_create(username=username, defaults={
+                    "first_name": nombre, "last_name": apellido})
+                if creado:
+                    u.set_password("demo1234")
+                    u.save()
+                Perfil.objects.get_or_create(usuario=u, defaults={"rol": rol, "establecimiento": liceo})
+                if rol == Perfil.Rol.ADMIN or Funcionario.objects.filter(usuario=u).exists():
+                    continue
+                cuerpo = 23_000_000 + datos["rut_base"] + i
+                rut = f"{cuerpo}-{calcular_dv(cuerpo)}"
+                if Funcionario.objects.filter(rut=rut).exists():
+                    continue
+                anios = rnd.randint(2, 30)
+                docente = cargo != Funcionario.Cargo.ASISTENTE
+                nuevas.append(Funcionario.objects.create(
+                    usuario=u, rut=rut, nombres=nombre, apellido_paterno=apellido.split()[0],
+                    apellido_materno=" ".join(apellido.split()[1:]), cargo=cargo, titulo=titulo, mencion=mencion,
+                    tipo_contrato=rnd.choice(["TITULAR", "TITULAR", "CONTRATA"]), horas_contrato=horas,
+                    email=f"{username}@ejemplo.cl", anios_experiencia=anios if docente else None,
+                    tramo=("INICIAL" if anios < 4 else rnd.choice(["TEMPRANO", "AVANZADO", "EXPERTO_I"])) if docente else "",
+                    brp_mencion=bool(mencion) and docente))
+            # Asignaturas y módulos de especialidad para los nuevos profesores
+            for username, asignaturas, especialidad in datos["asignaciones"]:
+                profe = User.objects.filter(username=username).first()
+                acs = AsignaturaCurso.objects.filter(profesor__in=originales, curso__nivel__ensenanza="MEDIA")
+                if especialidad:
+                    acs = acs.filter(curso__especialidad=especialidad, asignatura__tipo="MODULO_TP")
+                else:
+                    acs = acs.filter(asignatura__nombre__in=asignaturas)
+                if profe:
+                    acs.update(profesor=profe)
+            # Si el liceo ya tiene asistencia del personal, se completa la de las fichas nuevas
+            if nuevas and AsistenciaFuncionario.objects.exists():
+                hoy = timezone.localdate()
+                registros = []
+                for d in (hoy - timedelta(days=i) for i in range(1, 30)):
+                    if d.weekday() >= 5:
+                        continue
+                    for f in nuevas:
+                        tarde = rnd.random() < 0.08
+                        registros.append(AsistenciaFuncionario(
+                            funcionario=f, fecha=d, estado="T" if tarde else "P",
+                            entrada=time(8, rnd.randint(16, 40)) if tarde else time(7, rnd.randint(40, 59)),
+                            salida=time(17, rnd.randint(0, 20)), minutos_atraso=rnd.randint(5, 25) if tarde else 0))
+                AsistenciaFuncionario.objects.bulk_create(registros, ignore_conflicts=True)
+
     def demo_horarios(self, anio):
         """Genera los horarios de cada establecimiento que aún no tiene ninguno."""
         from academico.horarios import generar
@@ -992,3 +1057,58 @@ LICEOS = [
                 (4, "A", "HC", "", ["Biología de los Ecosistemas", "Física", "Límites, Derivadas e Integrales"]),
                 (4, "B", "TP", "Gastronomía", None)]},
 ]
+
+
+# Personal de cada liceo demo: los mismos cargos de la Escuela Gabriela Mistral, sin educadora de párvulos.
+# (usuario, nombres, apellidos, rol, cargo de la ficha, título, mención, horas de contrato)
+def _personal_liceo(sx, nombres):
+    R, D, T, A, DO = Perfil.Rol, "DIRECTIVO", "TECNICO", "ASISTENTE", "DOCENTE"
+    cargos = [
+        (f"inspector.{sx}", R.INSPECTOR, D, "Profesor(a) de Historia y Geografía", "", 44),
+        (f"convivencia.{sx}", R.CONVIVENCIA, A, "Psicólogo(a)", "Convivencia escolar", 44),
+        (f"orientador.{sx}", R.ORIENTADOR, T, "Profesor(a) de Educación Media", "Orientación vocacional", 44),
+        (f"dupla.{sx}", R.DUPLA, A, "Trabajador(a) social", "", 44),
+        (f"coord.pie.{sx}", R.PIE, T, "Profesor(a) de Educación Diferencial", "Trastornos del aprendizaje", 44),
+        (f"encargado.sep.{sx}", R.SEP, T, "Profesor(a) de Matemática", "Gestión educacional", 30),
+        (f"coord.ciclo.{sx}", R.CICLO, T, "Profesor(a) de Lenguaje y Comunicación", "Coordinación de I y II medio", 38),
+        (f"secretaria.{sx}", R.SECRETARIA, A, "Técnico(a) en Administración", "", 44),
+        (f"admin.{sx}", R.ADMIN, A, "", "", 44),
+        (f"profe.edfisica.{sx}", R.PROFESOR, DO, "Profesor(a) de Educación Física", "", 38),
+        (f"profe.ingles.{sx}", R.PROFESOR, DO, "Profesor(a) de Inglés", "", 38),
+        (f"profe.religion.{sx}", R.PROFESOR, DO, "Profesor(a) de Religión", "", 24),
+    ]
+    return [(u, n, a, rol, cargo, tit, men, h) for (u, rol, cargo, tit, men, h), (n, a) in zip(cargos, nombres)]
+
+
+_ASIG_COMUNES = lambda sx: [  # noqa: E731
+    (f"profe.edfisica.{sx}", ["Educación Física y Salud"], ""),
+    (f"profe.ingles.{sx}", ["Inglés"], ""),
+    (f"profe.religion.{sx}", ["Religión Católica", "Religión Evangélica"], "")]
+
+LICEOS[0]["personal"] = _personal_liceo("hc", [
+    ("Rodrigo", "Alarcón Fuentes"), ("Valeria", "Sepúlveda Ríos"), ("Tomás", "Henríquez Ulloa"),
+    ("Daniela", "Jara Molina"), ("Constanza", "Paredes Lillo"), ("Esteban", "Quiroz Vega"),
+    ("Marisol", "Figueroa Cid"), ("Ximena", "Lagos Ortiz"), ("Pablo", "Rebolledo Sáez"),
+    ("Cristián", "Monsalve Tapia"), ("Fernanda", "Valdés Moraga"), ("Luis", "Ancatén Rivas")])
+LICEOS[0]["asignaciones"] = _ASIG_COMUNES("hc")
+
+LICEOS[1]["personal"] = _personal_liceo("tp", [
+    ("Jaime", "Cofré Saldías"), ("Paola", "Inostroza Leal"), ("Ricardo", "Vásquez Mora"),
+    ("Alejandra", "Gajardo Pino"), ("Mariela", "Soto Cáceres"), ("Hugo", "Rojas Venegas"),
+    ("Isabel", "Lillo Parra"), ("Sandra", "Muñoz Cerda"), ("Francisco", "Ortega Lara"),
+    ("Mario", "Contreras Aedo"), ("Karina", "Bustos Yáñez"), ("Ana María", "Poblete Torres")]) + [
+    ("profe.admin.tp", "Rosa", "Villagrán Neira", Perfil.Rol.PROFESOR, "DOCENTE",
+     "Contador(a) Auditor(a)", "Especialidad Administración", 44),
+    ("profe.mecanica.tp", "Víctor", "Sanhueza Ruiz", Perfil.Rol.PROFESOR, "DOCENTE",
+     "Ingeniero(a) de Ejecución en Mecánica Automotriz", "Especialidad Mecánica Automotriz", 44)]
+LICEOS[1]["asignaciones"] = _ASIG_COMUNES("tp") + [
+    ("profe.admin.tp", [], "Administración"), ("profe.mecanica.tp", [], "Mecánica Automotriz")]
+
+LICEOS[2]["personal"] = _personal_liceo("poli", [
+    ("Gabriel", "Toro Espinoza"), ("Lorena", "Medina Acuña"), ("Diego", "Castro Bravo"),
+    ("Javiera", "Riffo Salazar"), ("Pilar", "Arriagada Mena"), ("Raúl", "Fernández Lobos"),
+    ("Mónica", "Vidal Herrera"), ("Teresa", "Sanhueza Rojas"), ("Nicolás", "Pérez Olivares"),
+    ("Matías", "Leal Carrasco"), ("Carla", "Zúñiga Vera"), ("Olga", "Navarrete Díaz")]) + [
+    ("profe.gastronomia.poli", "Juan Pablo", "Méndez Rivera", Perfil.Rol.PROFESOR, "DOCENTE",
+     "Chef Profesional / Técnico(a) en Gastronomía", "Especialidad Gastronomía", 44)]
+LICEOS[2]["asignaciones"] = _ASIG_COMUNES("poli") + [("profe.gastronomia.poli", [], "Gastronomía")]
