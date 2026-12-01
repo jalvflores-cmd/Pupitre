@@ -2002,7 +2002,7 @@ class EpjaTests(BaseDatos):
         self.assertEqual(importacion.nivel_canonico("165", "2", "")[0], "2° Nivel Básico EPJA")
         self.assertEqual(importacion.nivel_canonico("110", "5", "")[0], "5° Básico")
 
-    def test_director_activa_y_habilita_libro_y_oa(self):
+    def test_admin_activa_y_habilita_libro_y_oa(self):
         from . import curriculo
         from .models import Establecimiento, ObjetivoAprendizaje
         curriculo.cargar_oficiales(ObjetivoAprendizaje)
@@ -2010,19 +2010,29 @@ class EpjaTests(BaseDatos):
         est.save()
         self.assertFalse(est.epja)
         self.assertFalse(ObjetivoAprendizaje.disponibles().filter(grado__gte=21).exists())
-        # sin activar: UTP no entra; el profesor nunca
-        self.client.force_login(self.utp)
-        self.assertEqual(self.client.get(reverse("epja")).status_code, 403)
-        self.assertEqual(self.client.post(reverse("epja"), {"accion": "activar"}).status_code, 403)
-        # solo la Dirección activa
+        # el módulo no es visible ni activable para Dirección, UTP ni profesores
+        admin = User.objects.create_user("admin.est", password="x")
+        Perfil.objects.create(usuario=admin, rol=Perfil.Rol.ADMIN)
+        for u in (self.director, self.utp, self.profe_mat):
+            self.client.force_login(u)
+            self.assertEqual(self.client.get(reverse("epja")).status_code, 403)
+            self.assertEqual(self.client.post(reverse("epja"), {"accion": "activar"}).status_code, 403)
+            self.assertNotContains(self.client.get(reverse("inicio")), 'href="/epja/"')
         self.client.force_login(self.director)
+        self.assertNotContains(self.client.get(reverse("configuracion")), "Activar o revisar EPJA")
+        # solo el administrador del establecimiento (o el superadministrador) lo ve y lo activa
+        self.client.force_login(admin)
+        self.assertContains(self.client.get(reverse("inicio")), 'href="/epja/"')
         self.assertContains(self.client.get(reverse("epja")), "Activar EPJA")
         self.client.post(reverse("epja"), {"accion": "activar"})
         est.refresh_from_db()
         self.assertTrue(est.epja)
         r = self.client.post(reverse("epja"), {"accion": "curso", "grado": "24", "letra": "a"})
         curso = Curso.objects.get(nivel__nombre="1er Nivel Medio EPJA")
-        self.assertRedirects(r, reverse("curso_detalle", args=[curso.pk]))
+        self.assertEqual(r.status_code, 302)
+        # con EPJA activo, la Dirección trabaja el curso como cualquier otro, pero sigue sin ver el módulo
+        self.client.force_login(self.director)
+        self.assertEqual(self.client.get(reverse("epja")).status_code, 403)
         self.assertTrue(curso.es_epja)
         self.assertEqual(curso.letra, "A")
         modulos = set(curso.asignaturas_curso.filter(asignatura__tipo="MODULO_EPJA")
@@ -2049,7 +2059,7 @@ class EpjaTests(BaseDatos):
         r = self.client.get(reverse("clase_crear", args=[ac.pk]))
         self.assertContains(r, oas.filter(grado=24).first().texto[:40])
         # al desactivar, los cursos EPJA salen del libro y sus OA del currículum (los datos se conservan)
-        self.client.force_login(self.director)
+        self.client.force_login(admin)
         self.client.post(reverse("epja"), {"accion": "desactivar"})
         self.client.force_login(self.profe_mat)
         self.assertNotContains(self.client.get(reverse("libro")), "<b>Responsabilidad Personal y Social</b>")
@@ -2090,10 +2100,24 @@ class EpjaTests(BaseDatos):
         m3, _ = crear_curso(26, "A", 2027)
         self.assertEqual(m3.modalidad, "TP")
         self.assertIn("257", decreto_epja(m3))
-        self.client.force_login(self.director)
+        admin = User.objects.create_user("admin.est", password="x")
+        Perfil.objects.create(usuario=admin, rol=Perfil.Rol.ADMIN)
+        self.client.force_login(admin)
         r = self.client.get(reverse("epja"))
         self.assertContains(r, "Ord. N° 4369")
         self.assertContains(r, "Decreto Exento N° 2169 de 2007")
+
+    def test_epja_no_se_traspasa_en_la_matriz_y_superadmin_lo_ve(self):
+        from .models import Establecimiento
+        from .tareas import guardar_matriz, matriz, puede
+        est = Establecimiento.actual()
+        est.save()
+        guardar_matriz(est, {"t__epja_activar__DIRECTOR": "on"})
+        self.assertFalse(puede(self.director, "epja_activar", est))
+        self.assertNotIn("epja_activar", [f["codigo"] for a in matriz(est) for f in a["filas"]])
+        sa = User.objects.create_user("sa", password="x")
+        Perfil.objects.create(usuario=sa, rol=Perfil.Rol.SUPERADMIN)
+        self.assertTrue(puede(sa, "epja_activar", est))
 
     def test_iv_medio_no_promueve_a_epja(self):
         from .exportacion import _siguiente_nivel
@@ -2933,3 +2957,17 @@ class CuentasFuncionariosTests(TestCase):
             profe.refresh_from_db()
             self.assertEqual((profe.password, profe.is_active), (antes, True))
             self.assertNotEqual(profe.first_name, "X")
+
+
+class VitrinaDemoTests(TestCase):
+    def test_vitrina_lista_tipos_sin_superadmin(self):
+        from .demo import DEMOS
+        User.objects.create_user("alguien", password="x")  # plataforma ya configurada
+        with self.settings(MODO_DEMO=True):
+            html = self.client.get(reverse("demo_vitrina")).content.decode()
+            for slug, demo in DEMOS.items():
+                self.assertIn(demo["titulo"], html)
+            self.assertNotIn("superadmin", html.lower())
+            self.assertNotIn(reverse("plataforma"), html)
+        with self.settings(MODO_DEMO=False):
+            self.assertEqual(self.client.get(reverse("demo_vitrina")).status_code, 404)

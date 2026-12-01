@@ -6,6 +6,7 @@ from . import (cuentas, actividades_lectivas, demo, multigrado, apoyo, epja, inf
 urlpatterns = [
     path("", views.inicio, name="inicio"),
     path("bienvenida/", views.bienvenida, name="bienvenida"),
+    path("demo/", demo.vitrina, name="demo_vitrina"),
     path("demo/<slug:slug>/", demo.pagina, name="demo"),
     path("demo/<slug:slug>/entrar/", demo.entrar, name="demo_entrar"),
     path("plataforma/", plataforma.plataforma, name="plataforma"),

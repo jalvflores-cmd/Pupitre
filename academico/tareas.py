@@ -23,7 +23,7 @@ AREAS = OrderedDict([
         ("notas_editar_todas", "Ingresar y corregir notas de cualquier asignatura", [D, U], "curricular"),
         ("evaluaciones_pendientes", "Evaluaciones atrasadas de todos los cursos: motivo (ausencia, licencia) y recuperación", [D, U], "curricular"),
         ("plan_estudios", "Plan de estudios: asignaturas, carga horaria y profesores de cada curso", [D, U], "curricular"),
-        ("epja_activar", "Activar o desactivar el módulo EPJA (educación de personas jóvenes y adultas)", [D], "curricular"),
+        ("epja_activar", "Módulo EPJA (educación de personas jóvenes y adultas): verlo, activarlo o desactivarlo y crear sus cursos", [A], "curricular"),
         ("curriculum_editar", "Currículum: agregar o importar OA propios", [U], "curricular"),
         ("horarios_editar", "Armar y editar horarios", [D, U], "curricular"),
         ("ensayos", "Ensayos SIMCE, DIA y PAES (crear, imprimir, analizar y material de apoyo)", [U], "curricular"),
@@ -79,7 +79,13 @@ RUTAS_DOCENTE = {"/cursos/": "notas_ver_todas", "/notas/": "notas_ver_todas", "/
                  "/informes/": "informes_todos", "/informes/pie/": "informe_pie"}
 
 
+# Tareas fijas: no aparecen en la matriz de tareas por cargo (no se pueden traspasar a otros cargos)
+FIJAS = {"epja_activar"}  # el módulo EPJA lo ven y activan solo el administrador y el superadministrador
+
+
 def roles_de(est, codigo):
+    if codigo in FIJAS:
+        return TAREAS[codigo]["roles"]
     guardado = (getattr(est, "permisos_tareas", None) or {}).get(codigo)
     return guardado if guardado is not None else TAREAS[codigo]["roles"]
 
@@ -130,6 +136,8 @@ def matriz(est):
     for area, lista in AREAS.items():
         filas = []
         for codigo, nombre, _, modulo in lista:
+            if codigo in FIJAS:
+                continue
             roles = roles_de(est, codigo)
             activo = not modulo or not est or not est.pk or est.tiene_modulo(modulo)
             filas.append({"codigo": codigo, "nombre": nombre, "activo": activo,
@@ -143,6 +151,8 @@ def guardar_matriz(est, datos):
     nuevos = {}
     cargos = [c for c, _ in CARGOS]
     for codigo, tarea in TAREAS.items():
+        if codigo in FIJAS:
+            continue
         marcados = [c for c in cargos if datos.get(f"t__{codigo}__{c}")]
         # los cargos del sostenedor no están en la matriz: se conservan como estaban
         fuera = [r for r in roles_de(est, codigo) if r not in cargos]
