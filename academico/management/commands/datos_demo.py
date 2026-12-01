@@ -6,6 +6,7 @@ profe.historia (profesor de asignatura), profe.matematica, profe.lenguaje, profe
 Escuela rural multigrado «Escuela Rural Los Maitenes»: rural.encargado (profesor encargado que hace clases),
 rural.profesora, rural.parvularia, rural.profesor, rural.pie (ver academico/demo_rural.py).
 """
+import os
 import random
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
@@ -838,7 +839,11 @@ class Command(BaseCommand):
     def demo_superadmin(self):
         u, creado = User.objects.get_or_create(username="superadmin", defaults={
             "first_name": "Administración", "last_name": "Plataforma Pupitre"})
-        if creado:
+        clave = os.environ.get("SUPERADMIN_CLAVE", "")
+        if clave and not u.check_password(clave):  # clave privada del superadministrador (variable de entorno)
+            u.set_password(clave)
+            u.save()
+        elif creado:
             u.set_password("demo1234")
             u.save()
         Perfil.objects.get_or_create(usuario=u, defaults={"rol": Perfil.Rol.SUPERADMIN, "establecimiento": None})

@@ -2759,3 +2759,68 @@ class EscuelaRuralMultigradoTests(TestCase):
         curso = Curso.todos.filter(establecimiento=self.est, combinado__isnull=False).first()
         r = self.client.get(reverse("curso_detalle", args=[curso.pk]))
         self.assertContains(r, str(curso.combinado))
+
+
+class EnlacesDemoTests(TestCase):
+    """Enlaces de demostración por tipo de establecimiento: nunca superadmin ni otro establecimiento."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.core.management import call_command
+        call_command("datos_demo", stdout=StringIO())
+
+    def entrar(self, slug, usuario):
+        return self.client.post(reverse("demo_entrar", args=[slug]), {"usuario": usuario})
+
+    def test_sin_modo_demo_no_existen(self):
+        with self.settings(MODO_DEMO=False):
+            self.assertEqual(self.client.get(reverse("demo", args=["basica"])).status_code, 404)
+
+    def test_pagina_muestra_solo_cargos_del_establecimiento(self):
+        with self.settings(MODO_DEMO=True):
+            html = self.client.get(reverse("demo", args=["tecnico-profesional"])).content.decode()
+            self.assertIn("Liceo Industrial y Comercial Las Araucarias", html)
+            self.assertIn('value="utp.tp"', html)
+            self.assertNotIn("superadmin", html)
+            self.assertNotIn('value="director"', html)
+            self.assertEqual(self.client.get(reverse("demo", args=["inexistente"])).status_code, 404)
+
+    def test_entra_y_cambia_de_cargo(self):
+        with self.settings(MODO_DEMO=True):
+            r = self.entrar("basica", "director")
+            self.assertRedirects(r, reverse("inicio"), fetch_redirect_response=False)
+            html = self.client.get(reverse("inicio")).content.decode()
+            self.assertIn("Cambiar de cargo", html)
+            self.assertNotIn(reverse("plataforma"), html)
+            self.entrar("basica", "profe.historia")
+            self.assertEqual(int(self.client.session["_auth_user_id"]), User.objects.get(username="profe.historia").pk)
+
+    def test_no_entra_como_superadmin_ni_a_otro_establecimiento(self):
+        with self.settings(MODO_DEMO=True):
+            for slug, usuario in (("basica", "superadmin"), ("basica", "director.hc"), ("sostenedor", "director"),
+                                  ("cientifico-humanista", "admin.red")):
+                self.entrar(slug, usuario)
+                self.assertNotIn("_auth_user_id", self.client.session, (slug, usuario))
+            # aunque alguien agregue a la lista una cuenta de otro establecimiento, se rechaza
+            from .demo import DEMOS, usuario_permitido
+            self.assertIsNone(usuario_permitido({**DEMOS["basica"], "usuarios": [("director.tp", "x")]}, "director.tp"))
+
+    def test_sesion_demo_no_cambia_clave_ni_entra_al_admin(self):
+        with self.settings(MODO_DEMO=True):
+            self.entrar("cientifico-humanista", "director.hc")
+            self.assertEqual(self.client.get(reverse("password_change")).status_code, 403)
+            self.assertEqual(self.client.get("/admin/").status_code, 403)
+
+    def test_ingreso_ya_no_lista_usuarios(self):
+        with self.settings(MODO_DEMO=True):
+            html = self.client.get(reverse("login")).content.decode()
+            self.assertNotIn("superadmin", html)
+            self.assertNotIn("demo1234", html)
+
+    def test_clave_privada_del_superadmin(self):
+        from django.core.management import call_command
+        with mock.patch.dict("os.environ", {"SUPERADMIN_CLAVE": "otra-clave-segura"}):
+            call_command("datos_demo", stdout=StringIO())
+        su = User.objects.get(username="superadmin")
+        self.assertTrue(su.check_password("otra-clave-segura"))
+        self.assertFalse(su.check_password("demo1234"))
