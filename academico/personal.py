@@ -257,8 +257,9 @@ TOLERANCIA = Decimal("1")
 
 
 def dotacion(est, anio):
-    """Compara las horas del plan de estudios (carga académica de los cursos del año) con las horas lectivas de
-    los docentes de aula del establecimiento (Ley 20.903: 65 % o 60 % del contrato, en horas pedagógicas)."""
+    """Compara las horas del plan de estudios (carga académica de los cursos del año) más las horas lectivas del PIE
+    (Decreto 170, ver pie_horas.py) con las horas lectivas de los docentes de aula del establecimiento (Ley 20.903:
+    65 % o 60 % del contrato, en horas pedagógicas)."""
     from collections import defaultdict
 
     from .models import AsignaturaCurso
@@ -274,9 +275,13 @@ def dotacion(est, anio):
                 por_profe[ac.profesor_id] += Decimal(ac.horas_semanales or 0)
             elif ac.horas_semanales:
                 sin_profesor.append(ac)
-        filas, con_ficha = [], set()
+        from .pie_horas import lectivas_pedagogicas
+        pie = lectivas_pedagogicas(anio)  # horas lectivas en el Programa de Integración (Decreto 170)
+        filas, con_ficha, horas_pie = [], set(), Decimal(0)
         for f in Funcionario.objects.filter(activo=True).select_related("usuario"):
             asignadas = por_profe.get(f.usuario_id, Decimal(0)) if f.usuario_id else Decimal(0)
+            en_pie = pie.get(f.pk, Decimal(0))
+            asignadas += en_pie
             if f.usuario_id:
                 con_ficha.add(f.usuario_id)
             pct = f.porcentaje_lectivo(est)
@@ -294,14 +299,16 @@ def dotacion(est, anio):
                 estado = "holgura"
             else:
                 estado = "ok"
-            filas.append({"f": f, "capacidad": capacidad, "asignadas": asignadas, "estado": estado,
+            if capacidad is not None:
+                horas_pie += en_pie
+            filas.append({"f": f, "capacidad": capacidad, "asignadas": asignadas, "estado": estado, "pie": en_pie,
                           "diferencia": (capacidad - asignadas) if capacidad is not None else None})
         from django.contrib.auth import get_user_model
         sin_ficha = [(u, por_profe[u.pk]) for u in get_user_model().objects.filter(pk__in=set(por_profe) - con_ficha)]
     capacidad_total = sum(x["capacidad"] for x in filas if x["capacidad"] is not None)
     horas_directivos = sum(x["asignadas"] for x in filas if x["capacidad"] is None)
     horas_sin_profesor = sum(Decimal(ac.horas_semanales or 0) for ac in sin_profesor)
-    balance = capacidad_total + horas_directivos - horas_plan
+    balance = capacidad_total + horas_directivos - horas_plan - horas_pie
     horas_docente_44 = (Decimal(44) * Decimal("0.65") * HORAS_PEDAGOGICAS_POR_CRONOLOGICA).quantize(Decimal("0.1"))
     filas.sort(key=lambda x: ({"sobrecarga": 0, "sin_carga": 1, "holgura": 2, "ok": 3, "directivo": 4}[x["estado"]],
                               x["f"].apellido_paterno))
@@ -310,7 +317,8 @@ def dotacion(est, anio):
         "horas_directivos": horas_directivos, "horas_sin_profesor": horas_sin_profesor, "sin_profesor": sin_profesor,
         "sin_ficha": sin_ficha, "balance": balance, "docentes_equivalentes": (balance / horas_docente_44).quantize(
             Decimal("0.1")) if horas_docente_44 else None,
-        "cobertura": ((capacidad_total + horas_directivos) * 100 / horas_plan) if horas_plan else None,
+        "cobertura": ((capacidad_total + horas_directivos) * 100 / (horas_plan + horas_pie))
+        if horas_plan + horas_pie else None, "horas_pie": horas_pie,
         "sobrecargados": sum(1 for x in filas if x["estado"] == "sobrecarga"),
         "sin_carga": sum(1 for x in filas if x["estado"] == "sin_carga"),
         "horas_docente_44": horas_docente_44, "disponibles": capacidad_total + horas_directivos,

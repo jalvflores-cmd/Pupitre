@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block titulo %}Horas de los profesionales PIE{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><div class="miga mb-1"><a href="{% url 'pie' %}">Programa de Integración</a></div>
+    <h3><i class="bi bi-clock-history text-primary"></i> Horas de los profesionales PIE {{ anio }}</h3>
+    <div class="sub">Tiempo mínimo de apoyo por curso según el Decreto 170/2009, comparado con las horas asignadas a cada profesional. Solo cuentan los estudiantes que <b>pertenecen</b> al PIE (un diagnóstico sin incorporación no suma).</div></div>
+  <form method="get" class="d-flex gap-2 align-items-center">
+    <input type="hidden" name="anio" value="{{ anio }}">
+    <select name="jec" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Régimen">
+      <option value="1"{% if jec %} selected{% endif %}>Con Jornada Escolar Completa</option>
+      <option value="0"{% if not jec %} selected{% endif %}>Sin Jornada Escolar Completa</option>
+    </select>
+  </form>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ minimo|floatformat:0 }} h</div><div class="small text-muted">cronológicas semanales mínimas por curso (grupo de hasta 5 estudiantes) · art. 87</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ aula_minima|floatformat:0 }} h</div><div class="small text-muted">pedagógicas en el aula regular (≈ {{ aula_minima_cron|floatformat:"-1" }} cronológicas) · art. 89</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">3 h</div><div class="small text-muted">cronológicas de trabajo colaborativo de los profesores de aula regular por curso · art. 86 b</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold {% if n_ok < n_cursos %}text-danger{% endif %}">{{ n_ok }} / {{ n_cursos }}</div><div class="small text-muted">cursos con PIE que cumplen · {{ asignado|floatformat:"-1" }} de {{ req_total|floatformat:0 }} h asignadas</div></div></div>
+</div>
+
+<div class="card p-2 p-lg-3 mb-4">
+  <h5 class="mb-2">Por curso</h5>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Curso</th><th class="text-center">En PIE</th><th class="text-end">Mínimo<br><span class="fw-normal small">cronol.</span></th><th class="text-end">Asignado<br><span class="fw-normal small">cronol.</span></th><th class="text-end">Aula regular<br><span class="fw-normal small">pedag.</span></th><th class="text-end">Fuera del aula<br><span class="fw-normal small">cronol.</span></th><th class="text-end">Colaborativo<br><span class="fw-normal small">PIE / aula regular</span></th><th>Profesionales</th><th>Estado</th></tr></thead>
+    <tbody>{% for f in filas %}<tr>
+      <td>{{ f.nombre }}{% if f.multigrado %}<div class="small text-muted">aula multigrado (cuenta como un curso)</div>{% endif %}</td>
+      <td class="text-center small">{{ f.estudiantes }}<div class="text-muted">{{ f.transitorias }} T · {{ f.permanentes }} P{% if f.tel %} · {{ f.tel }} TEL{% endif %}</div></td>
+      <td class="text-end">{{ f.req_total|floatformat:0 }}{% if f.grupos > 1 %}<div class="small text-muted">{{ f.grupos }} grupos</div>{% endif %}</td>
+      <td class="text-end fw-semibold {% if f.estudiantes and f.total < f.req_total %}text-danger{% endif %}">{{ f.total|floatformat:"-1" }}</td>
+      <td class="text-end {% if f.estudiantes and f.aula < f.req_aula %}text-danger{% endif %}">{{ f.aula|floatformat:"-1" }} / {{ f.req_aula|floatformat:0 }}</td>
+      <td class="text-end">{{ f.fuera|floatformat:"-1" }}</td>
+      <td class="text-end">{{ f.colab_pie|floatformat:"-1" }} / <span class="{% if f.estudiantes and f.colab_regular < f.req_colab %}text-danger{% endif %}">{{ f.colab_regular|floatformat:"-1" }}</span></td>
+      <td class="small">{% for a in f.apoyos %}<div>{{ a.funcionario.nombre_completo }} <span class="text-muted">· {{ a.get_funcion_display }} · {{ a.total_cronologicas|floatformat:"-1" }} h</span>{% if editable %}
+          <button type="button" class="btn btn-link btn-sm p-0 ms-1 pie-editar" title="Editar" aria-label="Editar" data-id="{{ a.pk }}" data-curso="{{ a.curso_id }}" data-funcionario="{{ a.funcionario_id }}" data-funcion="{{ a.funcion }}" data-aula="{{ a.horas_aula|stringformat:'s' }}" data-fuera="{{ a.horas_fuera|stringformat:'s' }}" data-colab="{{ a.horas_colaborativo|stringformat:'s' }}" data-otras="{{ a.horas_otras|stringformat:'s' }}" data-obs="{{ a.observaciones }}"><i class="bi bi-pencil"></i></button>
+          <form method="post" class="d-inline" onsubmit="return confirm('¿Eliminar esta asignación?');">{% csrf_token %}<button name="borrar" value="{{ a.pk }}" class="btn btn-link btn-sm p-0 text-danger" title="Eliminar" aria-label="Eliminar"><i class="bi bi-x-lg"></i></button></form>{% endif %}</div>
+        {% empty %}<span class="text-muted">Sin profesionales asignados</span>{% endfor %}</td>
+      <td class="small">{% if f.ok %}<span class="badge bg-success-subtle text-success-emphasis">Cumple</span>{% endif %}
+        {% for nivel, txt in f.alertas %}<div class="text-{% if nivel == 'secondary' %}muted{% else %}{{ nivel }}-emphasis{% endif %}">{{ txt }}</div>{% endfor %}
+        {% if f.sesiones_fono %}<div class="text-muted">Fonoaudiología: al menos {{ f.sesiones_fono }} sesión(es) de 30 min por semana (inferido).</div>{% endif %}</td>
+    </tr>{% empty %}<tr><td colspan="9" class="text-muted small p-3">No hay cursos con estudiantes en el PIE este año. Incorpórelos desde Programa de Integración.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="small text-muted mt-2">Cómo leer el mínimo: de las {{ minimo|floatformat:0 }} horas cronológicas, al menos {{ aula_minima|floatformat:0 }} pedagógicas (≈ {{ aula_minima_cron|floatformat:"-1" }} cronológicas) son en la sala regular; el resto se reparte entre apoyo fuera del aula, trabajo colaborativo con los profesores y trabajo con la familia y otros profesionales (art. 89). T = NEE transitorias, P = permanentes.</div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-7"><div class="card p-2 p-lg-3 h-100">
+    <h5 class="mb-2">Por profesional</h5>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Profesional</th><th class="text-end">Contrato</th><th class="text-end">PIE total</th><th class="text-end">Lectivas</th><th class="text-end">No lectivas</th><th>Cursos</th></tr></thead>
+      <tbody>{% for p in profesionales %}<tr>
+        <td>{{ p.f.nombre_completo }}<div class="small text-muted">{{ p.f.titulo|default:p.f.get_cargo_display }}</div></td>
+        <td class="text-end">{{ p.f.horas_contrato|floatformat:"-1" }} h</td>
+        <td class="text-end fw-semibold {% if p.excede_contrato %}text-danger{% endif %}">{{ p.total|floatformat:"-1" }}{% if p.excede_contrato %}<div class="small">supera el contrato</div>{% endif %}</td>
+        <td class="text-end {% if p.excede_lectivas %}text-danger{% endif %}">{{ p.lectivas|floatformat:"-1" }}{% if p.lectivas_contrato is not None %}<div class="small text-muted">de {{ p.lectivas_contrato|floatformat:"-1" }}</div>{% endif %}</td>
+        <td class="text-end">{{ p.no_lectivas|floatformat:"-1" }}</td>
+        <td class="small">{% for a in p.cursos %}{{ a.curso.nombre_corto }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+      </tr>{% empty %}<tr><td colspan="6" class="text-muted small">Aún no hay horas asignadas.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <div class="small text-muted mt-2">Horas cronológicas. Lectivas: aula regular y apoyo directo fuera del aula (y, para el profesor de aula regular, sus 3 horas de trabajo colaborativo, según la Cartilla 2). Estas horas también se suman en Gestión de personal › Dotación.</div>
+  </div></div>
+  {% if editable %}
+  <div class="col-xl-5"><div class="card p-3 h-100">
+    <h5 class="mb-2" id="pie-form-titulo">Asignar horas</h5>
+    <form method="post" id="pie-form">{% csrf_token %}
+      <input type="hidden" name="apoyo" value="">
+      <div class="row g-2">
+        <div class="col-sm-6"><label class="form-label small mb-1">Curso</label>{{ form.curso }}</div>
+        <div class="col-sm-6"><label class="form-label small mb-1">Profesional</label>{{ form.funcionario }}</div>
+        <div class="col-12"><label class="form-label small mb-1">Función en el curso</label>{{ form.funcion }}</div>
+        <div class="col-6"><label class="form-label small mb-1">Aula regular (h pedagógicas)</label>{{ form.horas_aula }}</div>
+        <div class="col-6"><label class="form-label small mb-1">Fuera del aula (h cronológicas)</label>{{ form.horas_fuera }}</div>
+        <div class="col-6"><label class="form-label small mb-1">Trabajo colaborativo (h cronol.)</label>{{ form.horas_colaborativo }}</div>
+        <div class="col-6"><label class="form-label small mb-1">Familia y otros (h cronol.)</label>{{ form.horas_otras }}</div>
+        <div class="col-12"><label class="form-label small mb-1">Observaciones</label>{{ form.observaciones }}</div>
+      </div>
+      <div class="form-text">Profesor(a) de aula regular: registre solo sus 3 horas de trabajo colaborativo del curso.</div>
+      <button class="btn btn-primary btn-sm mt-2"><i class="bi bi-check-lg"></i> Guardar</button>
+      <button type="reset" class="btn btn-outline-secondary btn-sm mt-2" onclick="document.getElementById('pie-form-titulo').textContent='Asignar horas'; this.form.apoyo.value='';">Nuevo</button>
+    </form>
+    <script>
+      document.querySelectorAll('.pie-editar').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var f = document.getElementById('pie-form'), d = b.dataset;
+          f.apoyo.value = d.id; f.curso.value = d.curso; f.funcionario.value = d.funcionario; f.funcion.value = d.funcion;
+          f.horas_aula.value = d.aula; f.horas_fuera.value = d.fuera; f.horas_colaborativo.value = d.colab;
+          f.horas_otras.value = d.otras; f.observaciones.value = d.obs;
+          document.getElementById('pie-form-titulo').textContent = 'Editar horas';
+          f.scrollIntoView({behavior: 'smooth'});
+        });
+      });
+    </script>
+  </div></div>
+  {% endif %}
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-6"><div class="card p-3 h-100">
+    <h5 class="mb-2">Funciones según la normativa</h5>
+    {% for cargo, lista in funciones %}<h6 class="mt-2 mb-1">{{ cargo }}</h6><ul class="small mb-1">{% for x in lista %}<li>{{ x }}</li>{% endfor %}</ul>{% endfor %}
+    <div class="small text-muted mt-2">Cupos por curso: máximo 5 estudiantes con NEE transitorias y 2 con NEE permanentes (art. 94).</div>
+  </div></div>
+  <div class="col-xl-6"><div class="card p-3 h-100">
+    <h5 class="mb-2">Fuentes</h5>
+    <ul class="small">{% for titulo, url, detalle in fuentes %}<li><a href="{{ url }}" target="_blank" rel="noopener">{{ titulo }}</a>. {{ detalle }}</li>{% endfor %}</ul>
+    <h6 class="mb-1">Lo que Pupitre interpreta (inferido)</h6>
+    <ul class="small mb-0">{% for x in inferido %}<li>{{ x }}</li>{% endfor %}</ul>
+  </div></div>
+</div>
+{% endblock %}
