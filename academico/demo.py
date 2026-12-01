@@ -39,6 +39,8 @@ DEMOS = {
         "titulo": "Escuela rural unidocente", "establecimiento": "Escuela Rural Unidocente Las Quilas",
         "descripcion": "Una sola profesora encargada atiende de 1° a 6° básico en una sala: dirige la escuela y "
                        "dicta todas las asignaturas con clases multigrado.",
+        "destacados": ["Una sola docente dirige la escuela y hace todas las clases", "Sala única de 1° a 6° básico con clases multigrado",
+                       "Una sola asistencia y una sola firma para todos los niveles", "Notas, actas y certificados por cada nivel"],
         "usuarios": [("unidocente.encargada", "Profesora encargada (única docente)")],
     },
     "cientifico-humanista": {
