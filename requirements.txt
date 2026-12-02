@@ -11,3 +11,5 @@ lxml>=5.0
 waitress>=3.0
 anthropic>=2.0
 pypdf>=5.0,<7  # 7.0 quitó replace_contents() en páginas sin writer (pie de propiedad)
+cryptography>=42  # respaldos cifrados
+segno>=1.6  # código QR de la verificación en dos pasos

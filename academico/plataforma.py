@@ -208,6 +208,11 @@ MANUALES = [
         ("19-profesor-encargado-rural", "Profesor(a) encargado(a) de escuela rural (multigrado y unidocente)",
          "Cursos combinados, clase multigrado con una sola firma y la escuela unidocente (una docente para todos los niveles)."),
     ]),
+    ("Protección de datos", [
+        ("20-proteccion-datos", "Protección de datos personales (Ley 21.719)",
+         "Ingreso seguro y verificación en dos pasos, bitácora, derechos de los titulares, incidentes, autorizaciones, "
+         "conservación, documentos y respaldos cifrados. Para Dirección, administración y sostenedor."),
+    ]),
 ]
 _MANUALES_POR_CLAVE = {clave: titulo for _, lista in MANUALES for clave, titulo, _ in lista}
 

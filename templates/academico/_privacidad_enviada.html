@@ -1,0 +1,7 @@
+<div class="container py-5" style="max-width:40rem"><div class="card p-4 text-center">
+  <i class="bi bi-check-circle text-success display-5"></i>
+  <h4 class="mt-2">Solicitud recibida</h4>
+  <p>Su solicitud quedó registrada con el <b>N° {{ s.pk }}</b> el {{ s.recibida|date:"d-m-Y H:i" }}. {{ est.nombre }} le responderá a <b>{{ s.email }}</b> a más tardar el <b>{{ s.vence|date:"d-m-Y" }}</b>.</p>
+  <p class="small text-muted">Guarde el número de su solicitud. Si no recibe respuesta, acérquese al establecimiento.</p>
+  <a href="{% url 'privacidad' %}?e={{ est.pk }}">Volver a la política de privacidad</a>
+</div></div>

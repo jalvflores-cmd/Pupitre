@@ -11,6 +11,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("respaldo", nargs="?", help="Número de la lista o ruta del archivo .zip")
         parser.add_argument("--si", action="store_true", help="No pedir confirmación.")
+        parser.add_argument("--clave", help="Clave de respaldos del computador donde se creó el respaldo (si es otro).")
 
     def handle(self, *args, **op):
         lista = respaldos.listar()
@@ -36,7 +37,7 @@ class Command(BaseCommand):
                 self.stdout.write("Cancelado. No se cambió nada.")
                 return
         try:
-            seguridad = respaldos.restaurar(archivo)
+            seguridad = respaldos.restaurar(archivo, op.get("clave"))
         except respaldos.ErrorRespaldo as e:
             raise CommandError(str(e))
         if seguridad:

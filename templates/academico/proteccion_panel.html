@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Protección de datos{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><h3>Protección de datos personales</h3><div class="sub">Ley 19.628 y Ley 21.719 (vigente desde el {{ vigencia|date:"j \d\e F \d\e Y" }}{% if dias_vigencia > 0 %}, en {{ dias_vigencia }} días{% endif %}).</div></div>
+  <a class="btn btn-outline-primary" href="{% url 'privacidad' %}?e={{ est.pk }}" target="_blank"><i class="bi bi-box-arrow-up-right"></i> Ver la política pública</a>
+</div>
+{% include "academico/_proteccion_pestanas.html" with activa="panel" %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3"><a class="card p-3 h-100 text-decoration-none text-body" href="{% url 'solicitudes_derechos' %}">
+    <div class="small text-muted">Solicitudes de derechos abiertas</div><div class="fs-3 fw-semibold">{{ r.solicitudes_abiertas }}</div>
+    {% if r.solicitudes_vencidas %}<div class="small text-danger">{{ r.solicitudes_vencidas }} con el plazo vencido</div>{% elif r.solicitudes_por_vencer %}<div class="small text-warning-emphasis">{{ r.solicitudes_por_vencer }} vencen esta semana</div>{% endif %}</a></div>
+  <div class="col-sm-6 col-xl-3"><a class="card p-3 h-100 text-decoration-none text-body" href="{% url 'incidentes' %}">
+    <div class="small text-muted">Incidentes abiertos</div><div class="fs-3 fw-semibold">{{ r.incidentes_abiertos }}</div>
+    {% if r.incidentes_sin_comunicar %}<div class="small text-danger">{{ r.incidentes_sin_comunicar }} sin comunicar</div>{% endif %}</a></div>
+  <div class="col-sm-6 col-xl-3"><a class="card p-3 h-100 text-decoration-none text-body" href="{% if ve_auditoria %}{% url 'bitacora' %}{% else %}#{% endif %}">
+    <div class="small text-muted">Alertas de accesos (7 días)</div><div class="fs-3 fw-semibold">{{ r.alertas|length }}</div></a></div>
+  <div class="col-sm-6 col-xl-3"><div class="card p-3 h-100">
+    <div class="small text-muted">Directivos con verificación en dos pasos</div><div class="fs-3 fw-semibold">{{ r.directivos_con_2fa }}{% if r.directivos %} <span class="fs-6 text-muted">de {{ r.directivos }}</span>{% endif %}</div>
+    {% if r.directivos_sin_2fa %}<div class="small text-warning-emphasis">{{ r.directivos_sin_2fa }} aún no la activan{% if not est.exigir_segundo_factor %} (no es obligatoria: ver Configuración){% else %}; se les pedirá al ingresar{% endif %}</div>{% endif %}</div></div>
+</div>
+{% if r.alertas %}<div class="card p-3 mb-4"><h6><i class="bi bi-eye"></i> Accesos inusuales</h6>
+  {% for a in r.alertas|slice:":6" %}<div class="small mb-1"><i class="bi bi-exclamation-circle text-{{ a.nivel }}"></i> {{ a.titulo }} <span class="text-muted">· {{ a.detalle }}</span></div>{% endfor %}</div>{% endif %}
+<div class="row g-4">
+  <div class="col-lg-7"><div class="card p-3 p-lg-4 h-100">
+    <h6>Qué hace Pupitre por usted</h6>
+    <ul class="small mb-0">
+      <li><b>Bitácora:</b> registra ingresos, intentos fallidos, consultas de fichas y datos sensibles, cambios y descargas.</li>
+      <li><b>Ingreso seguro:</b> bloquea 15 minutos tras 5 contraseñas incorrectas, cierra la sesión tras 30 minutos sin actividad y pide un código del celular a los cargos directivos.</li>
+      <li><b>Derechos:</b> apoderados y estudiantes pueden enviar solicitudes desde la <a href="{% url 'privacidad' %}?e={{ est.pk }}" target="_blank">política de privacidad</a> (enlace también en la pantalla de ingreso); usted las responde aquí con plazo a la vista.</li>
+      <li><b>Portabilidad:</b> en la ficha de cada estudiante, «Autorizaciones y datos» permite descargar todos sus datos en Excel.</li>
+      <li><b>Conservación:</b> anonimiza los datos no obligatorios de los estudiantes retirados hace más de {{ est.conservacion_anios }} años.</li>
+      <li><b>Respaldos cifrados</b> en la instalación local.</li>
+    </ul></div></div>
+  <div class="col-lg-5"><div class="card p-3 p-lg-4 h-100">
+    <h6>Documentos para completar y firmar (Word)</h6>
+    <div class="list-group list-group-flush small">{% for clave, nombre in documentos %}
+      <a class="list-group-item list-group-item-action px-0" href="{% url 'proteccion_documento' clave %}"><i class="bi bi-file-earmark-word text-primary"></i> {{ nombre }}</a>{% endfor %}</div>
+    <p class="small text-muted mt-2 mb-0">Son plantillas con los datos de su establecimiento: revíselas con su asesor jurídico antes de firmarlas.</p>
+  </div></div>
+</div>
+{% endblock %}

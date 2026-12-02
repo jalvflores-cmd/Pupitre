@@ -1,0 +1,4 @@
+<div class="container py-5" style="max-width:40rem"><div class="card p-4">
+  <h4>Elija su establecimiento</h4>
+  <div class="list-group">{% for e in establecimientos %}<a class="list-group-item list-group-item-action" href="{% url destino %}?e={{ e.pk }}">{{ e.nombre }}{% if e.comuna %} <span class="text-muted small">· {{ e.comuna }}</span>{% endif %}</a>{% empty %}<div class="text-muted">No hay establecimientos disponibles.</div>{% endfor %}</div>
+</div></div>

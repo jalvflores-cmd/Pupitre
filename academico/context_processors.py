@@ -68,8 +68,15 @@ def rol(request):
         "ve_paci": _ve_paci(request.user),
         "ve_epja": bool(est.pk) and t["epja_activar"],
         "respaldos_disponibles": t["respaldos"] and settings.DATABASES["default"]["ENGINE"].endswith("sqlite3"),
+        "minutos_sesion": settings.SESSION_COOKIE_AGE // 60,
+        "segundo_factor_obligatorio": _exige_2fa(request.user),
         **_asistente(request),
     }
+
+
+def _exige_2fa(user):
+    from .seguridad import exige_segundo_factor
+    return exige_segundo_factor(user)
 
 
 def _ve_paci(user):
@@ -91,6 +98,7 @@ def _asistente(request):
     avisos = avisos_de(request)
     hoy = timezone.localdate().isoformat()
     popup = bool(avisos) and request.method == "GET" and request.path != "/asistente/" \
+        and not request.path.startswith(("/verificacion/", "/clave/")) \
         and request.session.get("asistente_popup") != hoy
     if popup:
         request.session["asistente_popup"] = hoy

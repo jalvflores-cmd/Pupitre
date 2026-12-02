@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Solicitud N° {{ s.pk }}{% endblock %}
+{% block contenido %}
+<div class="p-encabezado"><div><h3>Solicitud N° {{ s.pk }}: {{ s.get_tipo_display }}</h3><div class="sub">Recibida el {{ s.recibida|date:"d-m-Y H:i" }} · vence el {{ s.vence|date:"d-m-Y" }}</div></div></div>
+<div class="row g-4">
+  <div class="col-lg-5"><div class="card p-3">
+    <dl class="row small mb-0">
+      <dt class="col-5">Solicitante</dt><dd class="col-7">{{ s.nombre }} ({{ s.rut }})</dd>
+      <dt class="col-5">Relación</dt><dd class="col-7">{{ s.get_relacion_display }}</dd>
+      <dt class="col-5">Correo</dt><dd class="col-7">{{ s.email }}</dd>
+      <dt class="col-5">Teléfono</dt><dd class="col-7">{{ s.telefono|default:"—" }}</dd>
+      <dt class="col-5">Estudiante</dt><dd class="col-7">{% if s.estudiante %}<a href="{% url 'estudiante_detalle' s.estudiante_id %}">{{ s.estudiante.nombre_completo }}</a> · <a href="{% url 'datos_estudiante' s.estudiante_id %}"><i class="bi bi-download"></i> todos sus datos</a>{% else %}{{ s.estudiante_rut|default:"—" }}{% if s.estudiante_rut %} <span class="text-muted">(no encontrado)</span>{% endif %}{% endif %}</dd>
+    </dl>
+    <hr><div class="small" style="white-space:pre-wrap">{{ s.detalle }}</div>
+    {% if guia %}<div class="alert alert-info small py-2 mt-3 mb-0"><b>Cómo responder:</b> {{ guia }}</div>{% endif %}
+  </div></div>
+  <div class="col-lg-7"><div class="card p-3 p-lg-4">
+    <h6>Respuesta</h6>
+    <form method="post">{% csrf_token %}
+      {% for f in form %}<div class="mb-3">{% if f.field.widget.input_type == "checkbox" %}<div class="form-check">{{ f }} <label class="form-check-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label></div>
+        {% else %}<label class="form-label small" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% endif %}
+        {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+      <p class="small text-muted">Envíe la respuesta al correo del solicitante y regístrela aquí. Al marcarla como respondida queda la fecha y quién respondió.</p>
+      {% if not solo_lectura %}<button class="btn btn-primary">Guardar</button>{% endif %} <a class="btn btn-link" href="{% url 'solicitudes_derechos' %}">Volver</a>
+    </form>
+    {% if s.respondida %}<p class="small text-muted mb-0 mt-2">Respondida el {{ s.respondida|date:"d-m-Y H:i" }}{% if s.respondida_por %} por {{ s.respondida_por.get_full_name|default:s.respondida_por.username }}{% endif %}.</p>{% endif %}
+  </div></div>
+</div>
+{% endblock %}

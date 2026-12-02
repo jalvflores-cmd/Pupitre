@@ -151,6 +151,20 @@ class Establecimiento(models.Model):
         help_text="Opcional. Ej.: E:\\Respaldos Pupitre (disco externo). Cada respaldo también se copia ahí.")
     respaldo_conservar = models.PositiveSmallIntegerField(
         "respaldos a conservar", default=30, help_text="Los más antiguos se borran automáticamente.")
+    # Protección de datos personales (Ley 19.628 y Ley 21.719)
+    exigir_segundo_factor = models.BooleanField(
+        "exigir verificación en dos pasos a los cargos directivos", default=True,
+        help_text="Dirección, UTP, Inspectoría, Convivencia y administración deben confirmar su ingreso con un código "
+                  "de una aplicación autenticadora del celular.")
+    conservacion_anios = models.PositiveSmallIntegerField(
+        "años de conservación tras el retiro", default=5,
+        help_text="Pasado este plazo desde la fecha de retiro, se anonimizan los datos que no exige la normativa "
+                  "(contacto, entrevistas, redes de apoyo, diagnóstico y PACI). Notas, asistencia, anotaciones y actas "
+                  "se conservan siempre.")
+    privacidad_contacto = models.CharField(
+        "contacto para protección de datos", max_length=200, blank=True,
+        help_text="Correo o teléfono donde apoderados y estudiantes pueden ejercer sus derechos (aparece en la "
+                  "política de privacidad).")
 
     class Meta:
         verbose_name = "establecimiento"
@@ -215,6 +229,11 @@ class Perfil(models.Model):
     debe_cambiar_clave = models.BooleanField(
         "debe cambiar la contraseña", default=False,
         help_text="Se marca al restablecer la contraseña: al ingresar, la persona debe elegir una nueva.")
+    # Verificación en dos pasos (TOTP, RFC 6238)
+    totp_secreto = models.CharField(max_length=64, blank=True, editable=False)
+    totp_activo = models.BooleanField("verificación en dos pasos activa", default=False, editable=False)
+    totp_ultimo_paso = models.BigIntegerField(default=0, editable=False)
+    codigos_respaldo = models.JSONField(default=list, blank=True, editable=False)
 
     class Meta:
         verbose_name = "perfil"
@@ -500,6 +519,9 @@ class Estudiante(DeEstablecimiento):
                                     help_text="0 = no pertenece a pueblo originario.")
     fecha_incorporacion = models.DateField("fecha de incorporación al curso", null=True, blank=True)
     fecha_retiro = models.DateField("fecha de retiro", null=True, blank=True)
+    anonimizado_en = models.DateField(
+        "datos no obligatorios anonimizados el", null=True, blank=True, editable=False,
+        help_text="Fecha en que se aplicó la política de conservación (Ley 21.719).")
     promedio_sige = models.DecimalField("promedio final informado en SIGE", max_digits=2, decimal_places=1,
                                         null=True, blank=True)
     # Apoderado y emergencias
@@ -2115,3 +2137,7 @@ class EvidenciaActividad(models.Model):
 
     def __str__(self):
         return self.archivo_nombre
+
+
+from .modelos_privacidad import (  # noqa: E402,F401  (modelos de protección de datos)
+    Consentimiento, Incidente, RegistroAcceso, SolicitudDerecho)

@@ -204,6 +204,9 @@ def _gestion(user, rol, hoy, ahora):
             avisos.append(_aviso("info", "bi-lightbulb", "No hay eventos en el calendario para las próximas dos semanas",
                                  "Agende consejos, reuniones de apoderados y plazos: cada persona recibirá el aviso el día "
                                  "anterior y el mismo día.", reverse("calendario"), "Sugerencia"))
+    from .privacidad import avisos as avisos_privacidad
+    for nivel, icono, titulo, url in avisos_privacidad(user, est):
+        avisos.append(_aviso(nivel, icono, titulo, "", url, "Protección de datos"))
     return avisos
 
 
