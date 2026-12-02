@@ -61,6 +61,7 @@
     {% if t.protocolos_ver %}<a href="{% url 'convivencia_documentos' %}" class="{% if '/convivencia/documentos/' in p %}activo{% endif %}"><i class="bi bi-folder2-open"></i> Protocolos y normativa</a>{% endif %}
     {% if t.seguimiento %}<a href="{% url 'seguimiento' %}" class="{% if '/seguimiento/' in p %}activo{% endif %}"><i class="bi bi-person-heart"></i> Seguimiento de estudiantes</a>{% endif %}
     {% if t.pie %}<a href="{% url 'pie' %}" class="{% if '/pie/' in p %}activo{% endif %}"><i class="bi bi-puzzle"></i> Programa de Integración</a>{% endif %}
+    {% if ve_paci %}<a href="{% url 'paci_lista' %}" class="{% if '/paci/' in p %}activo{% endif %}"><i class="bi bi-file-earmark-text"></i> PACI</a>{% endif %}
     {% if t.prioritarios %}<a href="{% url 'estudiantes_sep' %}" class="{% if '/prioritarios/' in p %}activo{% endif %}"><i class="bi bi-star"></i> Prioritarios y preferentes</a>{% endif %}
     </details>
     <details class="p-grupo" data-grupo="gestion"><summary class="titulo">Gestión</summary>

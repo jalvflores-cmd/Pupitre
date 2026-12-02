@@ -65,10 +65,16 @@ def rol(request):
         "es_convivencia": rol_de(request.user) == Perfil.Rol.CONVIVENCIA,
         "establecimiento": est, **_marca(est),
         "ve_alertas": _ve_alertas(request.user),
+        "ve_paci": _ve_paci(request.user),
         "ve_epja": bool(est.pk) and t["epja_activar"],
         "respaldos_disponibles": t["respaldos"] and settings.DATABASES["default"]["ENGINE"].endswith("sqlite3"),
         **_asistente(request),
     }
+
+
+def _ve_paci(user):
+    from .paci import ve_paci
+    return ve_paci(user)
 
 
 def _asistente(request):

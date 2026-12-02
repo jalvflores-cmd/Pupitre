@@ -1095,3 +1095,56 @@ def pdf_informe_avance_pie(curso, estudiantes, periodo, informes):
         historia = _membrete("Informe de avance PIE", decreto=False) + [
             Paragraph("No hay estudiantes con diagnóstico que pertenezcan al PIE en este curso.", E_NORMAL)]
     return _construir_pdf(historia, titulo="Informe de avance PIE", interno=True)
+
+
+# --------------------------------------------------------------------------- PACI (Decreto 83/2015)
+
+def pdf_paci(paci):
+    """Plan de Adecuación Curricular Individual con los elementos mínimos del Decreto 83/2015 (Anexo, III.3)."""
+    est = paci.estudiante
+    curso = est.curso
+    estab = Establecimiento.actual()
+    historia = _membrete("Plan de Adecuación Curricular Individual (PACI)",
+                         f"Decreto Exento N° 83/2015 · Año {paci.anio} · Documento confidencial", decreto=False)
+    jefe = curso.profesor_jefe.get_full_name() if curso and curso.profesor_jefe else ""
+    periodo = " a ".join(f"{f:%d-%m-%Y}" for f in (paci.fecha_inicio, paci.fecha_termino) if f) or "—"
+    historia.append(_tabla_datos([
+        ("Establecimiento", escape(estab.nombre), "RBD", estab.rbd or "—"),
+        ("Estudiante", escape(est.nombre_completo), "RUN", est.rut_formateado),
+        ("Curso", escape(curso.nombre_corto) if curso else "—", "Profesor(a) jefe", escape(jefe) or "—"),
+        ("Tipo de NEE", escape(est.get_pie_display() or "—"), "Diagnóstico", escape(est.pie_diagnostico or "—")),
+        ("Tiempo de aplicación", periodo, "Estado", paci.get_estado_display()),
+    ], [3.4 * cm, 5.4 * cm, 3 * cm, 5.2 * cm]))
+    historia.append(Spacer(1, 8))
+    historia += _seccion("1. Necesidades educativas individuales y contextuales", paci.necesidades)
+    acceso = "\n".join(f"{t}: {v}" for t, v in (
+        ("Presentación de la información", paci.acceso_presentacion), ("Formas de respuesta", paci.acceso_respuesta),
+        ("Entorno", paci.acceso_entorno), ("Organización del tiempo y el horario", paci.acceso_tiempo)) if v)
+    historia += _seccion("2. Adecuaciones curriculares de acceso", acceso)
+    oa = "Criterios: " + ", ".join(paci.criterios_txt()) if paci.criterios_oa else ""
+    oa = "\n".join(x for x in (oa, paci.detalle_oa) if x)
+    historia += _seccion("3. Adecuaciones en los objetivos de aprendizaje", oa)
+    historia += _seccion("4. Asignaturas en que se aplica",
+                         ", ".join(ac.asignatura.nombre for ac in paci.asignaturas.select_related("asignatura")))
+    historia += _seccion("5. Herramientas y estrategias metodológicas", paci.estrategias)
+    historia += _seccion("6. Responsables de su aplicación y seguimiento", paci.responsables)
+    historia += _seccion("7. Recursos humanos y materiales", paci.recursos)
+    historia += _seccion("8. Estrategias de seguimiento y evaluación de las medidas de apoyo", paci.seguimiento)
+    historia += _seccion("9. Evaluación de los resultados de aprendizaje", paci.evaluacion)
+    historia += _seccion("10. Revisión y ajustes del plan", paci.revision)
+    historia += _seccion("11. Participación de la familia y del estudiante", paci.familia)
+    for a in paci.aportes.select_related("autor"):
+        autor = a.autor.get_full_name() if a.autor else ""
+        historia += _seccion(f"Aporte de {escape(autor) or 'profesional'} ({escape(a.especialidad)}, "
+                             f"{timezone.localtime(a.fecha):%d-%m-%Y})", a.texto)
+    if paci.revisado_por:
+        historia += _seccion(f"Revisión de la coordinación PIE ({paci.get_estado_display().lower()}, "
+                             f"{timezone.localtime(paci.fecha_revision):%d-%m-%Y}, "
+                             f"{escape(paci.revisado_por.get_full_name())})", paci.observaciones_revision or "Sin observaciones.")
+    historia.append(Paragraph(
+        "La evaluación, calificación y promoción del estudiante se determinan en función de este PACI y del reglamento "
+        "de evaluación del establecimiento (Decreto 83/2015, Anexo, III.4). Documento confidencial: debe estar a "
+        "disposición de la familia y acompaña al estudiante en su trayectoria escolar.", E_MINI))
+    historia += _firmas(["Profesor(a) de educación diferencial", "Profesor(a) jefe", "Coordinación PIE",
+                         "Apoderado(a)"], espacio=40)
+    return _construir_pdf(historia, titulo="PACI", interno=True)

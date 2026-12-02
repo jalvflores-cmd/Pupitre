@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block titulo %}PACI · {{ est }}{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><div class="miga mb-1"><a href="{% url 'paci_lista' %}">PACI</a></div>
+    <h3><i class="bi bi-file-earmark-text text-primary"></i> PACI {{ paci.anio }} · {{ est }}</h3>
+    <div class="sub">{{ est.curso.nombre_corto }} · {{ est.get_pie_display|default:"NEE" }}{% if est.pie_diagnostico %} · {{ est.pie_diagnostico }}{% endif %} · Estado: <b>{{ paci.get_estado_display }}</b>{% if paci.actualizado_por %} · última edición de {{ paci.actualizado_por.get_full_name|default:paci.actualizado_por.username }}, {{ paci.actualizado|date:"d-m-Y H:i" }}{% endif %}</div></div>
+  {% if paci.pk %}<a href="{% url 'paci_pdf' est.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf"></i> PDF</a>{% endif %}
+</div>
+{% if paci.estado == 'OBSERVADO' and paci.observaciones_revision %}<div class="alert alert-warning small"><b>Observaciones de la coordinación PIE</b> ({{ paci.revisado_por.get_full_name }}, {{ paci.fecha_revision|date:"d-m-Y" }}): {{ paci.observaciones_revision|linebreaksbr }}</div>{% endif %}
+{% if paci.estado == 'REVISADO' %}<div class="alert alert-success small">Revisado por {{ paci.revisado_por.get_full_name }} el {{ paci.fecha_revision|date:"d-m-Y" }}.{% if paci.observaciones_revision %} {{ paci.observaciones_revision }}{% endif %} Si se modifica, vuelve a quedar en elaboración.</div>{% endif %}
+<div class="row g-4">
+  <div class="col-xl-8">
+    <form method="post" class="card p-3">{% csrf_token %}
+      <fieldset {% if not editable %}disabled{% endif %}>
+      <h5>Tiempo de aplicación</h5>
+      <div class="row g-2 mb-2"><div class="col-sm-6"><label class="form-label small mb-1">Desde</label>{{ form.fecha_inicio }}</div><div class="col-sm-6"><label class="form-label small mb-1">Hasta</label>{{ form.fecha_termino }}{% for e in form.fecha_termino.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div></div>
+      <h5 class="mt-3">1. Necesidades educativas</h5>
+      <label class="form-label small mb-1">{{ form.necesidades.label|capfirst }}</label>{{ form.necesidades }}<div class="form-text">{{ form.necesidades.help_text }}</div>
+      <h5 class="mt-3">2. Adecuaciones de acceso</h5>
+      <div class="form-text mt-0 mb-2">Reducen o eliminan barreras sin disminuir las expectativas de aprendizaje. Se consideran antes que las adecuaciones en los objetivos.</div>
+      {% for f in form %}{% if f.name in "acceso_presentacion acceso_respuesta acceso_entorno acceso_tiempo" %}<label class="form-label small mb-1">{{ f.label|capfirst }}</label>{{ f }}<div class="form-text mb-2">{{ f.help_text }}</div>{% endif %}{% endfor %}
+      <h5 class="mt-3">3. Adecuaciones en los objetivos de aprendizaje</h5>
+      <div class="mb-2">{% for c in form.criterios_oa %}<div class="form-check">{{ c.tag }} <label class="form-check-label small" for="{{ c.id_for_label }}">{{ c.choice_label }}</label></div>{% endfor %}</div>
+      <label class="form-label small mb-1">{{ form.detalle_oa.label|capfirst }}</label>{{ form.detalle_oa }}<div class="form-text">{{ form.detalle_oa.help_text }}</div>
+      <h5 class="mt-3">4. Asignaturas en que se aplica</h5>
+      <div class="row">{% for c in form.asignaturas %}<div class="col-sm-6"><div class="form-check">{{ c.tag }} <label class="form-check-label small" for="{{ c.id_for_label }}">{{ c.choice_label }}</label></div></div>{% endfor %}</div>
+      <h5 class="mt-3">5 a 11. Aplicación, seguimiento y revisión</h5>
+      {% for f in form %}{% if f.name in "estrategias responsables recursos seguimiento evaluacion revision familia" %}<label class="form-label small mb-1 mt-2">{{ f.label|capfirst }}</label>{{ f }}{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% endif %}{% endfor %}
+      {% if form.participantes %}<h5 class="mt-3">Profesionales que lo completan</h5>
+      {{ form.participantes }}<div class="form-text">Los profesionales con horas PIE en el curso ya pueden completarlo. Agregue aquí a otros (por ejemplo trabajador/a social o kinesiólogo/a). Ctrl o Cmd para elegir varios.</div>{% endif %}
+      </fieldset>
+      {% if editable %}<div class="d-flex flex-wrap gap-2 mt-3">
+        <button name="accion" value="guardar" class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i> Guardar</button>
+        {% if paci.estado != 'ENVIADO' %}<button name="accion" value="enviar" class="btn btn-outline-primary btn-sm"><i class="bi bi-send"></i> Guardar y enviar a revisión</button>{% endif %}
+        <button name="accion" value="pdf" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-pdf"></i> Guardar y descargar PDF</button>
+      </div>{% endif %}
+    </form>
+  </div>
+  <div class="col-xl-4">
+    {% if revisor and paci.pk %}<div class="card p-3 mb-3"><h5 class="mb-2">Revisión de la coordinación PIE</h5>
+      <form method="post">{% csrf_token %}
+        <textarea name="observaciones_revision" rows="3" class="form-control form-control-sm mb-2" placeholder="Observaciones (opcional)" aria-label="Observaciones">{{ paci.observaciones_revision }}</textarea>
+        <button name="accion" value="revisado" class="btn btn-success btn-sm"><i class="bi bi-check2-circle"></i> Marcar revisado</button>
+        <button name="accion" value="observado" class="btn btn-outline-warning btn-sm">Devolver con observaciones</button>
+      </form></div>{% endif %}
+    <div class="card p-3 mb-3"><h5 class="mb-2">Equipo</h5>
+      <ul class="small mb-0">{% for a in profesionales %}<li>{{ a.funcionario.nombre_completo }} <span class="text-muted">· {{ a.get_funcion_display }}</span></li>{% endfor %}
+        {% for u in participantes %}<li>{{ u.get_full_name|default:u.username }} <span class="text-muted">· participante</span></li>{% endfor %}
+        {% if not profesionales and not participantes %}<li class="text-muted">Sin profesionales asignados.</li>{% endif %}</ul></div>
+    <div class="card p-3 mb-3"><h5 class="mb-2">Aportes de los profesionales</h5>
+      {% for a in aportes %}<div class="border-start border-3 ps-2 mb-2 small"><b>{{ a.autor.get_full_name|default:a.autor.username }}</b> · {{ a.especialidad }} · <span class="text-muted">{{ a.fecha|date:"d-m-Y" }}</span><div>{{ a.texto|linebreaksbr }}</div></div>
+      {% empty %}<div class="small text-muted mb-2">Aún no hay aportes.</div>{% endfor %}
+      {% if editable and paci.pk %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="aporte">
+        <input name="especialidad" class="form-control form-control-sm mb-1" placeholder="Especialidad (ej.: Fonoaudiología)" maxlength="100" aria-label="Especialidad" required>
+        <textarea name="aporte" rows="3" class="form-control form-control-sm mb-1" placeholder="Apoyos y estrategias desde su especialidad" aria-label="Aporte" required></textarea>
+        <button class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg"></i> Agregar aporte</button></form>
+      {% elif editable %}<div class="small text-muted">Guarde el PACI para agregar aportes.</div>{% endif %}
+    </div>
+    <div class="small text-muted">Contenido según el <a href="{{ fuente.1 }}" target="_blank" rel="noopener">Decreto 83/2015</a> (Anexo, III.3). La evaluación, calificación y promoción del estudiante se determinan según su PACI y el reglamento de evaluación (III.4). El PACI debe estar a disposición de la familia.</div>
+  </div>
+</div>
+{% endblock %}

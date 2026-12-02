@@ -1126,6 +1126,7 @@ class ApoyoPIE(models.Model):
         PSICOLOGO = "PSICOLOGO", "Psicólogo(a)"
         TERAPEUTA = "TERAPEUTA", "Terapeuta ocupacional"
         KINESIOLOGO = "KINESIOLOGO", "Kinesiólogo(a)"
+        TRABAJADOR_SOCIAL = "TRABAJADOR_SOCIAL", "Trabajador(a) social"
         INTERPRETE = "INTERPRETE", "Intérprete de lengua de señas / asesor(a) sordo(a)"
         ASISTENTE = "ASISTENTE", "Técnico o asistente de aula PIE"
         REGULAR = "REGULAR", "Profesor(a) de aula regular (trabajo colaborativo)"
@@ -1133,7 +1134,7 @@ class ApoyoPIE(models.Model):
     curso = models.ForeignKey(Curso, on_delete=models.CASCADE, related_name="apoyos_pie")
     funcionario = models.ForeignKey(Funcionario, on_delete=models.CASCADE, related_name="apoyos_pie",
                                     verbose_name="profesional")
-    funcion = models.CharField("función en el curso", max_length=15, choices=Funcion.choices,
+    funcion = models.CharField("función en el curso", max_length=20, choices=Funcion.choices,
                                default=Funcion.DIFERENCIAL)
     horas_aula = models.DecimalField(
         "apoyo en el aula regular (horas pedagógicas)", max_digits=4, decimal_places=1, default=0,
@@ -1174,6 +1175,106 @@ class ApoyoPIE(models.Model):
     def total_cronologicas(self):
         """Tiempo semanal total en el curso, en horas cronológicas (la unidad del art. 87)."""
         return self.horas_aula_cronologicas + self.horas_fuera + self.horas_colaborativo + self.horas_otras
+
+
+class PACI(models.Model):
+    """Plan de Adecuación Curricular Individual (Decreto Exento 83/2015, Anexo, sección III.3).
+
+    El decreto lo llama «Plan de Adecuaciones Curriculares Individualizado (PACI)» y también «Plan de Adecuación
+    Curricular Individual (PACI)». Pupitre lo usa solo para estudiantes que pertenecen al PIE. Lo completan los
+    profesionales que trabajan con el estudiante (ver paci.py) y lo revisa la coordinación PIE. Un PACI por año.
+    """
+    objects = PorEstablecimientoManager.por("estudiante__establecimiento")
+    todos = models.Manager()
+
+    class Estado(models.TextChoices):
+        BORRADOR = "BORRADOR", "En elaboración"
+        ENVIADO = "ENVIADO", "Enviado a revisión"
+        OBSERVADO = "OBSERVADO", "Con observaciones de la coordinación"
+        REVISADO = "REVISADO", "Revisado por la coordinación PIE"
+
+    CRITERIOS_OA = [
+        ("GRADUACION", "Graduación del nivel de complejidad"),
+        ("PRIORIZACION", "Priorización de objetivos de aprendizaje y contenidos"),
+        ("TEMPORALIZACION", "Temporalización"),
+        ("ENRIQUECIMIENTO", "Enriquecimiento del currículum"),
+        ("ELIMINACION", "Eliminación de aprendizajes (en última instancia)"),
+    ]
+
+    estudiante = models.ForeignKey(Estudiante, on_delete=models.CASCADE, related_name="pacis")
+    anio = models.PositiveSmallIntegerField("año", default=anio_actual)
+    fecha_inicio = models.DateField("aplicación desde", null=True, blank=True)
+    fecha_termino = models.DateField("aplicación hasta", null=True, blank=True)
+    necesidades = models.TextField("necesidades educativas individuales y contextuales", blank=True,
+                                   help_text="Síntesis de la evaluación diagnóstica integral: fortalezas, barreras y "
+                                             "apoyos que requiere en el aula y en la familia.")
+    acceso_presentacion = models.TextField("presentación de la información", blank=True,
+                                           help_text="Ej.: letra o imágenes ampliadas, lengua de señas, Braille, "
+                                                     "apoyo visual.")
+    acceso_respuesta = models.TextField("formas de respuesta", blank=True,
+                                        help_text="Ej.: respuesta oral, computador adaptado, alguien que transcriba.")
+    acceso_entorno = models.TextField("entorno", blank=True,
+                                      help_text="Ej.: ubicación en la sala, ruido o luminosidad.")
+    acceso_tiempo = models.TextField("organización del tiempo y el horario", blank=True,
+                                     help_text="Ej.: más tiempo en tareas y evaluaciones, cambio de jornada.")
+    criterios_oa = models.JSONField("adecuaciones en los objetivos de aprendizaje", default=list, blank=True)
+    detalle_oa = models.TextField("detalle de las adecuaciones en los objetivos de aprendizaje", blank=True,
+                                  help_text="Por asignatura: qué OA se gradúan, priorizan, temporalizan, enriquecen o "
+                                            "eliminan, sin afectar los aprendizajes básicos imprescindibles.")
+    asignaturas = models.ManyToManyField("AsignaturaCurso", blank=True, related_name="pacis",
+                                         verbose_name="asignaturas en que se aplica")
+    estrategias = models.TextField("herramientas y estrategias metodológicas", blank=True)
+    responsables = models.TextField("responsables de su aplicación y seguimiento", blank=True)
+    recursos = models.TextField("recursos humanos y materiales", blank=True)
+    seguimiento = models.TextField("estrategias de seguimiento y evaluación de las medidas de apoyo", blank=True)
+    evaluacion = models.TextField("evaluación de los resultados de aprendizaje", blank=True,
+                                  help_text="La evaluación, calificación y promoción se determinan según este PACI y el "
+                                            "reglamento de evaluación del establecimiento (Decreto 83, III.4).")
+    revision = models.TextField("revisión y ajustes del plan", blank=True)
+    familia = models.TextField("participación de la familia y del estudiante", blank=True,
+                               help_text="Cómo participó la familia y cuándo se le informó. El PACI debe estar a "
+                                         "disposición de la familia.")
+    participantes = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="pacis",
+                                           verbose_name="profesionales que lo completan",
+                                           help_text="Además de los profesionales con horas PIE en el curso.")
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.BORRADOR)
+    observaciones_revision = models.TextField("observaciones de la coordinación PIE", blank=True)
+    revisado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="pacis_revisados")
+    fecha_revision = models.DateTimeField(null=True, blank=True)
+    actualizado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name="pacis_editados")
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "PACI"
+        verbose_name_plural = "PACI"
+        ordering = ["-anio", "estudiante__apellido_paterno"]
+        constraints = [models.UniqueConstraint(fields=["estudiante", "anio"], name="paci_unico_por_anio")]
+
+    def __str__(self):
+        return f"PACI {self.anio} – {self.estudiante}"
+
+    def criterios_txt(self):
+        nombres = dict(self.CRITERIOS_OA)
+        return [nombres[c] for c in self.criterios_oa if c in nombres]
+
+
+class AportePACI(models.Model):
+    """Aporte de un(a) profesional al PACI desde su especialidad (fonoaudiología, psicología, kinesiología, etc.)."""
+    objects = PorEstablecimientoManager.por("paci__estudiante__establecimiento")
+    todos = models.Manager()
+
+    paci = models.ForeignKey(PACI, on_delete=models.CASCADE, related_name="aportes")
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="aportes_paci")
+    especialidad = models.CharField(max_length=100, help_text="Ej.: Fonoaudiología, Psicopedagogía, Kinesiología.")
+    texto = models.TextField("apoyos y estrategias desde su especialidad")
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "aporte al PACI"
+        verbose_name_plural = "aportes al PACI"
+        ordering = ["fecha"]
 
 
 @receiver(post_save, sender=Establecimiento)
