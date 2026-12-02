@@ -1,0 +1,42 @@
+# Sitio de PRODUCCIÓN de Pupitre (colegios reales), separado del sitio de prueba (render.yaml).
+# Se crea en Render con «New > Blueprint», indicando este archivo (render-produccion.yaml) como ruta del Blueprint.
+# Guía paso a paso: docs/Guia_sitio_produccion_Pupitre.pdf
+# Propiedad de Javier Álvarez Flores.
+services:
+  - type: web
+    name: pupitre-produccion
+    runtime: docker
+    plan: 0.5c-512mb          # plan pagado: no se duerme (el gratuito se apaga tras 15 minutos sin uso)
+    region: virginia          # la base de datos debe estar en la misma región
+    healthCheckPath: /ingresar/
+    autoDeploy: false         # se actualiza solo cuando usted lo decide (botón «Manual Deploy»)
+    envVars:
+      - key: PUPITRE_PRODUCCION   # sin datos de demostración, sin /demo/, dos pasos obligatorio, siempre HTTPS
+        value: "true"
+      - key: MODO_DEMO
+        value: "false"
+      - key: DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pupitre-produccion-db
+          property: connectionString
+      - key: SUPERADMIN_USUARIO   # su nombre de usuario como superadministrador (Render lo pide al crear)
+        sync: false
+      - key: SUPERADMIN_CLAVE     # su contraseña inicial (larga y distinta a la del sitio de prueba)
+        sync: false
+      - key: DOMINIOS             # su dominio propio, p. ej. pupitre.cl,www.pupitre.cl (puede dejarse vacío al inicio)
+        sync: false
+      - key: WEB_CONCURRENCY
+        value: "2"
+
+databases:
+  - name: pupitre-produccion-db
+    plan: 0.1c-256mb          # plan pagado: no vence y tiene respaldos (recuperación a un momento anterior)
+    region: virginia
+    postgresMajorVersion: "16"
+    databaseName: pupitre
+    user: pupitre
+    ipAllowList: []           # nadie desde internet puede conectarse directo a la base: solo el sitio

@@ -76,6 +76,24 @@ Limitaciones del plan gratuito: el sitio "se duerme" tras 15 minutos sin uso (la
 cerca de un minuto) y la base de datos gratuita vence a los 30 días. Para uso real con datos de estudiantes,
 cambie a un plan pagado, ponga `MODO_DEMO=false` y cree los usuarios reales.
 
+## Sitio de producción (colegios reales)
+
+El archivo `render-produccion.yaml` crea un **segundo sitio, separado del de prueba**, con su propia base de datos
+PostgreSQL pagada (respaldos automáticos, cerrada a conexiones externas) y actualizaciones solo manuales.
+En Render: *New › Blueprint*, repositorio Pupitre y ruta del Blueprint `render-produccion.yaml`.
+Guía paso a paso sin tecnicismos (crear el sitio, dominio de NIC Chile, primer establecimiento, respaldos):
+[`docs/Guia_sitio_produccion_Pupitre.pdf`](docs/Guia_sitio_produccion_Pupitre.pdf).
+
+Con `PUPITRE_PRODUCCION=true`:
+- nunca se cargan datos de demostración (`datos_demo` se niega) y `/demo/` no existe, aunque `MODO_DEMO` diga lo contrario;
+- al arrancar, `preparar_produccion` crea el superadministrador con `SUPERADMIN_USUARIO` y `SUPERADMIN_CLAVE`
+  **solo si no existe** (nunca cambia su clave después); el asistente de primera configuración no se ofrece;
+- la verificación en dos pasos es obligatoria para superadministrador, sostenedor y cargos directivos, sin opción de desactivarla;
+- exige `DATABASE_URL` (no arranca con SQLite) y `DEBUG=false`, y redirige siempre a HTTPS;
+- `DOMINIOS` (p. ej. `pupitre.cl,www.pupitre.cl`) agrega el dominio propio a los hosts y orígenes permitidos.
+
+Los administradores creados desde *Plataforma › Nuevo establecimiento* deben cambiar la contraseña inicial al ingresar.
+
 ## Puesta en marcha
 
 ### Opción A: Docker (recomendada para producción)

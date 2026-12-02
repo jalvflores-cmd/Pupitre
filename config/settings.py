@@ -40,7 +40,7 @@ if MODO_LOCAL:
     os.environ.setdefault("COOKIES_SEGURAS", "false")  # red interna sin HTTPS
 else:
     SECRET_KEY = os.environ.get("SECRET_KEY", "solo-para-desarrollo-cambiar-en-produccion")
-    DEBUG = env_bool("DEBUG", True)
+    DEBUG = env_bool("DEBUG", not env_bool("PUPITRE_PRODUCCION", False))
     ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 
@@ -50,8 +50,18 @@ if _HOST_EXTERNO:
     ALLOWED_HOSTS.append(_HOST_EXTERNO)
     CSRF_TRUSTED_ORIGINS.append(f"https://{_HOST_EXTERNO}")
 
+# Dominio propio (por ejemplo pupitre.cl,www.pupitre.cl): se aceptan y se confía en ellos para los formularios.
+for _dominio in [d.strip().lower() for d in os.environ.get("DOMINIOS", "").split(",") if d.strip()]:
+    _dominio = _dominio.removeprefix("https://").removeprefix("http://").strip("/")
+    ALLOWED_HOSTS.append(_dominio)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{_dominio}")
+
+# Sitio de producción (colegios reales): nunca datos de demostración ni enlaces /demo/, base de datos propia
+# (PostgreSQL), verificación en dos pasos obligatoria para cargos directivos y conexión siempre por HTTPS.
+PRODUCCION = env_bool("PUPITRE_PRODUCCION", False)
+
 # Modo demostración: muestra los usuarios de prueba en la pantalla de ingreso.
-MODO_DEMO = env_bool("MODO_DEMO", False)
+MODO_DEMO = env_bool("MODO_DEMO", False) and not PRODUCCION
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -163,9 +173,15 @@ SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_COOKIE_HTTPONLY = True
 # Verificación en dos pasos (código de una aplicación autenticadora). Se desactiva solo en las pruebas automáticas.
-SEGUNDO_FACTOR = env_bool("PUPITRE_SEGUNDO_FACTOR", True) and not (len(sys.argv) > 1 and sys.argv[1] == "test")
+SEGUNDO_FACTOR = (PRODUCCION or env_bool("PUPITRE_SEGUNDO_FACTOR", True)) and not (len(sys.argv) > 1 and sys.argv[1] == "test")
 # Nombre del proveedor que opera la plataforma en internet (encargado del tratamiento). Vacío en la instalación local.
 PUPITRE_OPERADOR = os.environ.get("PUPITRE_OPERADOR", "" if MODO_LOCAL else "Javier Álvarez Flores")
+
+if PRODUCCION:
+    if DEBUG:
+        raise RuntimeError("En producción la variable DEBUG debe ser false.")
+    if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3" and "test" not in sys.argv[1:2]:
+        raise RuntimeError("En producción defina DATABASE_URL (base de datos PostgreSQL propia del sitio).")
 
 if not DEBUG:
     if SECRET_KEY.startswith("solo-para-desarrollo"):
@@ -177,7 +193,7 @@ if not DEBUG:
         if env_bool("COOKIES_SEGURAS", True):
             # El navegador recordará usar siempre HTTPS con este sitio (un año).
             SECURE_HSTS_SECONDS = int(os.environ.get("HSTS_SEGUNDOS", "31536000"))
-            SECURE_SSL_REDIRECT = env_bool("REDIRIGIR_HTTPS", False)
+            SECURE_SSL_REDIRECT = env_bool("REDIRIGIR_HTTPS", PRODUCCION)
             SECURE_REDIRECT_EXEMPT = [r"^ingresar/$"]  # chequeo de salud del alojamiento
     SECURE_REFERRER_POLICY = "same-origin"
     SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
