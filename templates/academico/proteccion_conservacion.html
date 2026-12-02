@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Conservación de datos{% endblock %}
+{% block contenido %}
+<div class="p-encabezado"><div><h3>Conservación de datos</h3><div class="sub">Los datos que ninguna norma obliga a mantener se anonimizan {{ est.conservacion_anios }} años después del retiro (se cambia en Configuración).</div></div></div>
+{% include "academico/_proteccion_pestanas.html" with activa="conservacion" %}
+<div class="row g-4">
+  <div class="col-xl-8"><div class="card p-3 p-lg-4">
+    <h6>Estudiantes que cumplieron el plazo ({{ lista|length }})</h6>
+    {% if lista %}<table class="table table-sm small mb-3"><thead><tr><th>Estudiante</th><th>RUN</th><th>Retiro</th></tr></thead>
+      {% for e in lista|slice:":200" %}<tr><td><a href="{% url 'estudiante_detalle' e.pk %}">{{ e.nombre_completo }}</a></td><td>{{ e.rut }}</td><td>{{ e.fecha_retiro|date:"d-m-Y" }}</td></tr>{% endfor %}</table>
+      {% if not solo_lectura %}<form method="post" onsubmit="return confirm('Se borrarán en forma definitiva los datos no obligatorios de {{ lista|length }} estudiante(s). ¿Continuar?');">{% csrf_token %}
+        <button class="btn btn-danger"><i class="bi bi-eraser"></i> Anonimizar ahora</button></form>{% endif %}
+    {% else %}<p class="text-muted small mb-0">No hay estudiantes pendientes. Pupitre le avisará en el asistente cuando haya.</p>{% endif %}
+    {% if sin_fecha %}<div class="alert alert-warning small py-2 mt-3 mb-0">{{ sin_fecha }} estudiante(s) retirado(s) no tienen fecha de retiro: complétela en su ficha para que se apliquen los plazos.</div>{% endif %}
+  </div></div>
+  <div class="col-xl-4"><div class="card p-3">
+    <h6>Qué se borra y qué se conserva</h6>
+    <p class="small mb-1"><b>Se borra:</b> dirección, teléfonos, correo, datos del apoderado y de emergencia, código de etnia, diagnóstico y apoyos PIE, PACI, entrevistas, redes de apoyo y autorizaciones.</p>
+    <p class="small mb-0"><b>Se conserva siempre:</b> identificación, notas, asistencia, anotaciones, situación final y opción de Religión, porque se necesitan para actas, certificados y el libro de clases. La bitácora de accesos se conserva 24 meses.</p>
+  </div></div>
+</div>
+{% endblock %}

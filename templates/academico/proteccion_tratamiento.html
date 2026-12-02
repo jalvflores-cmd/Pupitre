@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titulo %}Registro de tratamiento{% endblock %}
+{% block contenido %}
+<div class="p-encabezado"><div><h3>Registro de actividades de tratamiento</h3><div class="sub">Qué datos guarda Pupitre, para qué, con qué base legal, quién los ve y cuánto tiempo se conservan.</div></div></div>
+{% include "academico/_proteccion_pestanas.html" with activa="tratamiento" %}
+<div class="alert alert-info small py-2">Las bases legales son una orientación. Valídelas con su asesor jurídico. Los datos sensibles (art. 2 letra g) solo pueden tratarse con consentimiento expreso o cuando una ley lo autoriza o lo manda (art. 16).</div>
+<div class="card p-0"><div class="table-responsive"><table class="table table-sm small align-top mb-0">
+  <thead class="table-light"><tr><th>Categoría</th><th>Datos</th><th>Finalidad</th><th>Base legal</th><th>Quién accede</th><th>Conservación</th></tr></thead>
+  {% for c in catalogo %}<tr><td><b>{{ c.categoria }}</b>{% if c.sensible %}<br><span class="badge text-bg-warning">sensible</span>{% endif %}</td><td>{{ c.datos }}</td><td>{{ c.finalidad }}</td><td>{{ c.base }}</td><td>{{ c.acceso }}</td><td>{{ c.conservacion }}</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

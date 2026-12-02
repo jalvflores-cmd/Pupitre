@@ -82,6 +82,7 @@
     {% if t.configuracion %}<a href="{% url 'configuracion' %}" class="{% if '/configuracion/' in p %}activo{% endif %}"><i class="bi bi-gear"></i> Configuración y permisos</a>{% endif %}
     {% if t.comentarios %}<a href="{% url 'comentarios' %}" class="{% if '/comentarios/' in p %}activo{% endif %}"><i class="bi bi-chat-square-heart"></i> Comentarios</a>{% endif %}
     {% if respaldos_disponibles %}<a href="{% url 'respaldos' %}" class="{% if '/respaldos/' in p %}activo{% endif %}"><i class="bi bi-shield-check"></i> Respaldos</a>{% endif %}
+    {% if t.proteccion_datos %}<a href="{% url 'proteccion_datos' %}" class="{% if '/proteccion-datos/' in p %}activo{% endif %}"><i class="bi bi-shield-lock"></i> Protección de datos</a>{% elif t.auditoria %}<a href="{% url 'bitacora' %}" class="{% if '/proteccion-datos/' in p %}activo{% endif %}"><i class="bi bi-eye"></i> Bitácora de accesos</a>{% endif %}
     </details>
     {% endif %}
   </nav>
@@ -89,7 +90,8 @@
     <div class="fw-semibold">{{ user.get_full_name|default:user.username }}</div>
     <div class="rol mb-2">{{ rol_usuario }}</div>
     <div class="acciones">
-      {% if not demo_slug %}<a href="{% url 'password_change' %}"><i class="bi bi-key"></i> Cambiar contraseña</a>{% endif %}
+      {% if not demo_slug %}<a href="{% url 'password_change' %}"><i class="bi bi-key"></i> Contraseña y seguridad</a>{% endif %}
+      <a href="{% url 'privacidad' %}"><i class="bi bi-file-earmark-lock"></i> Privacidad</a>
       <form method="post" action="{% url 'logout' %}">{% csrf_token %}{% if demo_slug %}<input type="hidden" name="next" value="{% url 'demo' demo_slug %}">{% endif %}<button><i class="bi bi-box-arrow-left"></i> Cerrar sesión</button></form>
     </div>
   </div>
@@ -159,6 +161,19 @@
   {% block publico %}{% endblock %}
 {% endif %}
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+{% if user.is_authenticated %}<script>
+/* La sesión se cierra tras {{ minutos_sesion }} minutos sin actividad. Mientras la persona escribe, hace clic o se desplaza,
+   se avisa al servidor (como máximo cada 5 minutos) para no perder lo que está escribiendo. */
+(function () {
+  var activo = false, csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || "";
+  ["keydown", "mousedown", "touchstart", "scroll"].forEach(function (e) { document.addEventListener(e, function () { activo = true; }, {passive: true}); });
+  setInterval(function () {
+    if (!activo) return;
+    activo = false;
+    fetch("{% url 'sesion_activa' %}", {method: "POST", headers: {"X-CSRFToken": csrf}, credentials: "same-origin"});
+  }, 5 * 60 * 1000);
+})();
+</script>{% endif %}
 <script>
 /* Menú lateral por áreas: se abre el área de la página actual; las demás recuerdan cómo las dejó el usuario. */
 (function () {

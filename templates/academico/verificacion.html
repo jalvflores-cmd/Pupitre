@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}Verificación en dos pasos{% endblock %}
+{% block contenido %}
+<div class="row justify-content-center"><div class="col-md-6 col-lg-5"><div class="card p-4">
+  <h4 class="mb-1"><i class="bi bi-phone text-primary"></i> Verificación en dos pasos</h4>
+  <p class="text-muted small">Abra la aplicación autenticadora de su celular y escriba el código de 6 dígitos que aparece para <b>Pupitre</b>. Si no tiene el celular, use uno de sus códigos de respaldo.</p>
+  {% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="mb-3">{{ form.codigo }}</div>
+    <button class="btn btn-primary w-100">Verificar</button>
+  </form>
+  <form method="post" action="{% url 'logout' %}" class="mt-3 text-center">{% csrf_token %}<button class="btn btn-link btn-sm">Cancelar y salir</button></form>
+  <p class="small text-muted mb-0 mt-2">¿Perdió el celular y los códigos de respaldo? Pida a la administración de la plataforma que restablezca su verificación en dos pasos.</p>
+</div></div></div>
+{% endblock %}

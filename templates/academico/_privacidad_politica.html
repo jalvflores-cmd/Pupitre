@@ -1,0 +1,31 @@
+<div class="container py-4" style="max-width:62rem">
+  <div class="d-flex align-items-center gap-3 mb-3">
+    {% if logo_url %}<img src="{{ logo_url }}" alt="" style="height:56px">{% endif %}
+    <div><h2 class="mb-0">Política de privacidad</h2><div class="text-muted">{{ est.nombre }}{% if est.rbd %} · RBD {{ est.rbd }}{% endif %}{% if est.comuna %} · {{ est.comuna }}{% endif %}</div></div>
+  </div>
+  <div class="card p-4 mb-4">
+    <p><b>Responsable de los datos:</b> {{ responsable }}, sostenedor de {{ est.nombre }}.{% if operador %} La plataforma Pupitre es operada por <b>{{ operador }}</b>, que trata los datos solo por cuenta e instrucciones del sostenedor (encargado del tratamiento), con un contrato que lo obliga a mantenerlos seguros y confidenciales.{% endif %}</p>
+    <p class="mb-0">Esta política se rige por la Ley 19.628 sobre protección de la vida privada y por su reforma, la Ley 21.719, que entra en vigencia el {{ vigencia|date:"j \d\e F \d\e Y" }}.</p>
+  </div>
+  <h4>Qué datos tratamos, para qué y por cuánto tiempo</h4>
+  <div class="table-responsive mb-4"><table class="table table-sm bg-white small align-top">
+    <thead class="table-light"><tr><th>Categoría</th><th>Datos</th><th>Para qué</th><th>Base legal</th><th>Quién accede</th><th>Conservación</th></tr></thead>
+    {% for c in catalogo %}<tr><td><b>{{ c.categoria }}</b>{% if c.sensible %}<br><span class="badge text-bg-warning">dato sensible</span>{% endif %}</td><td>{{ c.datos }}</td><td>{{ c.finalidad }}</td><td>{{ c.base }}</td><td>{{ c.acceso }}</td><td>{{ c.conservacion }}</td></tr>{% endfor %}
+  </table></div>
+  <h4>Niños, niñas y adolescentes</h4>
+  <p>Tratamos los datos de los estudiantes atendiendo a su <b>interés superior</b> y a su autonomía progresiva. Lo que ninguna ley exige (por ejemplo, publicar su fotografía o sus logros) solo se hace con la <b>autorización del apoderado(a)</b>, que se puede revocar en cualquier momento.</p>
+  <h4>Cómo protegemos los datos</h4>
+  <ul>
+    <li>Cada funcionario ve solo lo que su función requiere; los datos de convivencia y del Programa de Integración están restringidos a los equipos que los necesitan.</li>
+    <li>Contraseñas cifradas, bloqueo tras varios intentos fallidos, verificación en dos pasos para los cargos directivos y cierre automático de la sesión por inactividad.</li>
+    <li>Registro de quién consulta, modifica o descarga información, con alertas de accesos inusuales.</li>
+    <li>Conexión cifrada y respaldos cifrados.</li>
+    <li>No vendemos ni cedemos datos. La inteligencia artificial opcional nunca recibe nombres ni RUT de estudiantes.</li>
+  </ul>
+  <h4>Sus derechos</h4>
+  <p>Usted puede pedir <b>acceso</b> a sus datos o a los de su pupilo(a), su <b>rectificación</b>, <b>supresión</b>, <b>oposición</b>, <b>portabilidad</b> o <b>bloqueo</b>. Responderemos dentro de {{ plazo }} días corridos. Algunos datos, como notas, asistencia, actas y certificados, deben conservarse por obligación legal y no se pueden eliminar.</p>
+  <p><a class="btn btn-primary" href="{% url 'privacidad_solicitud' %}?e={{ est.pk }}"><i class="bi bi-envelope-paper"></i> Ejercer mis derechos</a>
+    {% if est.privacidad_contacto %}<span class="ms-2">o escríbanos a <b>{{ est.privacidad_contacto }}</b></span>{% endif %}</p>
+  <p class="small text-muted">Si no recibe respuesta o no está conforme, puede reclamar ante la Agencia de Protección de Datos Personales.</p>
+  {% if not user.is_authenticated %}<p class="mt-4"><a href="{% url 'login' %}"><i class="bi bi-arrow-left"></i> Volver al ingreso</a></p>{% endif %}
+</div>

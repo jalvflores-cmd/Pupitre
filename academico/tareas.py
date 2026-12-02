@@ -57,6 +57,11 @@ AREAS = OrderedDict([
         ("personal", "Gestión de personal (dotación y horas)", [D, S, AS], "funcionarios"),
         ("uso_plataforma", "Uso de la plataforma: quiénes ingresan y qué herramientas usan (cada cargo ve su nivel y los inferiores)", [D, U, A, AS], None),
     ]),
+    ("Protección de datos", [
+        ("proteccion_datos", "Protección de datos: solicitudes de derechos, incidentes, conservación, documentos y descarga de todos los datos de un estudiante", [D, A, S, AS], None),
+        ("auditoria", "Bitácora de accesos (quién ingresó, consultó, cambió o descargó información) y alertas de accesos inusuales", [D, A, S, AS], None),
+        ("consentimientos", "Registrar autorizaciones de los apoderados (uso de imagen, publicaciones, actividades externas)", [D, U, I, C, SE], None),
+    ]),
     ("Técnica", [
         ("configuracion", "Configuración del establecimiento y permisos por cargo", [A, D, AS], None),
         ("cuentas_usuarios", "Cuentas de los funcionarios: editar fichas, activar o desactivar y restablecer contraseñas", [A, AS], None),
@@ -73,6 +78,7 @@ RUTAS = {
     "/pie/": "pie", "/prioritarios/": "prioritarios", "/convivencia/documentos/": "protocolos_ver", "/seguimiento/": "seguimiento", "/pme/revision/": "pme_revision", "/pme/": "pme_sep",
     "/configuracion/": "configuracion", "/comentarios/": "comentarios", "/comentarios/enviar/": None,
     "/respaldos/": "respaldos", "/actividades-lectivas/": "actividades_lectivas",
+    "/proteccion-datos/": "proteccion_datos", "/proteccion-datos/auditoria/": "auditoria",
 }
 RUTAS_DOCENTE = {"/cursos/": "notas_ver_todas", "/notas/": "notas_ver_todas", "/libro/": "notas_ver_todas",
                  "/clases/": "notas_ver_todas", "/evaluaciones/": "notas_ver_todas", "/horarios/": "notas_ver_todas",

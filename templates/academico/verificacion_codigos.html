@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titulo %}Códigos de respaldo{% endblock %}
+{% block contenido %}
+<div class="row justify-content-center"><div class="col-md-7 col-lg-6"><div class="card p-4">
+  <h4><i class="bi bi-check-circle text-success"></i> Verificación en dos pasos activada</h4>
+  <p class="small">Desde ahora, cada vez que ingrese le pediremos el código de su celular. Guarde estos <b>códigos de respaldo</b> en un lugar seguro (impresos o anotados): cada uno sirve <b>una sola vez</b> si pierde o cambia el celular. No se volverán a mostrar.</p>
+  <div class="row row-cols-2 g-2 mb-3">{% for c in codigos %}<div class="col"><code class="d-block text-center border rounded py-2 fs-6">{{ c }}</code></div>{% endfor %}</div>
+  <div class="d-flex gap-2"><button class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+    <a class="btn btn-primary ms-auto" href="{% url 'inicio' %}">Ya los guardé, continuar</a></div>
+</div></div></div>
+{% endblock %}

@@ -54,6 +54,11 @@
       {% else %}<form method="post" action="{% url 'cuenta_clave' obj.pk %}" onsubmit="return confirm('¿Restablecer la contraseña de {{ obj.get_full_name|default:obj.username|escapejs }}? La actual dejará de funcionar.')">{% csrf_token %}
         <button class="btn btn-outline-danger btn-sm"><i class="bi bi-key"></i> Restablecer contraseña</button></form>{% endif %}
       {% endif %}
+      <h6 class="mt-3">Verificación en dos pasos</h6>
+      <p class="small mb-2">{% if perfil.totp_activo %}<span class="badge text-bg-success">Activa</span>{% else %}<span class="badge text-bg-secondary">No activada</span>{% endif %}</p>
+      {% if gestiona and perfil.totp_activo and not en_demo %}<p class="small text-muted mb-2">Si la persona perdió su celular y sus códigos de respaldo, restablézcala: deberá configurarla de nuevo al ingresar.</p>
+      <form method="post" action="{% url 'cuenta_verificacion' obj.pk %}" onsubmit="return confirm('¿Restablecer la verificación en dos pasos de esta cuenta?')">{% csrf_token %}
+        <button class="btn btn-outline-danger btn-sm"><i class="bi bi-phone"></i> Restablecer verificación</button></form>{% endif %}
     </div>
     {% endif %}
 

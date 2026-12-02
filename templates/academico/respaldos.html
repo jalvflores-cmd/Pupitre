@@ -31,11 +31,16 @@
       </form>
     </div>
     {% endif %}
+    <div class="card p-3 p-lg-4 mb-4 border-warning">
+      <h6><i class="bi bi-lock"></i> Clave de los respaldos</h6>
+      <p class="small mb-2">Los respaldos se guardan <b>cifrados</b>: una copia en un disco externo o en Google Drive no se puede abrir sin esta clave. Anótela y guárdela en un lugar seguro (por ejemplo, en la caja fuerte de Dirección). La necesitará si debe restaurar un respaldo en <b>otro</b> computador.</p>
+      <details><summary class="small">Mostrar la clave</summary><code class="d-block small mt-2 user-select-all" style="word-break:break-all">{{ clave }}</code></details>
+    </div>
     <div class="card p-3 p-lg-4">
       <h6>Copia en Google Drive</h6>
       <p class="small mb-2">Instale <b>Google Drive para escritorio</b> en este computador y, en sus preferencias, agregue la carpeta <code>{{ carpeta }}</code> en «Mi computadora». Así cada respaldo se sube solo a la nube.</p>
       <h6 class="mt-3">Restaurar un respaldo</h6>
-      <p class="small mb-0">En el computador servidor, haga doble clic en <b>restaurar.bat</b> (carpeta de Pupitre) y elija el respaldo. Antes de restaurar se guarda una copia de los datos actuales.</p>
+      <p class="small mb-0">En el computador servidor, haga doble clic en <b>restaurar.bat</b> (carpeta de Pupitre) y elija el respaldo. Antes de restaurar se guarda una copia de los datos actuales. En otro computador, use <code>manage.py restaurar archivo.zip --clave LA_CLAVE</code>.</p>
     </div>
   </div>
 </div>

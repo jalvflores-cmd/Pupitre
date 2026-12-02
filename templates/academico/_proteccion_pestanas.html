@@ -1,0 +1,8 @@
+<ul class="nav nav-pills mb-3 small flex-wrap gap-1">
+  <li class="nav-item"><a class="nav-link {% if activa == 'panel' %}active{% endif %}" href="{% url 'proteccion_datos' %}"><i class="bi bi-shield-lock"></i> Resumen</a></li>
+  {% if t.auditoria %}<li class="nav-item"><a class="nav-link {% if activa == 'bitacora' %}active{% endif %}" href="{% url 'bitacora' %}"><i class="bi bi-eye"></i> Bitácora de accesos</a></li>{% endif %}
+  <li class="nav-item"><a class="nav-link {% if activa == 'solicitudes' %}active{% endif %}" href="{% url 'solicitudes_derechos' %}"><i class="bi bi-person-lock"></i> Solicitudes de derechos</a></li>
+  <li class="nav-item"><a class="nav-link {% if activa == 'incidentes' %}active{% endif %}" href="{% url 'incidentes' %}"><i class="bi bi-shield-exclamation"></i> Incidentes</a></li>
+  <li class="nav-item"><a class="nav-link {% if activa == 'tratamiento' %}active{% endif %}" href="{% url 'proteccion_tratamiento' %}"><i class="bi bi-list-check"></i> Registro de tratamiento</a></li>
+  <li class="nav-item"><a class="nav-link {% if activa == 'conservacion' %}active{% endif %}" href="{% url 'proteccion_conservacion' %}"><i class="bi bi-eraser"></i> Conservación</a></li>
+</ul>

@@ -332,7 +332,8 @@ class ConfiguracionEstablecimientoForm(BootstrapMixin, forms.ModelForm):
         model = Establecimiento
         fields = ["nombre", "rbd", "direccion", "comuna", "region", "telefono", "director", "jefe_utp",
                   "resolucion_reconocimiento", "alta_concentracion", "conceptos_basica", "hora_asistencia", "asistente_ia", "color_principal",
-                  "color_acento", "lema", "mensaje_inicio", "noticias", "pie_documentos"]
+                  "color_acento", "lema", "mensaje_inicio", "noticias", "pie_documentos", "exigir_segundo_factor",
+                  "conservacion_anios", "privacidad_contacto"]
         widgets = {"color_principal": forms.TextInput(attrs={"type": "color"}),
                    "color_acento": forms.TextInput(attrs={"type": "color"}),
                    "mensaje_inicio": forms.Textarea(attrs={"rows": 3}),
@@ -344,6 +345,7 @@ class ConfiguracionEstablecimientoForm(BootstrapMixin, forms.ModelForm):
             self.fields[campo].widget.attrs["class"] = "form-control form-control-color"
         self.fields["hora_asistencia"].required = False
         self.fields["noticias"].required = False
+        self.fields["conservacion_anios"].required = False
         if not self.instance.color_principal:
             self.initial["color_principal"] = "#24476B"
         if not self.instance.color_acento:
@@ -367,6 +369,12 @@ class ConfiguracionEstablecimientoForm(BootstrapMixin, forms.ModelForm):
         if color and not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
             raise forms.ValidationError("Color no válido.")
         return color
+
+    def clean_conservacion_anios(self):
+        anios = self.cleaned_data.get("conservacion_anios") or self.instance.conservacion_anios or 5
+        if anios < 1:
+            raise forms.ValidationError("Debe ser al menos 1 año.")
+        return anios
 
     def clean_noticias(self):
         return self.cleaned_data.get("noticias") or self.instance.noticias or Establecimiento.Noticias.AMBAS

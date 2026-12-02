@@ -3,6 +3,7 @@
 Todas las opciones sensibles se leen desde variables de entorno (ver README.md).
 """
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -70,9 +71,11 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "academico.seguridad.AuditoriaMiddleware",
     "academico.middleware.EstablecimientoMiddleware",
     "academico.asistente.AsistenteMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "academico.seguridad.SegundoFactorMiddleware",
     "academico.cuentas.UsoMiddleware",
     "academico.primera_vez.PrimeraConfiguracionMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -153,6 +156,17 @@ LOGOUT_REDIRECT_URL = "login"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
+# ---- Protección de datos (Ley 21.719): sesiones y verificación en dos pasos
+# La sesión se cierra tras este tiempo sin actividad (el navegador avisa mientras la persona escribe o mueve el mouse).
+SESSION_COOKIE_AGE = int(os.environ.get("PUPITRE_SESION_MINUTOS", "30")) * 60
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SESSION_COOKIE_HTTPONLY = True
+# Verificación en dos pasos (código de una aplicación autenticadora). Se desactiva solo en las pruebas automáticas.
+SEGUNDO_FACTOR = env_bool("PUPITRE_SEGUNDO_FACTOR", True) and not (len(sys.argv) > 1 and sys.argv[1] == "test")
+# Nombre del proveedor que opera la plataforma en internet (encargado del tratamiento). Vacío en la instalación local.
+PUPITRE_OPERADOR = os.environ.get("PUPITRE_OPERADOR", "" if MODO_LOCAL else "Javier Álvarez Flores")
+
 if not DEBUG:
     if SECRET_KEY.startswith("solo-para-desarrollo"):
         raise RuntimeError("Defina la variable de entorno SECRET_KEY antes de ejecutar en producción.")
@@ -160,3 +174,10 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = env_bool("COOKIES_SEGURAS", True)
     if not MODO_LOCAL:
         SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+        if env_bool("COOKIES_SEGURAS", True):
+            # El navegador recordará usar siempre HTTPS con este sitio (un año).
+            SECURE_HSTS_SECONDS = int(os.environ.get("HSTS_SEGUNDOS", "31536000"))
+            SECURE_SSL_REDIRECT = env_bool("REDIRIGIR_HTTPS", False)
+            SECURE_REDIRECT_EXEMPT = [r"^ingresar/$"]  # chequeo de salud del alojamiento
+    SECURE_REFERRER_POLICY = "same-origin"
+    SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"

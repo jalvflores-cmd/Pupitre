@@ -116,6 +116,38 @@ Usuarios de demostración (contraseña `demo1234`): `sostenedor`, `director`, `u
 | `CSRF_TRUSTED_ORIGINS` | Ej.: `https://notas.micolegio.cl` | vacío |
 | `COOKIES_SEGURAS` | `false` si aún no hay HTTPS | `true` |
 | `MODO_DEMO` | `true` carga datos ficticios y muestra los usuarios de prueba al ingresar | `false` |
+| `PUPITRE_SESION_MINUTOS` | Minutos sin actividad antes de cerrar la sesión | `30` |
+| `PUPITRE_SEGUNDO_FACTOR` | `false` desactiva la verificación en dos pasos en toda la plataforma (no recomendado) | `true` |
+| `PUPITRE_OPERADOR` | Proveedor que opera la plataforma (encargado del tratamiento), para la política de privacidad | el autor (vacío en la instalación local) |
+| `PUPITRE_CLAVE_RESPALDOS` | Clave de cifrado de los respaldos de la instalación local | se genera en la carpeta de datos |
+| `REDIRIGIR_HTTPS` | `true` redirige todo a HTTPS (HSTS ya se envía cuando `COOKIES_SEGURAS=true`) | `false` |
+
+## Protección de datos personales (Ley 21.719)
+
+La Ley 21.719 modifica la Ley 19.628 y rige desde el **15 de octubre de 2027** (Ley 21.855). Pupitre incluye:
+
+- **Bitácora de accesos** (*Administración › Protección de datos › Bitácora*): ingresos, intentos fallidos, consultas de
+  fichas y datos sensibles, cambios, descargas y accesos denegados, con filtros, exportación a Excel y **alertas de
+  accesos inusuales**. Se conserva 24 meses.
+- **Ingreso seguro**: bloqueo de 15 minutos tras 5 contraseñas incorrectas, cierre de sesión tras 30 minutos sin
+  actividad y **verificación en dos pasos** (aplicación autenticadora, con códigos de respaldo). Obligatoria para el
+  superadministrador y el sostenedor; para Dirección, UTP, Inspectoría, Convivencia y administración, según
+  *Configuración* (activada por defecto). Si alguien pierde el celular: *Funcionarios en la plataforma › Restablecer
+  verificación*, o `python manage.py desactivar_verificacion USUARIO` en el servidor.
+- **Política de privacidad pública** (`/privacidad/`, enlace en la pantalla de ingreso) y **Registro de tratamiento**
+  con la base legal de cada dato.
+- **Derechos de los titulares**: formulario público, bandeja con plazos (30 días corridos) y descarga de todos los
+  datos de un estudiante en Excel (acceso y portabilidad).
+- **Incidentes de seguridad**: registro, evaluación del riesgo y control de la comunicación a la Agencia y a los
+  afectados.
+- **Autorizaciones de los apoderados** (uso de imagen, publicaciones, etc.) en la ficha de cada estudiante.
+- **Conservación**: anonimiza los datos no obligatorios de los estudiantes retirados hace más de N años (5 por
+  defecto); también `python manage.py aplicar_conservacion [--simular]`.
+- **Documentos en Word**: contrato de encargo (art. 15 bis), evaluación de impacto (art. 15 ter), protocolo de
+  incidentes y política de privacidad, con los datos del establecimiento.
+- **Respaldos cifrados** en la instalación local (la clave se muestra en *Respaldos*).
+
+Las bases legales y las plantillas son una orientación: revíselas con un asesor jurídico.
 
 ## Primeros pasos después de instalar
 

@@ -996,7 +996,7 @@ def respaldos_vista(request):
             return redirect("respaldos")
     return render(request, "academico/respaldos.html", {
         "lista": respaldos.listar(), "carpeta": settings.RESPALDOS_DIR, "form": form if est else None,
-        "base": respaldos.ruta_base(),
+        "base": respaldos.ruta_base(), "clave": respaldos.clave_respaldos(),
     })
 
 

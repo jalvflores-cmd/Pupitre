@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Activar verificación en dos pasos{% endblock %}
+{% block contenido %}
+<div class="row justify-content-center"><div class="col-lg-8"><div class="card p-4">
+  <h4 class="mb-1"><i class="bi bi-shield-lock text-primary"></i> {% if activa %}Cambiar el celular de la verificación en dos pasos{% else %}Activar la verificación en dos pasos{% endif %}</h4>
+  {% if obligatoria and not activa %}<div class="alert alert-info small py-2 mt-2">Su cargo tiene acceso a datos sensibles de estudiantes, por lo que el establecimiento exige confirmar cada ingreso con un código de su celular (Ley 21.719 de protección de datos). Se configura una sola vez y toma un par de minutos.</div>{% endif %}
+  <div class="row g-4 mt-1">
+    <div class="col-md-6">
+      <ol class="small ps-3">
+        <li class="mb-2">Instale en su celular una aplicación autenticadora gratuita: <b>Google Authenticator</b>, <b>Microsoft Authenticator</b> u otra similar.</li>
+        <li class="mb-2">En la aplicación, elija «Agregar cuenta» o «+» y <b>escanee este código</b>.</li>
+        <li class="mb-2">Escriba abajo el número de 6 dígitos que aparece en la aplicación.</li>
+      </ol>
+      {% if error %}<div class="alert alert-danger py-2 small">{{ error }}</div>{% endif %}
+      <form method="post">{% csrf_token %}
+        <div class="mb-3">{{ form.codigo }}</div>
+        <button class="btn btn-primary w-100">Activar</button>
+      </form>
+      {% if not obligatoria or activa %}<a class="btn btn-link btn-sm mt-2" href="{% url 'password_change' %}">Volver</a>{% endif %}
+    </div>
+    <div class="col-md-6 text-center">
+      {% if qr %}<div class="d-inline-block border rounded-3 p-2 bg-white">{{ qr|safe }}</div>{% endif %}
+      <p class="small text-muted mt-2 mb-1">¿No puede escanear? Escriba esta clave en la aplicación:</p>
+      <code class="fs-6 user-select-all">{{ secreto }}</code>
+    </div>
+  </div>
+</div></div></div>
+{% endblock %}

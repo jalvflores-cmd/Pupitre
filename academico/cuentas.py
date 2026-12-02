@@ -357,6 +357,24 @@ def clave_temporal():
 
 @login_required
 @require_POST
+def restablecer_verificacion(request, pk):
+    """Quita la verificación en dos pasos de una cuenta (perdió el celular y los códigos de respaldo)."""
+    from .seguridad import A, registrar, restablecer_segundo_factor
+
+    if request.session.get("demo"):
+        raise PermissionDenied("No disponible en la demostración.")
+    objetivo, est = _objetivo(request, pk)
+    exigir(puede_gestionar(request.user, objetivo, est))
+    restablecer_segundo_factor(objetivo.perfil)
+    registrar(request, A.SEGUNDO_FACTOR, "Cuentas de funcionarios",
+              f"Verificación en dos pasos restablecida para {objetivo.get_username()}")
+    messages.success(request, "Verificación en dos pasos restablecida. La persona deberá configurarla de nuevo al "
+                              "ingresar, si su cargo la exige.")
+    return redirect("cuenta_ficha", pk=objetivo.pk)
+
+
+@login_required
+@require_POST
 def restablecer_clave(request, pk):
     if request.session.get("demo"):
         raise PermissionDenied("En la demostración no se pueden restablecer contraseñas.")
