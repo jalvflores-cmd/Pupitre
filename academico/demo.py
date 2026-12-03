@@ -135,7 +135,19 @@ def vitrina(request):
     for slug, demo in DEMOS.items():
         disponible = demo["establecimiento"] is None or _establecimiento(demo) is not None
         tipos.append({"slug": slug, "disponible": disponible, **demo})
-    return render(request, "academico/demo_vitrina.html", {"tipos": tipos})
+    from .herramientas import HERRAMIENTAS
+    return render(request, "academico/demo_vitrina.html", {
+        "tipos": tipos, "herramientas": [{"codigo": c, **d} for c, d in HERRAMIENTAS.items()],
+        "demo_herramientas": SLUG_HERRAMIENTAS})
+
+
+# Demostración de una sola herramienta: se abre en este establecimiento mostrando solo esa herramienta.
+SLUG_HERRAMIENTAS = "basica"
+
+
+def _herramienta(valor):
+    from .herramientas import HERRAMIENTAS
+    return valor if valor in HERRAMIENTAS else None
 
 
 def pagina(request, slug):
@@ -146,8 +158,11 @@ def pagina(request, slug):
     from .context_processors import _marca
 
     marca = _marca(est) if est is not None else {}
+    from .herramientas import HERRAMIENTAS
+    herramienta = _herramienta(request.GET.get("herramienta")) if demo["establecimiento"] else None
     return render(request, "academico/demo.html", {
         **marca, "demo": demo, "slug": slug, "cuentas": cuentas, "est_demo": est,
+        "herramienta": herramienta, "herramienta_datos": HERRAMIENTAS.get(herramienta),
         "actual": request.user.username if request.user.is_authenticated else ""})
 
 
@@ -161,6 +176,11 @@ def entrar(request, slug):
         logout(request)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     request.session["demo"] = slug
+    herramienta = _herramienta(request.POST.get("herramienta")) if demo["establecimiento"] else None
+    if herramienta:
+        request.session["demo_herramienta"] = herramienta
+    else:
+        request.session.pop("demo_herramienta", None)
     return redirect("inicio")
 
 
@@ -171,4 +191,9 @@ def contexto(request):
     slug = request.session.get("demo")
     if slug not in DEMOS:
         return {}
-    return {"demo_slug": slug, "demo_titulo": DEMOS[slug]["titulo"]}
+    from .herramientas import HERRAMIENTAS
+    herramienta = _herramienta(request.session.get("demo_herramienta"))
+    titulo = DEMOS[slug]["titulo"]
+    if herramienta:
+        titulo = f"{HERRAMIENTAS[herramienta]['nombre']} ({titulo})"
+    return {"demo_slug": slug, "demo_titulo": titulo, "demo_herramienta": herramienta or ""}

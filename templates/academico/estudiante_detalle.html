@@ -6,7 +6,7 @@
   <div><div class="miga"><a href="{% url 'estudiantes' %}">Estudiantes</a></div><h3>{{ est.nombres }} {{ est.apellido_paterno }} {{ est.apellido_materno }}{% if not est.activo %} <span class="badge bg-secondary fs-6">Retirado</span>{% endif %}</h3>
     <div class="sub">RUT {{ est.rut_formateado }} · {% if est.curso %}<a href="{% url 'curso_detalle' est.curso.pk %}">{{ est.curso }}</a>{% else %}Sin curso{% endif %}</div></div>
   <div class="d-flex gap-2">
-    {% if informes %}
+    {% if informes and mod_notas %}
       <a class="btn btn-outline-primary btn-sm" href="{% url 'informe_notas_pdf' est.curso.pk %}?estudiante={{ est.pk }}"><i class="bi bi-file-pdf"></i> Informe de notas</a>
       <a class="btn btn-outline-primary btn-sm" href="{% url 'informe_final_pdf' est.curso.pk %}?estudiante={{ est.pk }}"><i class="bi bi-file-pdf"></i> Informe final</a>
     {% endif %}
@@ -14,7 +14,7 @@
     {% if puede_editar_contacto %}<a class="btn btn-outline-primary btn-sm" href="{% url 'estudiante_contacto' est.pk %}"><i class="bi bi-telephone"></i> Editar contacto</a>{% endif %}
     {% if puede_solicitar %}<a class="btn btn-primary btn-sm" href="{% url 'solicitud_crear' est.pk %}"><i class="bi bi-pencil-square"></i> Solicitar modificación</a>{% endif %}
     {% if t.consentimientos or t.proteccion_datos %}<a class="btn btn-outline-primary btn-sm" href="{% url 'consentimientos' est.pk %}"><i class="bi bi-shield-check"></i> Autorizaciones y datos</a>{% endif %}
-    {% if sensibles %}<div class="dropdown">
+    {% if sensibles and mod_convivencia %}<div class="dropdown">
       <button class="btn btn-sm {% if es_convivencia %}btn-primary{% else %}btn-outline-primary{% endif %} dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-person-lines-fill"></i> Entrevista y formatos</button>
       <ul class="dropdown-menu dropdown-menu-end">
         {% if puede_entrevistar %}<li><a class="dropdown-item" href="{% url 'entrevista_crear' est.pk %}"><i class="bi bi-plus-lg"></i> Registrar entrevista</a></li>{% endif %}
@@ -97,6 +97,7 @@
   </table>
 </div>
 {% endif %}
+{% if mod_convivencia %}
 <div class="card p-3 p-lg-4 mt-4">
   <div class="d-flex justify-content-between"><h5>Convivencia escolar (anotaciones)</h5>
     {% if puede_anotar %}<button class="btn btn-sm btn-primary" data-bs-toggle="collapse" data-bs-target="#nueva"><i class="bi bi-plus-lg"></i> Nueva anotación</button>{% endif %}</div>
@@ -174,4 +175,5 @@
   </div>
 </div>
 {% endif %}
+{% endif %}{# herramienta Convivencia escolar #}
 {% endblock %}

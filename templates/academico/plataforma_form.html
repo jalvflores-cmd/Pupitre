@@ -11,7 +11,17 @@
       {% for f in form %}{% if f.name|slice:":5" != "perm_" %}
       <div class="{% if f.name == 'modulos' or f.name == 'establecimientos' %}col-12{% else %}col-md-6{% endif %}">
         {% if f.name == "activo" or f.name == "es_slep" or f.name == "epja" %}<div class="form-check mt-md-4">{{ f }} <label class="form-check-label" for="{{ f.id_for_label }}">{% if f.name == "es_slep" or f.name == "epja" %}{{ f.label|capfirst }}{% elif es_sostenedor %}Sostenedor activo (sus usuarios pueden ingresar){% else %}Establecimiento activo (sus usuarios pueden ingresar){% endif %}</label></div>
-        {% elif f.name == "modulos" or f.name == "establecimientos" %}<label class="form-label">{{ f.label }}</label>
+        {% elif f.name == "modulos" %}<label class="form-label">{{ f.label }}</label>
+          <p class="small text-muted mb-2">Pupitre se vende por herramientas. Marque las que contrató el {% if es_sostenedor %}sostenedor{% else %}establecimiento{% endif %}; la base común (cursos, estudiantes, cuentas y carga de datos) está siempre incluida.</p>
+          <div class="row g-2">{% for g in form.grupos_modulos %}
+            <div class="col-md-6 col-xl-4"><div class="border rounded-3 p-2 h-100" data-herramienta="{{ g.codigo }}">
+              <div class="form-check fw-semibold"><input class="form-check-input" type="checkbox" id="h_{{ g.codigo }}" onchange="this.closest('[data-herramienta]').querySelectorAll('input[name=modulos]').forEach(c=>c.checked=this.checked)"{% for c in g.casillas %}{% if c.data.selected %}{% if not marcado %} checked{% endif %}{% endif %}{% endfor %}>
+                <label class="form-check-label" for="h_{{ g.codigo }}"><i class="bi {{ g.datos.icono }}"></i> {{ g.datos.nombre }}</label></div>
+              <div class="small text-muted mb-1">{{ g.datos.descripcion }}</div>
+              {% if g.casillas|length > 1 %}{% for c in g.casillas %}<div class="form-check small ms-3">{{ c.tag }} <label class="form-check-label" for="{{ c.id_for_label }}">{{ c.choice_label }}</label></div>{% endfor %}
+              {% else %}{% for c in g.casillas %}<span class="d-none">{{ c.tag }}</span>{% endfor %}{% endif %}
+            </div></div>{% endfor %}</div>
+        {% elif f.name == "establecimientos" %}<label class="form-label">{{ f.label }}</label>
           <div class="d-flex flex-wrap gap-3">{% for c in f %}<div class="form-check">{{ c.tag }} <label class="form-check-label" for="{{ c.id_for_label }}">{{ c.choice_label }}</label></div>{% endfor %}</div>
         {% else %}<label class="form-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}{% if f.field.required %} *{% endif %}</label>{{ f }}{% endif %}
         {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}

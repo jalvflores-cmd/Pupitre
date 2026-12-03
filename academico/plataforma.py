@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .forms import BootstrapMixin
+from .herramientas import HERRAMIENTAS
 from .models import MODULOS, MODULOS_DISPONIBLES, ROLES_CON_PERMISOS, Curso, Establecimiento, Estudiante, Perfil, Sostenedor
 from .permisos import es_superadmin
 from .tenencia import en_establecimiento
@@ -28,9 +29,27 @@ def solo_superadmin(vista):
     return login_required(envoltura)
 
 
-class EstablecimientoForm(BootstrapMixin, forms.ModelForm):
+class ModulosPorHerramientaMixin:
+    """Los módulos se eligen agrupados en las seis herramientas. Si la instalación ofrece solo algunas, los
+    módulos de las demás no se muestran y se conservan como estaban."""
+
+    def grupos_modulos(self):
+        from .herramientas import catalogo
+        casillas = {c.data["value"]: c for c in self["modulos"]}
+        return [{"codigo": cod, "datos": datos, "casillas": [casillas[m] for m, _ in mods if m in casillas]}
+                for cod, datos, mods in catalogo(MODULOS_DISPONIBLES)]
+
+    def clean_modulos(self):
+        from .herramientas import modulo_permitido
+        elegidos = list(self.cleaned_data.get("modulos") or [])
+        ocultos = [m for m in (self.instance.modulos or []) if not modulo_permitido(m) and m not in elegidos] \
+            if self.instance.pk else []
+        return elegidos + ocultos
+
+
+class EstablecimientoForm(ModulosPorHerramientaMixin, BootstrapMixin, forms.ModelForm):
     modulos = forms.MultipleChoiceField(
-        label="Módulos activos", required=False, widget=forms.CheckboxSelectMultiple,
+        label="Herramientas y módulos activos", required=False, widget=forms.CheckboxSelectMultiple,
         choices=[(c, n) for c, n, _ in MODULOS_DISPONIBLES])
 
     class Meta:
@@ -69,7 +88,7 @@ def plataforma(request):
     estudiantes = dict(Estudiante.todos.filter(activo=True).values_list("establecimiento").annotate(n=Count("id")))
     for e in lista:
         e.n_cursos, e.n_estudiantes = cursos.get(e.pk, 0), estudiantes.get(e.pk, 0)
-        e.nombres_modulos = [n for c, n, _ in MODULOS if c in (e.modulos or [])]
+        e.nombres_modulos = [d["nombre"] for d in HERRAMIENTAS.values() if any(m in (e.modulos or []) for m in d["modulos"])]
     sostenedores = Sostenedor.objects.annotate(n_usuarios=Count("perfiles", distinct=True)).prefetch_related(
         "establecimientos")
     return render(request, "academico/plataforma.html", {
@@ -122,13 +141,13 @@ def salir(request):
     return redirect("plataforma")
 
 
-class SostenedorForm(BootstrapMixin, forms.ModelForm):
+class SostenedorForm(ModulosPorHerramientaMixin, BootstrapMixin, forms.ModelForm):
     establecimientos = forms.ModelMultipleChoiceField(
         label="Establecimientos del sostenedor", required=False, widget=forms.CheckboxSelectMultiple,
         queryset=Establecimiento.objects.order_by("nombre"))
 
     modulos = forms.MultipleChoiceField(
-        label="Módulos que pueden usar sus establecimientos", required=False, widget=forms.CheckboxSelectMultiple,
+        label="Herramientas y módulos que pueden usar sus establecimientos", required=False, widget=forms.CheckboxSelectMultiple,
         choices=[(c, n) for c, n, _ in MODULOS_DISPONIBLES])
 
     class Meta:

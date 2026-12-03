@@ -16,39 +16,39 @@ CARGOS = [(D, "Director(a)"), (U, "UTP"), (I, "Inspector(a)"), (C, "Convivencia"
           (PS, "Dupla psicosocial"), (PIE, "PIE"), (SEP, "Encargado SEP"), (CI, "Coord. de ciclo"),
           (SE, "Secretaría"), (A, "Administrador"), (P, "Profesor(a)"), (E, "Educador(a) párvulos")]
 
-# área → [(código, descripción, cargos por defecto, módulo requerido)]
+# área → [(código, descripción, cargos por defecto, módulo requerido: código, tupla (basta uno) o None = base común)]
 AREAS = OrderedDict([
     ("Pedagógica", [
-        ("notas_ver_todas", "Ver notas, libros de clases y horarios de todos los cursos", [D, U, I, O, PIE, CI, S, AS], "curricular"),
-        ("notas_editar_todas", "Ingresar y corregir notas de cualquier asignatura", [D, U], "curricular"),
-        ("evaluaciones_pendientes", "Evaluaciones atrasadas de todos los cursos: motivo (ausencia, licencia) y recuperación", [D, U], "curricular"),
-        ("plan_estudios", "Plan de estudios: asignaturas, carga horaria y profesores de cada curso", [D, U], "curricular"),
-        ("epja_activar", "Módulo EPJA (educación de personas jóvenes y adultas): verlo, activarlo o desactivarlo y crear sus cursos", [A], "curricular"),
-        ("curriculum_editar", "Currículum: agregar o importar OA propios", [U], "curricular"),
-        ("horarios_editar", "Armar y editar horarios", [D, U], "curricular"),
-        ("ensayos", "Ensayos SIMCE, DIA y PAES (crear, imprimir, analizar y material de apoyo)", [U], "curricular"),
-        ("resultados_ver", "Resultados SIMCE oficiales", [D, U, CI, S, AS], "curricular"),
-        ("importar_excel", "Importar planillas Excel (estudiantes, notas, OA, horarios)", [U], "curricular"),
+        ("notas_ver_todas", "Ver notas, libros de clases y horarios de todos los cursos", [D, U, I, O, PIE, CI, S, AS], ("libro", "notas", "utp")),
+        ("notas_editar_todas", "Ingresar y corregir notas de cualquier asignatura", [D, U], "notas"),
+        ("evaluaciones_pendientes", "Evaluaciones atrasadas de todos los cursos: motivo (ausencia, licencia) y recuperación", [D, U], "notas"),
+        ("plan_estudios", "Plan de estudios: asignaturas, carga horaria y profesores de cada curso", [D, U], None),
+        ("epja_activar", "Módulo EPJA (educación de personas jóvenes y adultas): verlo, activarlo o desactivarlo y crear sus cursos", [A], "libro"),
+        ("curriculum_editar", "Currículum: agregar o importar OA propios", [U], "utp"),
+        ("horarios_editar", "Armar y editar horarios", [D, U], "utp"),
+        ("ensayos", "Ensayos SIMCE, DIA y PAES (crear, imprimir, analizar y material de apoyo)", [U], "utp"),
+        ("resultados_ver", "Resultados SIMCE oficiales", [D, U, CI, S, AS], "utp"),
+        ("importar_excel", "Importar planillas Excel (estudiantes, notas, OA, horarios)", [U], None),
     ]),
     ("Estudiantes", [
-        ("informes_todos", "Informes y certificados de todos los cursos", [D, U, I, O, PIE, CI, SE, S, AS], "curricular"),
-        ("estudiantes_editar", "Matrícula: crear y editar fichas de estudiantes", [D, U, SE], "curricular"),
-        ("contacto_editar", "Editar datos de contacto de estudiantes y apoderados", [I, C, O, PS, SE], "curricular"),
-        ("datos_sensibles", "Ver datos sensibles y registrar entrevistas", [D, U, I, C, O, PS, PIE], "curricular"),
-        ("solicitudes_resolver", "Resolver solicitudes de cambio de datos", [D, U, SE], "curricular"),
-        ("pie", "Programa de Integración (PIE): estudiantes, diagnósticos y apoyos", [D, U, PIE], "curricular"),
-        ("informe_pie", "Informe de avance PIE: completar y descargar (el profesor(a) jefe lo tiene en su curso)", [D, U, PIE], "curricular"),
+        ("informes_todos", "Informes y certificados de todos los cursos", [D, U, I, O, PIE, CI, SE, S, AS], "notas"),
+        ("estudiantes_editar", "Matrícula: crear y editar fichas de estudiantes", [D, U, SE], None),
+        ("contacto_editar", "Editar datos de contacto de estudiantes y apoderados", [I, C, O, PS, SE], None),
+        ("datos_sensibles", "Ver datos sensibles y registrar entrevistas", [D, U, I, C, O, PS, PIE], None),
+        ("solicitudes_resolver", "Resolver solicitudes de cambio de datos", [D, U, SE], None),
+        ("pie", "Programa de Integración (PIE): estudiantes, diagnósticos y apoyos", [D, U, PIE], "pie"),
+        ("informe_pie", "Informe de avance PIE: completar y descargar (el profesor(a) jefe lo tiene en su curso)", [D, U, PIE], "pie"),
         ("prioritarios", "Estudiantes prioritarios y preferentes (SEP)", [D, SEP], "sep"),
     ]),
     ("Convivencia y apoyo", [
         ("protocolos_ver", "Consultar protocolos, reglamentos y formatos de convivencia", [D, U, I, C, O, PS, PIE, CI, SE, A, P, E, S, AS], "protocolos"),
         ("convivencia", "Convivencia: casos, protocolos, derivaciones y formatos", [D, I, C, O, PS], "convivencia"),
         ("anotaciones_eliminar", "Eliminar anotaciones registradas por otras personas", [D, I, C], "convivencia"),
-        ("seguimiento", "Seguimiento de estudiantes en riesgo (orientación y dupla psicosocial)", [D, U, C, O, PS, PIE], "curricular"),
-        ("alertas_todas", "Alertas académicas y de asistencia de todos los cursos", [D, U, I, C, O, PS, PIE, CI], "curricular"),
+        ("seguimiento", "Seguimiento de estudiantes en riesgo (orientación y dupla psicosocial)", [D, U, C, O, PS, PIE], ("convivencia", "pie")),
+        ("alertas_todas", "Alertas académicas y de asistencia de todos los cursos", [D, U, I, C, O, PS, PIE, CI], ("notas", "libro")),
     ]),
     ("Gestión directiva", [
-        ("actividades_lectivas", "Registro de actividades lectivas: duración del año (con o sin JEC), jornadas de evaluación y evidencias", [D, U, I, S, AS], "curricular"),
+        ("actividades_lectivas", "Registro de actividades lectivas: duración del año (con o sin JEC), jornadas de evaluación y evidencias", [D, U, I, S, AS], "libro"),
         ("calendario_institucional", "Publicar eventos del establecimiento y ver el calendario completo", [D, U, I], "asistente"),
         ("pme_sep", "PME / SEP: acciones, gastos y rendición", [D, U, SEP, S], "sep"),
         ("pme_revision", "Revisión del PME (PEI, Marco para la Buena Dirección)", [D, U, SEP, S, AS], "revision_pme"),
@@ -111,7 +111,7 @@ def puede(user, codigo, est=None):
         from .models import Establecimiento
         est = Establecimiento.actual()
     tarea = TAREAS[codigo]
-    if tarea["modulo"] and est is not None and est.pk and not est.tiene_modulo(tarea["modulo"]):
+    if tarea["modulo"] and est is not None and est.pk and not est.tiene_alguno(tarea["modulo"]):
         return False
     return perfil.rol in roles_de(est, codigo)
 
@@ -145,7 +145,7 @@ def matriz(est):
             if codigo in FIJAS:
                 continue
             roles = roles_de(est, codigo)
-            activo = not modulo or not est or not est.pk or est.tiene_modulo(modulo)
+            activo = not modulo or not est or not est.pk or est.tiene_alguno(modulo)
             filas.append({"codigo": codigo, "nombre": nombre, "activo": activo,
                           "celdas": [(c, c in roles) for c, _ in CARGOS]})
         salida.append({"area": area, "filas": filas})

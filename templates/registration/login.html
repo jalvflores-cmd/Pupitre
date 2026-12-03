@@ -7,12 +7,17 @@
     <div>
       <img src="{% if logo_url %}{{ logo_url }}{% else %}{% static 'pupitre/emblema.svg' %}{% endif %}" alt="">
       <h1>Pupitre</h1>
+      {% if edicion %}{% for c, hd in herramientas_activas|slice:":1" %}
+      <p class="lema"><b>{{ hd.nombre }}</b> para {{ establecimiento.nombre|default:"su establecimiento" }}{% if establecimiento.comuna %}, {{ establecimiento.comuna }}{% endif %}.</p>
+      <ul>{% for i in hd.incluye %}<li><i class="bi bi-check-circle-fill"></i> {{ i }}</li>{% endfor %}</ul>
+      {% endfor %}{% else %}
       <p class="lema">Gestión curricular de {{ establecimiento.nombre|default:"su establecimiento" }}{% if establecimiento.comuna %}, {{ establecimiento.comuna }}{% endif %}.</p>
       <ul>
         <li><i class="bi bi-check-circle-fill"></i> Libro de notas por asignatura y curso</li>
         <li><i class="bi bi-check-circle-fill"></i> Ficha de estudiantes y convivencia escolar</li>
         <li><i class="bi bi-check-circle-fill"></i> Carga desde Excel e informes en PDF</li>
       </ul>
+      {% endif %}
     </div>
     <div class="small opacity-75">{% if establecimiento.rbd %}RBD {{ establecimiento.rbd }}{% endif %}</div>
   </section>

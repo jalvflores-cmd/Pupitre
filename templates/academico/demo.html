@@ -14,20 +14,25 @@
     <div>
       <img src="{% if logo_url %}{{ logo_url }}{% else %}{% static 'pupitre/emblema.svg' %}{% endif %}" alt="">
       <h1>Pupitre</h1>
-      <p class="lema mb-1"><b>{{ demo.titulo }}</b></p>
+      <p class="lema mb-1"><b>{% if herramienta_datos %}{{ herramienta_datos.nombre }}{% else %}{{ demo.titulo }}{% endif %}</b></p>
       {% if est_demo %}<p class="lema mb-1">{{ est_demo.nombre }}{% if est_demo.comuna %}, {{ est_demo.comuna }}{% endif %}</p>{% endif %}
+      {% if herramienta_datos %}
+      <p class="lema">{{ herramienta_datos.descripcion }}</p>
+      <ul>{% for i in herramienta_datos.incluye %}<li><i class="bi bi-check-circle-fill"></i> {{ i }}</li>{% endfor %}</ul>
+      {% else %}
       <p class="lema">{{ demo.descripcion }}</p>
       <ul>
         <li><i class="bi bi-check-circle-fill"></i> Libro de clases digital, notas e informes</li>
         <li><i class="bi bi-check-circle-fill"></i> Currículum y OA actualizados</li>
         <li><i class="bi bi-check-circle-fill"></i> Convivencia escolar, PIE y asistencia</li>
       </ul>
+      {% endif %}
     </div>
     <div class="small opacity-75">Datos ficticios de demostración.</div>
   </section>
   <section class="formulario">
     <div class="caja demo-usuarios">
-      <h3 class="mb-1">Recorra la plataforma</h3>
+      <h3 class="mb-1">{% if herramienta_datos %}Recorra {{ herramienta_datos.nombre|lower }}{% else %}Recorra la plataforma{% endif %}</h3>
       {% include "academico/_demo_cargos.html" %}
       <p class="small mt-4 mb-0"><a href="{% url 'demo_vitrina' %}"><i class="bi bi-grid"></i> Ver otros tipos de establecimiento</a></p>
     </div>

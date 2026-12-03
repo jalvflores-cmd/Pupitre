@@ -28,7 +28,7 @@ def rol(request):
     if not request.user.is_authenticated:
         if Establecimiento.objects.count() > 1:  # plataforma con varios colegios: ingreso genérico
             est = Establecimiento(nombre="")
-        return {"modo_demo": settings.MODO_DEMO, "establecimiento": est, **_marca(est)}
+        return {"modo_demo": settings.MODO_DEMO, "establecimiento": est, **_marca(est), **_herramientas(None)}
     superadmin = es_superadmin(request.user)
     perfil = getattr(request.user, "perfil", None)
     de_sostenedor = bool(perfil and perfil.de_sostenedor)
@@ -38,9 +38,8 @@ def rol(request):
         est = Establecimiento(nombre=perfil.sostenedor.nombre)
     extra = {"es_superadmin": superadmin, "de_sostenedor": de_sostenedor,
              "nombre_sostenedor": perfil.sostenedor.nombre if de_sostenedor else "",
-             **{f"mod_{m}": est.tiene_modulo(m) if est.pk else True
-                for m in ("convivencia", "funcionarios", "asistencia_personal", "sep", "revision_pme", "protocolos",
-                          "asistente")},
+             **{f"mod_{m}": est.tiene_modulo(m) if est.pk else _ofrecido(m) for m in _MODULOS},
+             **_herramientas(est),
              "ve_administrativo": _ve_administrativo(request.user)}
     from .tareas import TAREAS, es_docente, puede
 
@@ -72,6 +71,25 @@ def rol(request):
         "segundo_factor_obligatorio": _exige_2fa(request.user),
         **_asistente(request),
     }
+
+
+_MODULOS = ("libro", "notas", "convivencia", "protocolos", "pie", "utp", "funcionarios", "asistencia_personal", "sep",
+            "revision_pme", "asistente")
+
+
+def _ofrecido(modulo):
+    from .herramientas import modulo_permitido
+    return modulo_permitido(modulo)
+
+
+def _herramientas(est):
+    """Herramientas activas (h.libro, h.notas, …) y nombre de la edición si la instalación es de una sola."""
+    from .herramientas import HERRAMIENTAS, activas, nombre_edicion
+
+    propias = activas(est)
+    return {"h": {c: c in propias for c in HERRAMIENTAS},
+            "herramientas_activas": [(c, HERRAMIENTAS[c]) for c in propias],
+            "edicion": nombre_edicion()}
 
 
 def _exige_2fa(user):

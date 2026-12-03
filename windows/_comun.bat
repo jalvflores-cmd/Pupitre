@@ -5,4 +5,6 @@ for %%I in ("%PUPITRE_DIR%") do set "PUPITRE_DIR=%%~fI"
 set "PUPITRE_LOCAL=true"
 set "PY=%PUPITRE_DIR%\.venv\Scripts\python.exe"
 set "PYTHONUTF8=1"
+rem Instalable de una sola herramienta: herramientas.txt con el codigo (libro, notas, convivencia, pie, utp, directiva)
+if exist "%PUPITRE_DIR%\herramientas.txt" set /p PUPITRE_HERRAMIENTAS=<"%PUPITRE_DIR%\herramientas.txt"
 chcp 65001 >nul

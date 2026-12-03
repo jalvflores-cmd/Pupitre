@@ -834,7 +834,7 @@ class VariosEstablecimientosTests(TestCase):
         self.assertContains(r, "Liceo B")
         # crear un establecimiento nuevo con su primera cuenta
         r = self.client.post(reverse("plataforma_nuevo"), {
-            "nombre": "Liceo Nuevo", "oferta": "HC", "activo": "on", "modulos": ["curricular"],
+            "nombre": "Liceo Nuevo", "oferta": "HC", "activo": "on", "modulos": ["libro", "notas", "pie", "utp"],
             "rol": "DIRECTOR", "nombres": "Ana", "apellidos": "Soto", "usuario": "dir.nuevo", "clave": "clave-segura-1"})
         self.assertRedirects(r, reverse("plataforma"), fetch_redirect_response=False)
         from .models import Establecimiento, OpcionCatalogo
@@ -1946,7 +1946,7 @@ class PermisosPorEstablecimientoTests(BaseDatos):
         est = Establecimiento.actual()
         self.client.force_login(sa)
         datos = {"nombre": est.nombre, "oferta": est.oferta, "activo": "on",
-                 "modulos": ["curricular", "convivencia", "protocolos", "asistente", "sep", "revision_pme"]}
+                 "modulos": ["libro", "notas", "pie", "utp", "convivencia", "protocolos", "asistente", "sep", "revision_pme"]}
         from .tareas import TAREAS
         for codigo, tarea in TAREAS.items():  # casillas tal como vienen por defecto
             for rol in tarea["roles"]:
@@ -1977,7 +1977,7 @@ class PermisosPorEstablecimientoTests(BaseDatos):
         self.assertNotIn("ensayos", est.permisos_tareas)
         self.assertEqual(self.client.get(reverse("ensayos")).status_code, 403)
         # el sostenedor puede quitar un módulo a todos sus establecimientos
-        sost = Sostenedor.objects.create(nombre="Red", modulos=["curricular", "convivencia"])
+        sost = Sostenedor.objects.create(nombre="Red", modulos=["libro", "notas", "pie", "utp", "convivencia"])
         est.sostenedor = sost
         est.save()
         self.client.force_login(self.director)
@@ -3259,3 +3259,104 @@ class PACITests(BaseDatos):
         # un profesor sin relación con el estudiante no lo ve
         self.client.force_login(self.profe_mat)
         self.assertEqual(self.client.get(self._url(self.est)).status_code, 403)
+
+
+class HerramientasTests(BaseDatos):
+    """Pupitre dividido en seis herramientas que se contratan y presentan por separado."""
+
+    def _solo(self, *modulos):
+        from .models import Establecimiento
+        est = Establecimiento.actual()
+        est.modulos = list(modulos)
+        est.save()
+        return est
+
+    def test_rutas_de_cada_herramienta(self):
+        from .herramientas import HERRAMIENTA_DE_MODULO, HERRAMIENTAS, modulos_de_ruta
+        self.assertEqual(len(HERRAMIENTAS), 6)
+        casos = {"/libro/": ("libro",), "/notas/3/clases/": ("libro",), "/notas/3/asistente/": ("libro",),
+                 "/notas/3/": ("notas",), "/notas/3/objetivo/": ("utp",), "/informes/curso/1/acta.pdf": ("notas",),
+                 "/informes/pie/curso/1/": ("pie",), "/paci/": ("pie",), "/curriculum/recurso-3d/x/": ("utp",),
+                 "/convivencia/documentos/": ("protocolos",), "/estudiantes/4/entrevistas/nueva/": ("convivencia",),
+                 "/pme/revision/": ("revision_pme",), "/calendario/": ("asistente",), "/epja/": ("libro",),
+                 "/cursos/": None, "/estudiantes/4/": None, "/importar/estudiantes/": None, "/cuentas/": None}
+        for ruta, esperado in casos.items():
+            self.assertEqual(modulos_de_ruta(ruta), esperado, ruta)
+        from .models import MODULOS_DISPONIBLES
+        for codigo, _, _ in MODULOS_DISPONIBLES:  # todo módulo pertenece a una herramienta
+            self.assertIn(codigo, HERRAMIENTA_DE_MODULO)
+
+    def test_establecimiento_con_solo_notas_e_informes(self):
+        self._solo("notas")
+        self.client.force_login(self.director)
+        self.assertEqual(self.client.get(reverse("cursos")).status_code, 200)  # base común
+        self.assertEqual(self.client.get(reverse("libro_notas", args=[self.mat.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("informes")).status_code, 200)
+        r = self.client.get(reverse("libro"))
+        self.assertEqual(r.status_code, 403)
+        self.assertContains(r, "Libro de clases digital", status_code=403)
+        self.assertEqual(self.client.get(reverse("leccionario", args=[self.mat.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("convivencia")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("curriculum")).status_code, 403)
+        inicio = self.client.get(reverse("inicio"))
+        self.assertNotContains(inicio, 'href="/libro/"')
+        self.assertNotContains(inicio, 'href="/convivencia/"')
+        self.assertContains(inicio, 'href="/informes/"')
+        # el docente tampoco ve el libro de clases
+        self.client.force_login(self.profe_mat)
+        self.assertEqual(self.client.get(reverse("libro")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("libro_notas", args=[self.mat.pk])).status_code, 200)
+
+    def test_establecimiento_con_solo_libro_de_clases(self):
+        self._solo("libro")
+        self.client.force_login(self.director)
+        self.assertEqual(self.client.get(reverse("libro")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("leccionario", args=[self.mat.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("libro_notas", args=[self.mat.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("informes")).status_code, 403)
+        curso = self.client.get(reverse("curso_detalle", args=[self.curso.pk]))
+        self.assertNotContains(curso, "Acta final")
+        self.assertContains(curso, "Leccionario")
+
+    def test_instalacion_de_una_sola_herramienta(self):
+        from django.test import override_settings
+        with override_settings(PUPITRE_HERRAMIENTAS=["notas"]):
+            self.assertContains(self.client.get(reverse("login")), "Notas e informes")
+            self.client.force_login(self.director)
+            self.assertEqual(self.client.get(reverse("libro")).status_code, 403)
+            self.assertEqual(self.client.get(reverse("informes")).status_code, 200)
+            self.assertContains(self.client.get(reverse("inicio")), "· Notas e informes")
+        self.assertEqual(self.client.get(reverse("libro")).status_code, 200)  # Pupitre completo
+
+    def test_demo_de_una_herramienta(self):
+        from django.test import override_settings
+        with override_settings(MODO_DEMO=True):
+            s = self.client.session
+            self.client.force_login(self.director)
+            s = self.client.session
+            s["demo_herramienta"] = "convivencia"
+            s.save()
+            self.assertEqual(self.client.get(reverse("convivencia")).status_code, 200)
+            self.assertEqual(self.client.get(reverse("libro")).status_code, 403)
+            self.assertEqual(self.client.get(reverse("informes")).status_code, 403)
+        # sin modo demo la marca de sesión no limita nada
+        self.assertEqual(self.client.get(reverse("libro")).status_code, 200)
+
+    def test_superadmin_activa_herramientas(self):
+        from .models import Establecimiento
+        sa = User.objects.create_user("sa2", password="x")
+        Perfil.objects.create(usuario=sa, rol="SUPERADMIN")
+        est = Establecimiento.actual()
+        self.client.force_login(sa)
+        r = self.client.get(reverse("plataforma_editar", args=[est.pk]))
+        for nombre in ("Libro de clases digital", "Notas e informes", "Convivencia escolar", "PIE e inclusión",
+                       "Gestión UTP y curricular", "Gestión directiva"):
+            self.assertContains(r, nombre)
+        self.assertContains(self.client.get(reverse("plataforma")), "Gestión directiva")
+
+    def test_migracion_divide_el_modulo_curricular(self):
+        import importlib
+        mig = importlib.import_module("academico.migrations.0049_seis_herramientas")
+        self.assertEqual(mig._dividir(["curricular", "convivencia"]),
+                         (["libro", "notas", "pie", "utp", "convivencia"], True))
+        self.assertEqual(mig._dividir(["convivencia"]), (["convivencia"], False))
