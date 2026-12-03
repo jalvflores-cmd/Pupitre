@@ -1,22 +1,10 @@
 """Fija el establecimiento con que trabaja cada petición y controla los módulos activos."""
 from django.shortcuts import redirect, render
 
-from . import tenencia
+from . import herramientas, tenencia
 
 # Rutas permitidas al superadministrador sin haber elegido un establecimiento
 LIBRES_SUPERADMIN = ("/verificacion/", "/sesion/", "/privacidad/", "/plataforma/", "/cuentas/", "/demo/", "/red/", "/personal/", "/asistente/", "/static/", "/salir/", "/ingresar/", "/clave/", "/admin/", "/logo.png", "/portada.jpg")
-# Rutas de cada módulo (si el establecimiento no tiene el módulo, no se puede entrar)
-RUTAS_MODULO = {
-    "protocolos": ("/convivencia/documentos/",),
-    "convivencia": ("/convivencia/", "/anotaciones/", "/entrevistas/", "/redes/"),
-    "funcionarios": ("/funcionarios/",),
-    "asistencia_personal": ("/asistencia-personal/",),
-    "revision_pme": ("/pme/revision/",),
-    "sep": ("/pme/",),
-    "asistente": ("/asistente/", "/calendario/"),
-}
-
-
 def es_superadmin(user):
     perfil = getattr(user, "perfil", None) if user.is_authenticated else None
     return bool(perfil and perfil.rol == "SUPERADMIN")
@@ -54,6 +42,15 @@ class EstablecimientoMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        from django.conf import settings
+        demo = request.session.get("demo_herramienta") if settings.MODO_DEMO and hasattr(request, "session") else None
+        token_demo = herramientas.fijar_demo(demo)
+        try:
+            return self._atender(request)
+        finally:
+            herramientas.restaurar_demo(token_demo)
+
+    def _atender(self, request):
         est = establecimiento_de(request)
         request.establecimiento = est
         ruta = request.path
@@ -80,11 +77,12 @@ class EstablecimientoMiddleware:
                     "texto": "El acceso de este establecimiento está suspendido. Contacte al administrador de la plataforma."},
                     status=403)
             if est is not None:
-                for modulo, prefijos in RUTAS_MODULO.items():
-                    if ruta.startswith(prefijos) and not est.tiene_modulo(modulo):
-                        return render(request, "academico/aviso.html", {
-                            "titulo": "Módulo no habilitado",
-                            "texto": "Este módulo no está activo para su establecimiento."}, status=403)
+                modulos = herramientas.modulos_de_ruta(ruta)
+                if modulos and not est.tiene_alguno(modulos):
+                    nombre = herramientas.HERRAMIENTAS[herramientas.HERRAMIENTA_DE_MODULO[modulos[0]]]["nombre"]
+                    return render(request, "academico/aviso.html", {
+                        "titulo": "Herramienta no habilitada",
+                        "texto": f"La herramienta «{nombre}» no está activa para su establecimiento."}, status=403)
                 from .tareas import es_docente, puede, tarea_de_ruta
                 tarea, de_docente = tarea_de_ruta(ruta)
                 if tarea and not puede(request.user, tarea, est) and not (de_docente and es_docente(request.user)):

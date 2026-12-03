@@ -20,17 +20,24 @@ def anio_actual():
     return timezone.localdate().year
 
 
+# Módulos activables por establecimiento. Cada uno pertenece a una de las seis herramientas de Pupitre
+# (ver academico/herramientas.py); una herramienta se contrata activando sus módulos.
 MODULOS = [
-    ("curricular", "Gestión curricular (cursos, notas, informes)", True),
+    ("libro", "Libro de clases digital (asistencia, leccionario, planificación, actividades lectivas)", True),
+    ("notas", "Notas e informes (libro de notas, informes, actas, certificados)", True),
     ("convivencia", "Convivencia escolar", True),
-    ("funcionarios", "Funcionarios", True),
+    ("protocolos", "Protocolos y normativa de convivencia", True),
+    ("pie", "PIE e inclusión (informe de avance, PACI, horas PIE)", True),
+    ("utp", "Gestión UTP y curricular (OA, ensayos, horarios, animaciones 3D)", True),
+    ("funcionarios", "Funcionarios y dotación", True),
     ("asistencia_personal", "Asistencia del personal", True),
     ("sep", "Gestión PME / SEP", True),
     ("revision_pme", "Revisión del PME (PEI, Marco para la Buena Dirección, planes territoriales)", True),
-    ("protocolos", "Protocolos y normativa de convivencia", True),
-    ("asistente", "Asistente y calendario", True),
+    ("asistente", "Asistente, calendario y avisos", True),
     ("inventario", "Inventario y recursos", False),
 ]
+# El antiguo módulo «curricular» quedó dividido en estas cuatro herramientas (migración 0049).
+MODULO_CURRICULAR_ANTIGUO = ("libro", "notas", "pie", "utp")
 MODULOS_DISPONIBLES = [m for m in MODULOS if m[2]]
 
 
@@ -183,11 +190,19 @@ class Establecimiento(models.Model):
         return cls.objects.order_by("pk").first() or cls(nombre="Establecimiento educacional")
 
     def tiene_modulo(self, codigo):
-        """Activo en el establecimiento y permitido por su sostenedor."""
-        if codigo not in (self.modulos or []):
+        """Activo en el establecimiento, permitido por su sostenedor y ofrecido por la instalación."""
+        from .herramientas import modulo_permitido
+
+        if codigo not in (self.modulos or []) or not modulo_permitido(codigo):
             return False
         sost = self.sostenedor if self.sostenedor_id else None
         return sost is None or codigo in (sost.modulos or [])
+
+    def tiene_alguno(self, codigos):
+        """¿Tiene activo alguno de los módulos? (acepta un código o una tupla de códigos)."""
+        if isinstance(codigos, str):
+            codigos = (codigos,)
+        return any(self.tiene_modulo(c) for c in codigos)
 
     def rol_puede(self, codigo, rol):
         """¿El cargo puede usar el módulo? Los cargos del sostenedor y el superadministrador no se restringen."""

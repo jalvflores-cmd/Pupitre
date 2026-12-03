@@ -94,6 +94,36 @@ Con `PUPITRE_PRODUCCION=true`:
 
 Los administradores creados desde *Plataforma › Nuevo establecimiento* deben cambiar la contraseña inicial al ingresar.
 
+## Seis herramientas que se venden por separado
+
+Pupitre se divide en seis herramientas. Todas comparten la **base común**: establecimiento, cursos y plan de
+estudios, estudiantes (con carga desde Excel y SIGE), cuentas de funcionarios y cargos, solicitudes de cambio y
+protección de datos. Cada establecimiento usa solo las herramientas que contrató.
+
+| Herramienta | Código | Incluye |
+|---|---|---|
+| **Libro de clases digital** | `libro` | Asistencia, leccionario y firma, planificación de clases, registro de actividades lectivas. Complementos: EPJA y escuelas rurales multigrado. |
+| **Notas e informes** | `notas` | Libro de notas, informes parciales y finales, actas, certificados, evaluaciones atrasadas, alertas de bajo rendimiento. |
+| **Convivencia escolar** | `convivencia` | Anotaciones, derivaciones, entrevistas, redes de apoyo, protocolos, reglamento y PGCE. |
+| **PIE e inclusión** | `pie` | Estudiantes PIE, informe de avance, PACI y horas de profesionales PIE. |
+| **Gestión UTP y curricular** | `utp` | Currículum y OA, objetivo de clase con rúbrica, ensayos, animaciones 3D, horarios y resultados. |
+| **Gestión directiva** | `directiva` | PME/SEP y su revisión, funcionarios y dotación, asistencia del personal, calendario, asistente y avisos. |
+
+Tres formas de usarlas:
+
+1. **Por establecimiento (plataforma con varios colegios).** En *Plataforma › Editar y módulos*, el
+   superadministrador marca las herramientas contratadas. Las rutas de una herramienta no contratada responden
+   «Herramienta no habilitada» y sus accesos desaparecen del menú. El sostenedor puede limitar las de toda su red.
+2. **Instalación de una sola herramienta.** Con `PUPITRE_HERRAMIENTAS=notas` (o `libro`, `convivencia`, etc.) la
+   instalación entera queda como ese producto: la pantalla de ingreso y el menú muestran solo esa herramienta. En la
+   instalación local de Windows basta un archivo `herramientas.txt` en la carpeta de Pupitre con el código (por
+   ejemplo `notas` para el instalable de notas e informes).
+3. **Demostración de una herramienta.** En `/demo/` hay una tarjeta por herramienta; cada una abre la escuela de
+   demostración mostrando solo esa herramienta (`/demo/basica/?herramienta=libro`).
+
+El antiguo módulo «Gestión curricular» se dividió en Libro, Notas, PIE y UTP; la migración `0049` los activa
+en todos los establecimientos que lo tenían, de modo que nadie pierde acceso.
+
 ## Puesta en marcha
 
 ### Opción A: Docker (recomendada para producción)
@@ -138,6 +168,7 @@ Usuarios de demostración (contraseña `demo1234`): `sostenedor`, `director`, `u
 | `PUPITRE_SEGUNDO_FACTOR` | `false` desactiva la verificación en dos pasos en toda la plataforma (no recomendado) | `true` |
 | `PUPITRE_OPERADOR` | Proveedor que opera la plataforma (encargado del tratamiento), para la política de privacidad | el autor (vacío en la instalación local) |
 | `PUPITRE_CLAVE_RESPALDOS` | Clave de cifrado de los respaldos de la instalación local | se genera en la carpeta de datos |
+| `PUPITRE_HERRAMIENTAS` | Limita la instalación a algunas herramientas (ver «Seis herramientas»), separadas por coma: `libro`, `notas`, `convivencia`, `pie`, `utp`, `directiva` | vacío (Pupitre completo) |
 | `REDIRIGIR_HTTPS` | `true` redirige todo a HTTPS (HSTS ya se envía cuando `COOKIES_SEGURAS=true`) | `false` |
 
 ## Protección de datos personales (Ley 21.719)

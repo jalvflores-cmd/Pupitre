@@ -62,6 +62,9 @@ PRODUCCION = env_bool("PUPITRE_PRODUCCION", False)
 
 # Modo demostración: muestra los usuarios de prueba en la pantalla de ingreso.
 MODO_DEMO = env_bool("MODO_DEMO", False) and not PRODUCCION
+# Herramientas que ofrece esta instalación (separadas por coma): libro, notas, convivencia, pie, utp, directiva.
+# Vacío = Pupitre completo. Ejemplo: PUPITRE_HERRAMIENTAS=notas para el instalable de notas e informes.
+PUPITRE_HERRAMIENTAS = [h.strip().lower() for h in os.environ.get("PUPITRE_HERRAMIENTAS", "").split(",") if h.strip()]
 
 INSTALLED_APPS = [
     "django.contrib.admin",

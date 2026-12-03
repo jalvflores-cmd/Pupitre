@@ -14,7 +14,7 @@
         <div class="{% if f.field.widget.attrs.rows %}col-12{% elif f.name == 'unidad' or f.name == 'recursos' %}col-md-6{% elif f.name == 'fecha' %}col-md-4{% else %}col-md-3{% endif %} mb-3">
           <label class="form-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}{% if f.field.required %} *{% endif %}</label>{{ f }}
           {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}
-          {% if f.name == 'objetivo' %}<button type="button" class="btn btn-sm btn-outline-primary mt-2 btn-constructor-objetivo" data-url="{% url 'constructor_objetivo' ac.pk %}" data-destino="{{ f.id_for_label }}" data-oas="oas"><i class="bi bi-bullseye"></i> Construir objetivo desde el OA (rúbrica Evaluación Docente)</button>{% endif %}
+          {% if f.name == 'objetivo' and mod_utp %}<button type="button" class="btn btn-sm btn-outline-primary mt-2 btn-constructor-objetivo" data-url="{% url 'constructor_objetivo' ac.pk %}" data-destino="{{ f.id_for_label }}" data-oas="oas"><i class="bi bi-bullseye"></i> Construir objetivo desde el OA (rúbrica Evaluación Docente)</button>{% endif %}
           {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
         </div>
       {% endif %}{% endfor %}

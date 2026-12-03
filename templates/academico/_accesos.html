@@ -4,13 +4,13 @@
     <h6><i class="bi bi-mortarboard"></i> Clases y notas</h6>
     <div class="p-accesos">
       {% if t.notas_ver_todas or docente %}
-      <a class="p-acceso" href="{% url 'cursos' %}"><i class="bi bi-grid-1x2"></i><span>Cursos y notas<small>Libro de notas y promedios</small></span></a>
-      <a class="p-acceso" href="{% url 'libro' %}"><i class="bi bi-journal-bookmark"></i><span>Libro de clases<small>Asistencia y leccionario</small></span></a>
+      <a class="p-acceso" href="{% url 'cursos' %}"><i class="bi bi-grid-1x2"></i><span>Cursos{% if mod_notas %} y notas<small>Libro de notas y promedios</small>{% endif %}</span></a>
+      {% if mod_libro %}<a class="p-acceso" href="{% url 'libro' %}"><i class="bi bi-journal-bookmark"></i><span>Libro de clases<small>Asistencia y leccionario</small></span></a>{% endif %}
       {% endif %}
-      {% if t.evaluaciones_pendientes or docente %}<a class="p-acceso" href="{% url 'evaluaciones_pendientes' %}"><i class="bi bi-hourglass-split"></i><span>Evaluaciones atrasadas<small>Ausencias, licencias y recuperación</small></span></a>{% endif %}
-      {% if t.notas_ver_todas or docente or t.curriculum_editar %}<a class="p-acceso" href="{% url 'curriculum' %}"><i class="bi bi-diagram-3"></i><span>Currículum (OA)<small>Objetivos y cobertura</small></span></a>{% endif %}
-      {% if t.notas_ver_todas or docente %}<a class="p-acceso" href="{% url 'horarios' %}"><i class="bi bi-calendar-week"></i><span>Horarios</span></a>{% endif %}
-      {% if t.informes_todos or docente %}<a class="p-acceso" href="{% url 'informes' %}"><i class="bi bi-file-earmark-text"></i><span>Informes<small>Notas, actas y certificados</small></span></a>{% endif %}
+      {% if mod_notas and t.evaluaciones_pendientes or mod_notas and docente %}<a class="p-acceso" href="{% url 'evaluaciones_pendientes' %}"><i class="bi bi-hourglass-split"></i><span>Evaluaciones atrasadas<small>Ausencias, licencias y recuperación</small></span></a>{% endif %}
+      {% if mod_utp and t.notas_ver_todas or mod_utp and docente or t.curriculum_editar %}<a class="p-acceso" href="{% url 'curriculum' %}"><i class="bi bi-diagram-3"></i><span>Currículum (OA)<small>Objetivos y cobertura</small></span></a>{% endif %}
+      {% if mod_utp and t.notas_ver_todas or mod_utp and docente %}<a class="p-acceso" href="{% url 'horarios' %}"><i class="bi bi-calendar-week"></i><span>Horarios</span></a>{% endif %}
+      {% if t.informes_todos or mod_notas and docente %}<a class="p-acceso" href="{% url 'informes' %}"><i class="bi bi-file-earmark-text"></i><span>Informes<small>Notas, actas y certificados</small></span></a>{% endif %}
       {% if t.ensayos %}<a class="p-acceso" href="{% url 'ensayos' %}"><i class="bi bi-ui-checks"></i><span>Ensayos</span></a>{% endif %}
       {% if t.resultados_ver %}<a class="p-acceso" href="{% url 'resultados' %}"><i class="bi bi-bar-chart-line"></i><span>Resultados<small>SIMCE, PAES e internos</small></span></a>{% endif %}
     </div>
@@ -31,7 +31,7 @@
     <div class="p-accesos">
       {% if mod_asistente %}<a class="p-acceso" href="{% url 'asistente' %}"><i class="bi bi-stars"></i><span>Asistente{% if n_avisos %} <span class="badge bg-warning text-dark">{{ n_avisos }}</span>{% endif %}<small>Pendientes del día</small></span></a>
       <a class="p-acceso" href="{% url 'calendario' %}"><i class="bi bi-calendar3"></i><span>Calendario</span></a>{% endif %}
-      {% if ve_alertas %}<a class="p-acceso" href="{% url 'alertas' %}"><i class="bi bi-bell"></i><span>Alertas<small>Notas y asistencia</small></span></a>{% endif %}
+      {% if ve_alertas and h.notas or ve_alertas and h.libro %}<a class="p-acceso" href="{% url 'alertas' %}"><i class="bi bi-bell"></i><span>Alertas<small>Notas y asistencia</small></span></a>{% endif %}
       {% if t.solicitudes_resolver or es_profesor_jefe or puede_editar_contacto or gestiona_convivencia %}<a class="p-acceso" href="{% url 'solicitudes' %}"><i class="bi bi-inbox"></i><span>Solicitudes{% if solicitudes_pendientes %} <span class="badge bg-warning text-dark">{{ solicitudes_pendientes }}</span>{% endif %}</span></a>{% endif %}
       {% if t.funcionarios %}<a class="p-acceso" href="{% url 'funcionarios' %}"><i class="bi bi-person-vcard"></i><span>Funcionarios</span></a>{% endif %}
       {% if t.actividades_lectivas %}<a class="p-acceso" href="{% url 'actividades_lectivas' %}"><i class="bi bi-calendar2-range"></i><span>Actividades lectivas<small>Año lectivo, jornadas y evidencias</small></span></a>{% endif %}
