@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django import forms
+from django.conf import settings
 
 from .models import (
     Anotacion, Asignatura, Clase, Entrevista, Establecimiento, Estudiante, Evaluacion, Funcionario, ObjetivoAprendizaje, OpcionCatalogo, RedApoyo,
@@ -346,6 +347,8 @@ class ConfiguracionEstablecimientoForm(BootstrapMixin, forms.ModelForm):
         self.fields["hora_asistencia"].required = False
         self.fields["noticias"].required = False
         self.fields["conservacion_anios"].required = False
+        if getattr(settings, "PRODUCCION", False) and "exigir_segundo_factor" in self.fields:
+            del self.fields["exigir_segundo_factor"]  # en el sitio de producción siempre es obligatoria
         if not self.instance.color_principal:
             self.initial["color_principal"] = "#24476B"
         if not self.instance.color_acento:

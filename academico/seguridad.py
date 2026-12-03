@@ -337,6 +337,8 @@ def exige_segundo_factor(user):
     if settings.MODO_DEMO:  # en la versión de prueba solo se exige a quienes administran la plataforma
         return False
     if perfil.rol in ROLES_DIRECTIVOS and perfil.establecimiento_id:
+        if getattr(settings, "PRODUCCION", False):  # sitio con colegios reales: siempre obligatoria
+            return True
         return bool(perfil.establecimiento.exigir_segundo_factor)
     return False
 

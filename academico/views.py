@@ -933,6 +933,10 @@ def bienvenida(request):
 
     if plataforma_configurada():
         return redirect("inicio")
+    if settings.PRODUCCION:
+        # En producción nadie puede «tomar» el sitio vacío: el superadministrador se crea al arrancar
+        # con las variables SUPERADMIN_USUARIO y SUPERADMIN_CLAVE.
+        return render(request, "academico/produccion_pendiente.html")
     form = PrimeraConfiguracionForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data

@@ -94,7 +94,8 @@ def establecimiento_form(request, pk=None):
                 with en_establecimiento(nuevo):
                     u = User.objects.create_user(d["usuario"], password=d["clave"], first_name=d["nombres"],
                                                  last_name=d["apellidos"])
-                    Perfil.objects.create(usuario=u, rol=d["rol"], establecimiento=nuevo)
+                    # La contraseña inicial la conoce quien la creó: al ingresar, la persona elige una propia.
+                    Perfil.objects.create(usuario=u, rol=d["rol"], establecimiento=nuevo, debe_cambiar_clave=True)
                     if d["plan_oficial"]:
                         from .plan_oficial import asegurar_catalogo
                         asegurar_catalogo()

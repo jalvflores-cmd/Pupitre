@@ -38,6 +38,11 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **opciones):
+        from django.conf import settings
+        from django.core.management.base import CommandError
+
+        if getattr(settings, "PRODUCCION", False):
+            raise CommandError("Este es el sitio de producción: aquí nunca se cargan datos de demostración.")
         random.seed(42)
         anio = anio_actual()
         from academico.curriculo import cargar_oficiales
