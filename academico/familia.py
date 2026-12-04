@@ -9,6 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .forms import BootstrapMixin
@@ -58,7 +59,9 @@ def familiar_form(request, est_pk, pk=None):
         familiar.estudiante, familiar.actualizado_por = est, request.user
         familiar.save()
         messages.success(request, f"Ficha familiar actualizada: {familiar}.")
-        return redirect("estudiante_detalle", pk=est.pk)
+        if request.POST.get("otro"):
+            return redirect("familiar_crear", est_pk=est.pk)
+        return redirect(f"{reverse('estudiante_detalle', args=[est.pk])}#familia")
     ayuda = ("La ven los profesores del curso y el equipo de convivencia. Si marca una restricción judicial o medida "
              "de protección, esa persona queda «No autorizada a retirar».")
     if confidencial:
@@ -67,6 +70,7 @@ def familiar_form(request, est_pk, pk=None):
     return render(request, "academico/form.html", {
         "form": form, "titulo": f"{'Editar' if pk else 'Agregar'} integrante de la familia · {est}", "ayuda": ayuda,
         "volver": ("estudiante_detalle", est.pk), "eliminar_red": bool(pk),
+        "boton_otro": "Guardar y agregar otro integrante",
     })
 
 

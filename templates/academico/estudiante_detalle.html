@@ -10,7 +10,8 @@
       <a class="btn btn-outline-primary btn-sm" href="{% url 'informe_notas_pdf' est.curso.pk %}?estudiante={{ est.pk }}"><i class="bi bi-file-pdf"></i> Informe de notas</a>
       <a class="btn btn-outline-primary btn-sm" href="{% url 'informe_final_pdf' est.curso.pk %}?estudiante={{ est.pk }}"><i class="bi bi-file-pdf"></i> Informe final</a>
     {% endif %}
-    {% if t.estudiantes_editar and not solo_lectura %}<a class="btn btn-primary btn-sm" href="{% url 'estudiante_editar' est.pk %}"><i class="bi bi-pencil"></i> Editar</a>{% endif %}
+    {% if t.estudiantes_editar and not solo_lectura %}<a class="btn btn-primary btn-sm" href="{% url 'estudiante_editar' est.pk %}"><i class="bi bi-pencil"></i> Editar matrícula</a>{% endif %}
+    {% if familiares is not None %}<a class="btn btn-outline-primary btn-sm" href="#familia"><i class="bi bi-people"></i> Familia y apoderados</a>{% endif %}
     {% if puede_editar_contacto %}<a class="btn btn-outline-primary btn-sm" href="{% url 'estudiante_contacto' est.pk %}"><i class="bi bi-telephone"></i> Editar contacto</a>{% endif %}
     {% if puede_solicitar %}<a class="btn btn-primary btn-sm" href="{% url 'solicitud_crear' est.pk %}"><i class="bi bi-pencil-square"></i> Solicitar modificación</a>{% endif %}
     {% if t.consentimientos or t.proteccion_datos %}<a class="btn btn-outline-primary btn-sm" href="{% url 'consentimientos' est.pk %}"><i class="bi bi-shield-check"></i> Autorizaciones y datos</a>{% endif %}
@@ -46,7 +47,7 @@
       </dl>
     </div>
     {% if familiares is not None %}
-    <div class="card p-3 p-lg-4 mt-3">
+    <div class="card p-3 p-lg-4 mt-3" id="familia">
       <div class="d-flex justify-content-between align-items-start"><h5 class="mb-2">Familia y contactos</h5>
         {% if edita_familia %}<a class="btn btn-sm btn-outline-primary" href="{% url 'familiar_crear' est.pk %}"><i class="bi bi-plus-lg"></i> Agregar</a>{% endif %}</div>
       {% for f in familiares %}

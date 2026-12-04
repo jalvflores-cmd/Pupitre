@@ -143,3 +143,26 @@ class FichaFamiliarTests(Base):
         self.client.force_login(self.utp)
         r = self.client.get(reverse("entrevista_crear", args=[self.ana.pk]) + f"?familiar={self.madre.pk}")
         self.assertEqual(r.context["form"].initial["entrevistado"], "Rosa Paz")
+
+
+class MesesLectivosYFlujoMatriculaTests(Base):
+    def test_asistencia_solo_de_marzo_a_diciembre(self):
+        self.client.force_login(self.utp)
+        r = self.client.get(reverse("libro_curso", args=[self.c26.pk]) + "?mes=2026-01")
+        self.assertEqual(r.context["mes_param"], "2026-03")
+        self.assertEqual(r.context["previo"], "")
+        r = self.client.get(reverse("libro_curso", args=[self.c26.pk]) + "?mes=2027-02")
+        self.assertEqual(r.context["mes_param"], "2026-03")  # siempre el año del curso
+        r = self.client.get(reverse("libro_curso", args=[self.c26.pk]) + "?mes=2026-12")
+        self.assertEqual(r.context["proximo"], "")
+
+    def test_matricular_lleva_a_la_ficha_familiar(self):
+        self.client.force_login(self.utp)
+        r = self.client.get(reverse("estudiante_crear"))
+        self.assertContains(r, "Matricular estudiante")
+        r = self.client.post(reverse("estudiante_crear"), {"rut": "22222222-2", "nombres": "Beto",
+                                                            "apellido_paterno": "Rojas", "curso": self.c26.pk,
+                                                            "activo": "on"})
+        nuevo = Estudiante.objects.get(rut="22222222-2")
+        self.assertRedirects(r, reverse("familiar_crear", args=[nuevo.pk]), fetch_redirect_response=False)
+        self.assertTrue(Matricula.objects.filter(estudiante=nuevo, curso=self.c26).exists())
