@@ -93,8 +93,27 @@ class Command(BaseCommand):
         self.demo_pei(escuela)
         self.demo_planes_territoriales(escuela)
         self.demo_ensayos(escuela)
+        self.demo_familias()
         self.stdout.write(self.style.SUCCESS(
             "Datos de demostración listos (contraseña de todos los usuarios: demo1234)."))
+
+    def demo_familias(self):
+        """Ficha familiar ficticia: el apoderado(a) como titular y un segundo contacto. Solo estudiantes sin ficha."""
+        from academico.models import Familiar
+
+        mujeres, hombres = ["Carolina", "Verónica", "Marcela", "Paola"], ["Patricio", "Rodrigo", "Cristián", "Mauricio"]
+        sin_ficha = Estudiante.todos.filter(familiares__isnull=True).exclude(apoderado_nombre="")
+        for i, e in enumerate(sin_ficha.iterator()):
+            titular_madre = e.apoderado_nombre.split()[0].endswith("a")  # datos ficticios: basta una aproximación
+            Familiar.todos.create(estudiante=e, nombre=e.apoderado_nombre, rut=e.apoderado_rut,
+                                  parentesco="MADRE" if titular_madre else "PADRE", apoderado="TITULAR",
+                                  telefono=e.apoderado_telefono, vive_con_estudiante=True, contacto_emergencia=True)
+            otro = f"{(hombres if titular_madre else mujeres)[i % 4]} {e.apellido_paterno if titular_madre else e.apellido_materno}".strip()
+            Familiar.todos.create(estudiante=e, nombre=otro, parentesco="PADRE" if titular_madre else "MADRE",
+                                  apoderado="SUPLENTE" if i % 4 else "", telefono=f"+56 9 9{i:03d} {1000 + i:04d}",
+                                  vive_con_estudiante=i % 5 != 0,
+                                  restriccion=i % 23 == 7,
+                                  restriccion_detalle="Medida de protección vigente (dato ficticio)" if i % 23 == 7 else "")
 
     def demo_escuela(self, anio):
         def usuario(username, nombre, apellido, rol):

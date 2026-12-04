@@ -45,6 +45,38 @@
         <dt class="col-5">Emergencia</dt><dd class="col-7">{{ est.contacto_emergencia|default:"—" }} {{ est.telefono_emergencia }}</dd>
       </dl>
     </div>
+    {% if familiares is not None %}
+    <div class="card p-3 p-lg-4 mt-3">
+      <div class="d-flex justify-content-between align-items-start"><h5 class="mb-2">Familia y contactos</h5>
+        {% if edita_familia %}<a class="btn btn-sm btn-outline-primary" href="{% url 'familiar_crear' est.pk %}"><i class="bi bi-plus-lg"></i> Agregar</a>{% endif %}</div>
+      {% for f in familiares %}
+      <div class="small border-top py-2">
+        <div class="d-flex justify-content-between"><b>{{ f.nombre }}</b>
+          {% if edita_familia %}<a href="{% url 'familiar_editar' est.pk f.pk %}" title="Editar"><i class="bi bi-pencil"></i></a>{% endif %}</div>
+        <div class="text-muted">{{ f.get_parentesco_display }}{% if f.apoderado %} · <span class="badge bg-primary-subtle text-primary-emphasis">{{ f.get_apoderado_display }}</span>{% endif %}{% if f.vive_con_estudiante %} · vive con el estudiante{% endif %}{% if f.contacto_emergencia %} · emergencia{% endif %}</div>
+        {% if f.telefono or f.telefono_2 %}<div><i class="bi bi-telephone"></i> {{ f.telefono }}{% if f.telefono_2 %} · {{ f.telefono_2 }}{% endif %}</div>{% endif %}
+        {% if f.email %}<div><i class="bi bi-envelope"></i> {{ f.email }}</div>{% endif %}
+        {% if not f.puede_retirar %}<div><span class="badge bg-danger">No autorizado(a) a retirar</span></div>{% endif %}
+        {% if sensibles %}
+          {% if f.restriccion %}<div class="text-danger"><i class="bi bi-shield-exclamation"></i> Restricción judicial o medida de protección{% if f.restriccion_detalle %}: {{ f.restriccion_detalle }}{% endif %}</div>{% endif %}
+          {% if f.observaciones %}<div class="fst-italic">{{ f.observaciones }}</div>{% endif %}
+          {% if puede_entrevistar %}<a href="{% url 'entrevista_crear' est.pk %}?familiar={{ f.pk }}"><i class="bi bi-chat-left-text"></i> Registrar entrevista</a>{% endif %}
+        {% endif %}
+      </div>
+      {% empty %}<p class="small text-muted mb-0">Sin integrantes registrados.{% if edita_familia %} Agregue a la madre, el padre, el apoderado(a) y los contactos de emergencia.{% endif %}</p>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if matriculas %}
+    <div class="card p-3 p-lg-4 mt-3">
+      <h5 class="mb-2">Años anteriores y otros cursos</h5>
+      {% for m in matriculas %}
+      <div class="small border-top py-1">{{ m.curso.nombre_corto }} · {{ m.curso.anio }}{% if m.estado != "ACTIVA" %} <span class="text-muted">({{ m.get_estado_display|lower }})</span>{% endif %}
+        <div><a href="{% url 'informe_notas_pdf' m.curso_id %}?estudiante={{ est.pk }}"><i class="bi bi-file-pdf"></i> Informe de notas</a> ·
+          <a href="{% url 'informe_final_pdf' m.curso_id %}?estudiante={{ est.pk }}">Certificado</a></div></div>
+      {% endfor %}
+    </div>
+    {% endif %}
   </div>
   <div class="col-lg-8">
     {% if sensibles and est.diagnosticado or sensibles and est.en_pie %}<div class="alert alert-info small py-2"><i class="bi bi-puzzle"></i>

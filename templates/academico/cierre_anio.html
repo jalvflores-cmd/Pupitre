@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Cierre del año escolar{% endblock %}
+{% block contenido %}
+<div class="miga"><a href="{% url 'cursos' %}">Cursos</a></div>
+<h3>Cierre del año escolar</h3>
+<p class="text-muted">Cada curso guarda la matrícula de su año: aunque los estudiantes pasen a otro curso, el acta, los
+certificados y el informe final del año se pueden volver a emitir. Al <b>cerrar el año</b>, sus notas ya no se pueden
+modificar. Recomendado: emitir y revisar las actas, cerrar el año y recién después cargar la nómina del año siguiente.</p>
+{% for f in filas %}
+<div class="card p-3 p-lg-4 mb-3">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h5 class="mb-0">Año {{ f.anio }}
+      {% if f.cierre %}<span class="badge bg-secondary">Cerrado el {{ f.cierre.cerrado_en|date:"d-m-Y" }}{% if f.cierre.cerrado_por %} por {{ f.cierre.cerrado_por.get_full_name|default:f.cierre.cerrado_por.username }}{% endif %}</span>
+      {% else %}<span class="badge bg-success">Abierto</span>{% endif %}</h5>
+    <form method="post" onsubmit="return confirm('{% if f.cierre %}¿Reabrir el año {{ f.anio }}? Las notas volverán a ser editables.{% else %}¿Cerrar el año {{ f.anio }}? Sus notas ya no se podrán modificar.{% endif %}');">{% csrf_token %}
+      <input type="hidden" name="anio" value="{{ f.anio }}">
+      {% if f.cierre %}<button name="accion" value="reabrir" class="btn btn-sm btn-outline-secondary"><i class="bi bi-unlock"></i> Reabrir</button>
+      {% else %}<button name="accion" value="cerrar" class="btn btn-sm btn-primary"><i class="bi bi-lock"></i> Cerrar año {{ f.anio }}</button>{% endif %}
+    </form>
+  </div>
+  {% if f.cursos %}
+  <table class="table table-sm mt-3 mb-0">
+    <thead><tr><th>Curso</th><th class="text-end">Matriculados</th><th class="text-end">Retirados</th><th>Documentos del año</th></tr></thead>
+    {% for c in f.cursos %}
+    <tr><td>{{ c.nombre_corto }}</td><td class="text-end">{{ c.matriculados }}</td><td class="text-end">{{ c.retirados }}</td>
+      <td class="small"><a href="{% url 'acta_final_pdf' c.pk %}"><i class="bi bi-file-pdf"></i> Acta</a> ·
+        <a href="{% url 'informe_final_pdf' c.pk %}">Certificados</a> ·
+        <a href="{% url 'informe_final_excel' c.pk %}">Informe final (Excel)</a></td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="small text-muted mt-2 mb-0">Sin cursos este año.</p>{% endif %}
+</div>
+{% endfor %}
+{% endblock %}

@@ -463,14 +463,15 @@ CAMPOS_ANONIMIZAR = ["direccion", "comuna", "codigo_comuna", "telefono", "celula
 
 @transaction.atomic
 def anonimizar(est_obj):
-    """Borra los datos no obligatorios de un estudiante retirado. Conserva identificación, notas, asistencia,
-    anotaciones y la opción de Religión (necesarios para actas y certificados)."""
+    """Borra los datos no obligatorios de un estudiante retirado (incluida la ficha familiar). Conserva identificación,
+    matrícula, notas, asistencia, anotaciones y la opción de Religión (necesarios para actas y certificados)."""
     for campo in CAMPOS_ANONIMIZAR:
         setattr(est_obj, campo, "")
     est_obj.anonimizado_en = timezone.localdate()
     est_obj.save()
     est_obj.entrevistas.all().delete()
     est_obj.redes_apoyo.all().delete()
+    est_obj.familiares.all().delete()  # ficha familiar (la matrícula se conserva: la necesitan actas y certificados)
     from .models import PACI
     PACI.objects.filter(estudiante=est_obj).delete()
     est_obj.consentimientos.all().delete()

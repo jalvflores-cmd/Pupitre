@@ -13,7 +13,7 @@ from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemp
 from django.utils.html import escape
 
 from .calculos import concepto, formato_nota, nota_en_palabras, resumen_curso
-from .models import NOTA_APROBACION, Establecimiento
+from .models import NOTA_APROBACION, Establecimiento, estudiantes_del_curso
 from .plan_oficial import decreto_evaluacion
 
 AZUL = colors.HexColor("#1F4E79")
@@ -561,7 +561,7 @@ def _abreviatura(asignatura):
 
 def pdf_acta_final_curso(curso):
     """Acta de Calificaciones Finales y Promoción Escolar (incluye retirados)."""
-    estudiantes = list(curso.estudiantes.all())
+    estudiantes = list(estudiantes_del_curso(curso, retirados=True))
     del_plan = [ac for ac in curso.asignaturas_curso.select_related("asignatura", "profesor")
                 if ac.asignatura.tipo != "TALLER" or ac.asignatura.incide_en_promedio]  # talleres con nota que cuenta
     asigs, _, resumenes = resumen_curso(curso, del_plan, estudiantes)

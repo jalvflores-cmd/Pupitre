@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (cuentas, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
+from . import (cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
                resultados, views)
 
 urlpatterns = [
@@ -130,6 +130,9 @@ urlpatterns = [
     path("estudiantes/", views.estudiantes, name="estudiantes"),
     path("estudiantes/nuevo/", views.estudiante_form, name="estudiante_crear"),
     path("estudiantes/<int:pk>/", views.estudiante_detalle, name="estudiante_detalle"),
+    path("estudiantes/<int:est_pk>/familia/nuevo/", familia.familiar_form, name="familiar_crear"),
+    path("estudiantes/<int:est_pk>/familia/<int:pk>/", familia.familiar_form, name="familiar_editar"),
+    path("cursos/cierre-anio/", familia.cierre_anio, name="cierre_anio"),
     path("estudiantes/<int:pk>/editar/", views.estudiante_form, name="estudiante_editar"),
     path("estudiantes/<int:est_pk>/anotacion/", views.anotacion_crear, name="anotacion_crear"),
     path("anotaciones/<int:pk>/eliminar/", views.anotacion_eliminar, name="anotacion_eliminar"),

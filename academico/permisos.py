@@ -119,6 +119,10 @@ def puede_ver_asignatura_curso(user, ac) -> bool:
 
 
 def puede_editar_notas(user, ac) -> bool:
+    from .models import CierreAnio
+
+    if CierreAnio.esta_cerrado(ac.curso.anio):
+        return False  # año escolar cerrado: actas y certificados quedan fijos
     return puede(user, "notas_editar_todas") or ac.profesor_id == user.id
 
 
@@ -209,3 +213,31 @@ def exigir(condicion: bool):
 
 def puede_ver_funcionarios(user) -> bool:
     return puede(user, "funcionarios")
+
+
+# ------------------------------------------------------------------ Ficha familiar
+
+def _hace_clases_en(user, curso_id) -> bool:
+    return AsignaturaCurso.objects.filter(curso_id=curso_id, profesor=user).exists()
+
+
+def puede_ver_familia(user, estudiante) -> bool:
+    """Contactos de la familia y quién puede retirar: equipo con la tarea «familia_ver», el profesor(a) jefe y los
+    profesores que hacen clases en el curso. El sostenedor no la ve (solo lo necesario, Ley 21.719)."""
+    if not user.is_authenticated or es_solo_lectura(user):
+        return False
+    if puede(user, "familia_ver") or puede(user, "familia_editar"):
+        return True
+    if not estudiante.curso_id:
+        return False
+    return estudiante.curso.profesor_jefe_id == user.id or _hace_clases_en(user, estudiante.curso_id)
+
+
+def puede_editar_familia(user, estudiante) -> bool:
+    """Ingresan y modifican: el profesor(a) jefe del curso y quienes tienen la tarea «familia_editar»
+    (por defecto Dirección, UTP, Inspectoría, Convivencia y Secretaría)."""
+    if not user.is_authenticated or es_solo_lectura(user):
+        return False
+    if puede(user, "familia_editar"):
+        return True
+    return bool(estudiante.curso_id and estudiante.curso.profesor_jefe_id == user.id)
