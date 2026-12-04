@@ -583,7 +583,11 @@ class Estudiante(DeEstablecimiento):
         self.rut = normalizar_rut(self.rut)
         if self.apoderado_rut:
             self.apoderado_rut = normalizar_rut(self.apoderado_rut)
+        anterior = None
+        if self.pk:
+            anterior = Estudiante.todos.filter(pk=self.pk).values("curso_id", "activo").first()
         super().save(*args, **kwargs)
+        Matricula.sincronizar(self, anterior)
 
     @property
     def nombre_completo(self):
@@ -752,6 +756,159 @@ class EstadoDerivacion(models.TextChoices):
     PENDIENTE = "PENDIENTE", "Pendiente de revisión"
     EN_PROCESO = "EN_PROCESO", "En proceso"
     CERRADA = "CERRADA", "Cerrada"
+
+
+class Matricula(models.Model):
+    """Paso de un estudiante por un curso en un año escolar. Así las actas, certificados e informes de un año siguen
+    teniendo a sus estudiantes aunque después pasen a otro curso (o se retiren). Se crea y actualiza sola al guardar el
+    estudiante; el curso del estudiante sigue siendo su curso actual."""
+
+    objects = PorEstablecimientoManager.por("estudiante__establecimiento")
+    todos = models.Manager()
+
+    class Estado(models.TextChoices):
+        ACTIVA = "ACTIVA", "Matriculado(a)"
+        RETIRADA = "RETIRADA", "Retirado(a)"
+        CAMBIO_CURSO = "CAMBIO_CURSO", "Cambio de curso"
+
+    estudiante = models.ForeignKey("Estudiante", on_delete=models.CASCADE, related_name="matriculas")
+    curso = models.ForeignKey(Curso, on_delete=models.CASCADE, related_name="matriculas")
+    estado = models.CharField(max_length=15, choices=Estado.choices, default=Estado.ACTIVA)
+    fecha_alta = models.DateField("fecha de matrícula o incorporación", null=True, blank=True)
+    fecha_retiro = models.DateField("fecha de retiro o cambio", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "matrícula"
+        verbose_name_plural = "matrículas"
+        constraints = [models.UniqueConstraint(fields=["estudiante", "curso"], name="matricula_unica")]
+
+    def __str__(self):
+        return f"{self.estudiante} – {self.curso} ({self.get_estado_display()})"
+
+    @classmethod
+    def sincronizar(cls, est, anterior=None):
+        """Refleja en la matrícula el curso y el estado actuales del estudiante.
+
+        - Curso nuevo: se crea su matrícula. Si el curso anterior era del mismo año, esa matrícula queda como
+          «cambio de curso»; si era de un año anterior, queda tal cual (el año terminó con el estudiante en ese curso).
+        - Estudiante retirado: su matrícula del curso actual queda «retirada»; si vuelve, se reactiva.
+        """
+        if not est.curso_id:
+            return
+        hoy = timezone.localdate()
+        curso_antes = (anterior or {}).get("curso_id")
+        if curso_antes and curso_antes != est.curso_id:
+            previa = cls.todos.filter(estudiante=est, curso_id=curso_antes, estado=cls.Estado.ACTIVA) \
+                .select_related("curso").first()
+            if previa and previa.curso.anio >= est.curso.anio:
+                previa.estado, previa.fecha_retiro = cls.Estado.CAMBIO_CURSO, hoy
+                previa.save(update_fields=["estado", "fecha_retiro"])
+        m, creada = cls.todos.get_or_create(
+            estudiante=est, curso_id=est.curso_id,
+            defaults={"fecha_alta": est.fecha_incorporacion or (None if anterior is None else hoy)})
+        estado = cls.Estado.ACTIVA if est.activo else cls.Estado.RETIRADA
+        retiro = None if est.activo else (est.fecha_retiro or m.fecha_retiro or hoy)
+        if m.estado != estado or m.fecha_retiro != retiro:
+            m.estado, m.fecha_retiro = estado, retiro
+            m.save(update_fields=["estado", "fecha_retiro"])
+
+
+def estudiantes_del_curso(curso, retirados=False):
+    """Estudiantes que cursaron (o cursan) el curso según su matrícula, aunque hoy estén en otro curso.
+    retirados=True incluye a quienes se retiraron del establecimiento durante el año (para el acta)."""
+    estados = [Matricula.Estado.ACTIVA] + ([Matricula.Estado.RETIRADA] if retirados else [])
+    return Estudiante.objects.filter(matriculas__curso=curso, matriculas__estado__in=estados).distinct()
+
+
+class CierreAnio(DeEstablecimiento):
+    """Año escolar cerrado: sus notas ya no se modifican (las actas y certificados quedan fijos)."""
+
+    anio = models.PositiveSmallIntegerField("año")
+    cerrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    cerrado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "cierre del año escolar"
+        verbose_name_plural = "cierres del año escolar"
+        constraints = [models.UniqueConstraint(fields=["establecimiento", "anio"], name="cierre_anio_unico")]
+
+    @classmethod
+    def esta_cerrado(cls, anio):
+        return cls.objects.filter(anio=anio).exists()
+
+
+class Familiar(models.Model):
+    """Ficha familiar del estudiante (se llena al matricular): madre, padre, apoderados, tutores y otros contactos.
+
+    Contactos y autorización de retiro: los ven quienes trabajan con el estudiante. Restricciones (orden de
+    alejamiento, medida de protección) y observaciones: solo el equipo con acceso a datos confidenciales."""
+
+    objects = PorEstablecimientoManager.por("estudiante__establecimiento")
+    todos = models.Manager()
+
+    class Parentesco(models.TextChoices):
+        MADRE = "MADRE", "Madre"
+        PADRE = "PADRE", "Padre"
+        TUTOR = "TUTOR", "Tutor(a) legal"
+        ABUELO = "ABUELO", "Abuelo(a)"
+        HERMANO = "HERMANO", "Hermano(a)"
+        TIO = "TIO", "Tío(a)"
+        PAREJA = "PAREJA", "Pareja de la madre o del padre"
+        OTRO = "OTRO", "Otro"
+
+    class Apoderado(models.TextChoices):
+        TITULAR = "TITULAR", "Apoderado(a) titular"
+        SUPLENTE = "SUPLENTE", "Apoderado(a) suplente"
+
+    estudiante = models.ForeignKey("Estudiante", on_delete=models.CASCADE, related_name="familiares")
+    nombre = models.CharField("nombre completo", max_length=200)
+    rut = models.CharField("RUT", max_length=15, blank=True, validators=[validar_rut])
+    parentesco = models.CharField(max_length=10, choices=Parentesco.choices)
+    apoderado = models.CharField("rol de apoderado(a)", max_length=10, choices=Apoderado.choices, blank=True)
+    telefono = models.CharField("teléfono", max_length=30, blank=True)
+    telefono_2 = models.CharField("otro teléfono", max_length=30, blank=True)
+    email = models.EmailField("correo electrónico", blank=True)
+    direccion = models.CharField("dirección", max_length=200, blank=True)
+    vive_con_estudiante = models.BooleanField("vive con el estudiante", default=False)
+    contacto_emergencia = models.BooleanField("contacto de emergencia", default=False)
+    autorizado_retirar = models.BooleanField("autorizado(a) a retirar al estudiante", default=True)
+    restriccion = models.BooleanField(
+        "tiene restricción judicial o medida de protección", default=False,
+        help_text="Por ejemplo, orden de alejamiento. Los profesores de asignatura solo ven «No autorizado(a) a retirar».")
+    restriccion_detalle = models.TextField("detalle de la restricción (confidencial)", blank=True)
+    observaciones = models.TextField("observaciones (confidencial)", blank=True)
+    actualizado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name="+", editable=False)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "integrante de la familia"
+        verbose_name_plural = "ficha familiar"
+        ordering = ["apoderado", "parentesco", "nombre"]
+
+    def __str__(self):
+        return f"{self.nombre} ({self.get_parentesco_display()})"
+
+    @property
+    def rut_formateado(self):
+        return formatear_rut(self.rut)
+
+    @property
+    def puede_retirar(self):
+        return self.autorizado_retirar and not self.restriccion
+
+    def save(self, *args, **kwargs):
+        if self.rut:
+            self.rut = normalizar_rut(self.rut)
+        if self.restriccion:
+            self.autorizado_retirar = False
+        super().save(*args, **kwargs)
+        if self.apoderado == self.Apoderado.TITULAR:
+            # El apoderado(a) titular también queda en la ficha del estudiante (informes, nómina, SIGE).
+            Familiar.todos.filter(estudiante_id=self.estudiante_id, apoderado=self.Apoderado.TITULAR) \
+                .exclude(pk=self.pk).update(apoderado=self.Apoderado.SUPLENTE)
+            Estudiante.todos.filter(pk=self.estudiante_id).update(
+                apoderado_nombre=self.nombre[:200], apoderado_rut=self.rut, apoderado_telefono=self.telefono)
 
 
 class Anotacion(models.Model):

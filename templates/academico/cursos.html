@@ -6,6 +6,7 @@
   <div class="d-flex gap-2 align-items-center">
   {% if t.plan_estudios and not solo_lectura and por_nivel %}<form method="post" action="{% url 'cargar_plan_oficial' %}" onsubmit="return confirm('¿Agregar a todos los cursos de 1° a 8° básico las asignaturas del plan oficial que les falten? No se borra nada.');">{% csrf_token %}
     <button class="btn btn-outline-primary btn-sm text-nowrap"><i class="bi bi-journal-plus"></i> Cargar plan oficial</button></form>{% endif %}
+  {% if t.cierre_anio %}<a class="btn btn-outline-secondary btn-sm text-nowrap" href="{% url 'cierre_anio' %}"><i class="bi bi-lock"></i> Cierre del año</a>{% endif %}
   <form><select name="anio" class="form-select" onchange="this.form.submit()">
     {% for a in anios %}<option value="{{ a }}" {% if a == anio %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></form>
   </div>
