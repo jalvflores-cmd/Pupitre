@@ -1100,6 +1100,83 @@ def pdf_informe_avance_pie(curso, estudiantes, periodo, informes):
     return _construir_pdf(historia, titulo="Informe de avance PIE", interno=True)
 
 
+# --------------------------------------------------------------------------- Informe de Desarrollo Personal y Social
+
+def pdf_informe_personalidad(curso, estudiantes, periodo, informes, dimensiones):
+    """Informe de Desarrollo Personal y Social («informe de personalidad»), una página por estudiante.
+
+    informes: {(estudiante_id, periodo): InformePersonalidad}. Muestra el primer semestre y, en el informe del
+    segundo, ambos. Un indicador sin concepto queda en blanco para completar a mano.
+    """
+    from .models import InformePersonalidad
+
+    est_inst = Establecimiento.actual()
+    conceptos = InformePersonalidad.Concepto
+    jefe = curso.profesor_jefe.get_full_name() if curso.profesor_jefe else ""
+    periodos = ["S1"] if periodo == "S1" else ["S1", "S2"]
+    nombre_periodo = dict(InformePersonalidad.Periodo.choices)[periodo]
+    e_ind = ParagraphStyle("ind", parent=E_CELDA, fontSize=7.6, leading=8.6)
+    historia = []
+    for i, e in enumerate(estudiantes):
+        infs = {p: informes.get((e.pk, p)) for p in periodos}
+        actual = infs[periodo]
+        if i:
+            historia.append(PageBreak())
+        historia += _membrete("Informe de Desarrollo Personal y Social",
+                              f"{nombre_periodo} · Año escolar {curso.anio}", curso=curso)
+        historia.append(_tabla_datos([
+            ("Estudiante", escape(_nombre_mayus(e)), "RUN", e.rut_formateado),
+            ("Curso", escape(" · ".join(x for x in (curso.nombre_corto, _tipo_ensenanza(curso.nivel, curso)) if x)),
+             "Asistencia", _asistencia_txt(e)),
+            ("Profesor(a) jefe", escape(jefe) or "—", "Fecha",
+             f"{actual.fecha:%d-%m-%Y}" if actual else "____ / ____ / ________"),
+        ], [3 * cm, 7 * cm, 2.6 * cm, 4.4 * cm]))
+        historia.append(Spacer(1, 4))
+        titulos = {"S1": "1er sem.", "S2": "2do sem."}
+        datos = [[Paragraph("<b>Dimensión</b>", e_ind), Paragraph("<b>Objetivos de Aprendizaje Transversales</b>", e_ind)]
+                 + [Paragraph(f"<b>{titulos[p]}</b>", E_CELDA_C) for p in periodos]]
+        estilo = [("GRID", (0, 0), (-1, -1), 0.5, GRIS_LINEA), ("BACKGROUND", (0, 0), (-1, 0), GRIS_FONDO),
+                  ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("ALIGN", (2, 0), (-1, -1), "CENTER"),
+                  ("FONTNAME", (2, 1), (-1, -1), "Helvetica-Bold"), ("FONTSIZE", (2, 1), (-1, -1), 8),
+                  ("TOPPADDING", (0, 0), (-1, -1), 0.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.2)]
+        for nombre, lista in dimensiones:
+            corto = "Tecnologías de la información" if nombre.startswith("Tecnolog") else nombre.replace("Dimensión ", "").capitalize()
+            desde = len(datos)
+            for k, (codigo, texto) in enumerate(lista):
+                datos.append([Paragraph(f"<b>{escape(corto)}</b>", e_ind) if k == 0 else "", Paragraph(escape(texto), e_ind)]
+                             + [(infs[p].evaluaciones.get(codigo, "") if infs[p] else "") for p in periodos])
+            estilo += [("SPAN", (0, desde), (0, len(datos) - 1)), ("BACKGROUND", (0, desde), (0, len(datos) - 1), GRIS)]
+        ancho_c, ancho_d = 1.75 * cm, 3.3 * cm
+        t = Table(datos, colWidths=[ancho_d, 17 * cm - ancho_d - ancho_c * len(periodos)] + [ancho_c] * len(periodos),
+                  repeatRows=1)
+        t.setStyle(TableStyle(estilo))
+        historia += [t, Spacer(1, 3)]
+        historia.append(Paragraph("<b>Escala:</b> " + " · ".join(f"<b>{v}</b> = {n}" for v, n in conceptos.choices)
+                                  + ". Este informe no lleva calificación ni incide en la promoción (Decreto N° 67 de 2018).",
+                                  E_MINI))
+        historia.append(Spacer(1, 5))
+        for p in periodos:
+            inf = infs[p]
+            texto = inf.observaciones if inf and inf.observaciones else None
+            if texto is None and p != periodo:
+                continue
+            titulo = "Observaciones del profesor(a) jefe" + (f" ({titulos[p]})" if len(periodos) > 1 else "")
+            historia += _seccion(titulo, texto if inf else None, 2)
+        linea = "_________________________<br/>"
+        firmas = Table([[Paragraph(f"{linea}{escape(jefe) or '&nbsp;'}<br/>Profesor(a) jefe", E_FIRMA),
+                         Paragraph(f"{linea}{escape(est_inst.director) or '&nbsp;'}<br/>Director(a) · firma y timbre", E_FIRMA),
+                         Paragraph(f"{linea}&nbsp;<br/>Apoderado(a) · toma conocimiento", E_FIRMA)]],
+                       colWidths=[17 * cm / 3] * 3)
+        firmas.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
+        lugar = f"{escape(est_inst.comuna)}, " if est_inst.comuna else ""
+        fecha = Paragraph(f"{lugar}{_fecha_larga(actual.fecha) if actual else '____ de ______________ de ________'}.",
+                          ParagraphStyle("f", parent=E_NORMAL, alignment=2, fontSize=8.5))
+        historia.append(KeepTogether([fecha, Spacer(1, 16), firmas]))
+    if not historia:
+        historia = _sin_estudiantes("Informe de Desarrollo Personal y Social")
+    return _construir_pdf(historia, titulo="Informe de Desarrollo Personal y Social", interno=True)
+
+
 # --------------------------------------------------------------------------- PACI (Decreto 83/2015)
 
 def pdf_paci(paci):

@@ -9,6 +9,7 @@
     {% if informes and mod_notas %}
       <a class="btn btn-outline-primary btn-sm" href="{% url 'informe_notas_pdf' est.curso.pk %}?estudiante={{ est.pk }}"><i class="bi bi-file-pdf"></i> Informe de notas</a>
       <a class="btn btn-outline-primary btn-sm" href="{% url 'informe_final_pdf' est.curso.pk %}?estudiante={{ est.pk }}"><i class="bi bi-file-pdf"></i> Informe final</a>
+      <a class="btn btn-outline-primary btn-sm" href="{% url 'informe_personalidad_pdf' est.curso.pk %}?periodo={{ periodo_pie }}&estudiante={{ est.pk }}" title="Informe de desarrollo personal y social"><i class="bi bi-file-pdf"></i> Informe de personalidad</a>
     {% endif %}
     {% if t.estudiantes_editar and not solo_lectura %}<a class="btn btn-primary btn-sm" href="{% url 'estudiante_editar' est.pk %}"><i class="bi bi-pencil"></i> Editar matrícula</a>{% endif %}
     {% if familiares is not None %}<a class="btn btn-outline-primary btn-sm" href="#familia"><i class="bi bi-people"></i> Familia y apoderados</a>{% endif %}

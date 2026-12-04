@@ -68,6 +68,7 @@ class Command(BaseCommand):
             self.demo_escuela(anio)
             self.demo_libro(anio, cursos=2)
             self.demo_alertas(anio)
+            self.demo_personalidad(anio)
             self.demo_resultados(escuela)
         self.demo_superadmin()
         for datos in LICEOS:
@@ -326,6 +327,27 @@ class Command(BaseCommand):
                            if ac.asignatura.nombre.startswith(("Lenguaje", "Matem"))])
         AportePACI.objects.create(paci=p, autor=coord, especialidad="Educación diferencial",
                                   texto="Trabajo semanal de estrategias de comprensión lectora en aula de recursos.")
+
+    def demo_personalidad(self, anio):
+        """Informes de desarrollo personal y social del 1er semestre en el primer curso con profesor(a) jefe."""
+        from academico.informe_personalidad import CODIGOS, _estudiantes
+        from academico.models import Curso, InformePersonalidad
+        if InformePersonalidad.objects.exists():
+            return
+        curso = Curso.objects.filter(anio=anio, profesor_jefe__isnull=False, nivel__ensenanza="BASICA").order_by("nivel__orden", "letra").first()
+        if not curso:
+            return
+        frases = ["Estudiante respetuoso(a) y participativo(a). Se sugiere reforzar en casa la organización de sus materiales.",
+                  "Muestra interés por aprender y buen trato con sus compañeros(as). Debe mejorar la puntualidad.",
+                  "Es solidario(a) y colabora en el trabajo en equipo. Se sugiere fomentar la lectura diaria en el hogar."]
+        rnd = random.Random(7)
+        for i, e in enumerate(_estudiantes(curso)[:12]):
+            evals = {c: rnd.choices(["S", "G", "O", "N"], weights=[50, 35, 12, 3])[0] for c in CODIGOS}
+            if i % 4 == 0:
+                evals["esp1"] = "NO"
+            InformePersonalidad.objects.create(estudiante=e, curso=curso, anio=anio, periodo="S1",
+                                               fecha=date(anio, 7, 4), evaluaciones=evals,
+                                               observaciones=frases[i % len(frases)], autor=curso.profesor_jefe)
 
     def demo_parvularia(self, anio, educadora):
         """Prekínder (NT1) y Kínder (NT2) con los núcleos de las Bases Curriculares. Solo crea lo que falta."""
