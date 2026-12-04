@@ -431,8 +431,13 @@ def convivencia(request):
     if tipo in Anotacion.Tipo.values:
         qs = qs.filter(tipo=tipo)
     derivadas = request.GET.get("derivadas", "")
+    ve_protocolos = gestiona_convivencia(request.user)
     if derivadas == "1":
         qs = qs.filter(derivada=True)
+    elif not ve_protocolos:
+        # Estado de la derivación y protocolos activados son datos confidenciales: sin ellos, el filtro revelaría
+        # qué estudiantes tienen un protocolo (vulneración de derechos, connotación sexual, etc.).
+        derivadas = ""
     elif derivadas in ("PENDIENTE", "EN_PROCESO", "CERRADA"):
         qs = qs.filter(derivada=True, estado_derivacion=derivadas)
     elif derivadas == "PROTOCOLO":
@@ -444,7 +449,7 @@ def convivencia(request):
         "anotaciones": qs[:300], "total": qs.count(), "curso_id": curso_id, "tipo": tipo,
         "tipos": Anotacion.Tipo.choices, "derivadas": derivadas,
         "cursos": cursos_visibles(request.user).filter(anio=anio_actual()).select_related("nivel"),
-        "ve_protocolos": gestiona_convivencia(request.user),
+        "ve_protocolos": ve_protocolos,
         "pendientes": qs.model.objects.filter(estudiante__in=estudiantes_visibles(request.user), derivada=True,
                                               estado_derivacion="PENDIENTE").count(),
         "entrevistas": (Entrevista.objects.filter(estudiante__in=estudiantes_visibles(request.user))
@@ -974,6 +979,7 @@ def respaldos_vista(request):
     if not respaldos.usa_sqlite():
         messages.info(request, "Los respaldos de esta versión en internet los hace el servicio de alojamiento.")
         return redirect("inicio")
+    exigir(_respaldos_permitidos(request.user))
     est = getattr(request, "establecimiento", None) or Establecimiento.objects.order_by("pk").first()
 
     class ConfigForm(dj_forms.ModelForm):
@@ -1004,12 +1010,22 @@ def respaldos_vista(request):
     })
 
 
+def _respaldos_permitidos(user):
+    """El respaldo es la base de datos completa: si la instalación tiene más de un establecimiento, descargarlo o
+    elegir la carpeta del servidor donde se copia queda solo para el superadministrador."""
+    from .permisos import es_superadmin
+
+    return settings.MODO_LOCAL or es_superadmin(user) or Establecimiento.objects.count() <= 1
+
+
 @login_required
 @requiere("respaldos")
 def respaldo_descargar(request, nombre):
     from django.http import FileResponse, Http404
 
     from . import respaldos
+
+    exigir(_respaldos_permitidos(request.user))
 
     for r in respaldos.listar():
         if r.nombre == nombre:

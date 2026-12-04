@@ -9,6 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 
 from . import revision_pme as rv
@@ -257,7 +258,7 @@ def documento_descargar(request, pk):
     exigir(puede_ver(request.user))
     doc = get_object_or_404(DocumentoPME, pk=pk)
     r = HttpResponse(bytes(doc.contenido), content_type="application/octet-stream")
-    r["Content-Disposition"] = f'attachment; filename="{doc.nombre}"'
+    r["Content-Disposition"] = content_disposition_header(True, doc.nombre)
     return r
 
 

@@ -146,7 +146,13 @@ def puede_anotar(user, estudiante) -> bool:
 
 
 def puede_eliminar_anotacion(user, anotacion) -> bool:
-    return puede(user, "anotaciones_eliminar") or anotacion.autor_id == user.id
+    """Quien la escribió puede borrarla mientras no haya sido derivada a Convivencia ni activado un protocolo: desde
+    ese momento es parte de un procedimiento y solo la elimina quien tiene la tarea «anotaciones_eliminar»."""
+    if es_solo_lectura(user):
+        return False
+    if puede(user, "anotaciones_eliminar"):
+        return True
+    return anotacion.autor_id == user.id and not anotacion.derivada and not anotacion.protocolo
 
 
 def ve_datos_sensibles(user, estudiante) -> bool:
