@@ -78,6 +78,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "academico.middleware.LimiteSubidaMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
@@ -168,6 +169,8 @@ LOGOUT_REDIRECT_URL = "login"
 # Tamaño máximo de archivos Excel subidos (10 MB)
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+# Ningún envío (archivos incluidos) puede superar este tamaño: se rechaza antes de leerlo.
+PUPITRE_MAX_SUBIDA_MB = int(os.environ.get("PUPITRE_MAX_SUBIDA_MB", "50"))
 
 # ---- Protección de datos (Ley 21.719): sesiones y verificación en dos pasos
 # La sesión se cierra tras este tiempo sin actividad (el navegador avisa mientras la persona escribe o mueve el mouse).

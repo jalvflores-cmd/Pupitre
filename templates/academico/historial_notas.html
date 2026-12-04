@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load academico_extras %}
+{% block titulo %}Historial de notas {{ ac }}{% endblock %}
+{% block contenido %}
+<div class="miga"><a href="{% url 'curso_detalle' ac.curso.pk %}">{{ ac.curso.nombre_corto }}</a> / <a href="{% url 'libro_notas' ac.pk %}">{{ ac.asignatura }}</a></div>
+<h3>Historial de cambios de notas</h3>
+<p class="text-muted">Cada nota corregida o borrada en {{ ac.asignatura }} · {{ ac.curso.nombre_corto }}, con el valor anterior,
+el nuevo, quién lo hizo y cuándo. La plataforma lo registra sola y nadie puede modificarlo.</p>
+<div class="card p-3">
+{% if cambios %}
+<table class="table table-sm mb-0">
+  <thead><tr><th>Fecha</th><th>Estudiante</th><th>Evaluación</th><th class="text-end">Antes</th><th class="text-end">Después</th><th>Hecho por</th></tr></thead>
+  {% for c in cambios %}
+  <tr><td class="small text-nowrap">{{ c.fecha|date:"d-m-Y H:i" }}</td><td>{{ c.estudiante.nombre_completo }}</td><td class="small">{{ c.descripcion }}</td>
+    <td class="text-end">{{ c.anterior|nota }}</td><td class="text-end">{% if c.nueva is not None %}<b>{{ c.nueva|nota }}</b>{% else %}<span class="text-danger">borrada</span>{% endif %}</td>
+    <td class="small">{{ c.usuario_nombre|default:"Sistema" }}</td></tr>
+  {% endfor %}
+</table>
+{% if total > 1000 %}<p class="small text-muted mt-2 mb-0">Se muestran los 1.000 cambios más recientes de {{ total }}.</p>{% endif %}
+{% else %}<p class="text-muted mb-0">Sin notas corregidas ni borradas en esta asignatura.</p>{% endif %}
+</div>
+{% endblock %}

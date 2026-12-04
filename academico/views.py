@@ -181,6 +181,18 @@ def libro_notas(request, pk):
 
 
 @login_required
+def historial_notas(request, pk):
+    """Notas corregidas o borradas en la asignatura: antes, después, quién y cuándo."""
+    from .models import CambioNota
+
+    ac = get_object_or_404(AsignaturaCurso.objects.select_related("curso__nivel", "asignatura"), pk=pk)
+    exigir(puede_ver_asignatura_curso(request.user, ac))
+    cambios = CambioNota.objects.filter(asignatura_curso=ac).select_related("estudiante")
+    return render(request, "academico/historial_notas.html", {"ac": ac, "cambios": cambios[:1000],
+                                                              "total": cambios.count()})
+
+
+@login_required
 def evaluacion_form(request, ac_pk=None, pk=None):
     if pk:
         evaluacion = get_object_or_404(Evaluacion, pk=pk)
