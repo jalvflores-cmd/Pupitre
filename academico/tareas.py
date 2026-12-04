@@ -40,6 +40,7 @@ AREAS = OrderedDict([
         ("datos_sensibles", "Ver datos sensibles y registrar entrevistas", [D, U, I, C, O, PS, PIE], None),
         ("solicitudes_resolver", "Resolver solicitudes de cambio de datos", [D, U, SE], None),
         ("pie", "Programa de Integración (PIE): estudiantes, diagnósticos y apoyos", [D, U, PIE], "pie"),
+        ("informe_personalidad", "Informe de desarrollo personal y social (personalidad): completar en cualquier curso (el profesor(a) jefe lo completa en su curso)", [D, U], "notas"),
         ("informe_pie", "Informe de avance PIE: completar y descargar (el profesor(a) jefe lo tiene en su curso)", [D, U, PIE], "pie"),
         ("prioritarios", "Estudiantes prioritarios y preferentes (SEP)", [D, SEP], "sep"),
     ]),

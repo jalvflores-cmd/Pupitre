@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Informe de personalidad · {{ est }}{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><div class="miga"><a href="{% url 'curso_detalle' curso.pk %}">{{ curso.nombre_corto }}</a> / <a href="{% url 'informe_personalidad_curso' curso.pk %}?periodo={{ periodo }}">Informe de desarrollo personal y social</a> / {{ est }}</div>
+    <h3>Informe de desarrollo personal y social · {{ nombre_periodo }} {{ curso.anio }}</h3>
+    <div class="sub">{{ est }} · {{ est.rut_formateado }} · estudiante {{ posicion }} de {{ n_estudiantes }}</div></div>
+</div>
+{% if copiado %}<div class="alert alert-info small"><i class="bi bi-info-circle"></i> Se cargaron los conceptos del 1er semestre como punto de partida. Revíselos y guarde.</div>{% endif %}
+<form method="post">{% csrf_token %}
+{% if form.non_field_errors %}<div class="alert alert-danger small">{{ form.non_field_errors }}</div>{% endif %}
+<div class="card p-3 p-lg-4 mb-3">
+  <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+    <h5 class="mb-0">Objetivos de Aprendizaje Transversales</h5>
+    <div class="small text-muted">{% for v, n in conceptos %}<b>{{ v }}</b> = {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>
+  </div>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    {% for nombre, indicadores in dimensiones %}
+    <tr class="table-light"><th colspan="2" class="small">{{ nombre }}</th></tr>
+    {% for i in indicadores %}
+    <tr><td class="small">{{ i.texto }}</td>
+      <td class="text-end text-nowrap"><div class="btn-group btn-group-sm" role="group" aria-label="{{ i.texto }}">
+        {% for v, n in conceptos %}<input type="radio" class="btn-check" name="ind_{{ i.codigo }}" id="ind_{{ i.codigo }}_{{ v }}" value="{{ v }}"{% if v == i.valor %} checked{% endif %}>
+        <label class="btn btn-outline-primary" for="ind_{{ i.codigo }}_{{ v }}" title="{{ n }}" style="min-width:2.6rem">{{ v }}</label>{% endfor %}
+      </div></td></tr>
+    {% endfor %}{% endfor %}
+  </table></div>
+</div>
+<div class="card p-3 p-lg-4 mb-3">
+  <div class="row g-3">
+    <div class="col-md-3">{{ form.fecha.label_tag }}{{ form.fecha }}</div>
+    <div class="col-12">{{ form.observaciones.label_tag }}{{ form.observaciones }}<div class="form-text">{{ form.observaciones.help_text }}</div></div>
+  </div>
+</div>
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button>
+  {% if hay_siguiente %}<button class="btn btn-outline-primary" name="siguiente" value="1"><i class="bi bi-arrow-right"></i> Guardar y seguir con el siguiente</button>{% endif %}
+  <button class="btn btn-outline-primary" name="pdf" value="1"><i class="bi bi-file-pdf"></i> Guardar y descargar PDF</button>
+  <a class="btn btn-link" href="{% url 'informe_personalidad_curso' curso.pk %}?periodo={{ periodo }}">Volver</a>
+</div>
+</form>
+{% endblock %}

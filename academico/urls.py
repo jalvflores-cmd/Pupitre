@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
+from . import (cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, informe_personalidad, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
                resultados, views)
 
 urlpatterns = [
@@ -182,6 +182,10 @@ urlpatterns = [
     path("informes/curso/<int:pk>/final.pdf", views.informe_final_pdf, name="informe_final_pdf"),
     path("informes/curso/<int:pk>/final.xlsx", views.informe_final_excel, name="informe_final_excel"),
     path("informes/curso/<int:pk>/acta.pdf", views.acta_final_pdf, name="acta_final_pdf"),
+    path("informes/personalidad/curso/<int:pk>/", informe_personalidad.curso, name="informe_personalidad_curso"),
+    path("informes/personalidad/curso/<int:pk>/informe.pdf", informe_personalidad.pdf, name="informe_personalidad_pdf"),
+    path("informes/personalidad/curso/<int:curso_pk>/estudiante/<int:est_pk>/<str:periodo>/", informe_personalidad.editar,
+         name="informe_personalidad_editar"),
     path("informes/pie/curso/<int:pk>/", informe_pie.curso, name="informe_pie_curso"),
     path("informes/pie/curso/<int:pk>/avance.pdf", informe_pie.pdf, name="informe_pie_pdf"),
     path("informes/pie/estudiante/<int:est_pk>/<str:periodo>/", informe_pie.editar, name="informe_pie_editar"),

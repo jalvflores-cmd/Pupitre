@@ -1368,6 +1368,50 @@ class InformeAvancePIE(models.Model):
         return f"Informe de avance PIE {self.get_periodo_display()} {self.anio} – {self.estudiante}"
 
 
+class InformePersonalidad(models.Model):
+    """Informe de Desarrollo Personal y Social («informe de personalidad») de un estudiante, por semestre.
+
+    Registra el logro de los Objetivos de Aprendizaje Transversales con conceptos (S, G, O, N, NO). No lleva nota ni
+    incide en la promoción. Lo completa el profesor(a) jefe; los indicadores están en informe_personalidad.py.
+    """
+    objects = PorEstablecimientoManager.por("estudiante__establecimiento")
+    todos = models.Manager()
+
+    class Periodo(models.TextChoices):
+        S1 = "S1", "Primer semestre"
+        S2 = "S2", "Segundo semestre"
+
+    class Concepto(models.TextChoices):
+        SIEMPRE = "S", "Siempre"
+        GENERALMENTE = "G", "Generalmente"
+        OCASIONALMENTE = "O", "Ocasionalmente"
+        NUNCA = "N", "Nunca"
+        NO_OBSERVADO = "NO", "No observado"
+
+    estudiante = models.ForeignKey(Estudiante, on_delete=models.CASCADE, related_name="informes_personalidad")
+    curso = models.ForeignKey("Curso", on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name="informes_personalidad", help_text="Curso del estudiante en ese año.")
+    anio = models.PositiveSmallIntegerField("año", default=anio_actual)
+    periodo = models.CharField("período", max_length=2, choices=Periodo.choices, default=Periodo.S1)
+    fecha = models.DateField("fecha del informe", default=timezone.localdate)
+    evaluaciones = models.JSONField("conceptos por indicador", default=dict, blank=True,
+                                    help_text="{código del indicador: concepto}")
+    observaciones = models.TextField("observaciones del profesor(a) jefe", blank=True)
+    autor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name="informes_personalidad")
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "informe de desarrollo personal y social"
+        verbose_name_plural = "informes de desarrollo personal y social"
+        ordering = ["-anio", "periodo"]
+        constraints = [models.UniqueConstraint(fields=["estudiante", "anio", "periodo"],
+                                               name="informe_personalidad_unico_por_periodo")]
+
+    def __str__(self):
+        return f"Informe de desarrollo personal y social {self.get_periodo_display()} {self.anio} – {self.estudiante}"
+
+
 class ApoyoPIE(models.Model):
     """Horas semanales de un(a) profesional en un curso con PIE (Decreto 170/2009, arts. 86 b, 87, 88 y 89).
 

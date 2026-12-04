@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
+from .informe_personalidad import puede_ver as puede_ver_personalidad
 from .informe_pie import estudiantes_con_informe, periodo_por_defecto, puede_informe_pie
 from . import exportacion, importacion
 from .calculos import resumen_curso, usa_conceptos
@@ -119,6 +120,7 @@ def curso_detalle(request, pk):
         "profesores": _profesores() if gestion else None,
         "informes": puede_ver_informe_curso(request.user, curso),
         "informe_pie": puede_informe_pie(request.user, curso),
+        "personalidad": puede_ver_personalidad(request.user, curso),
         "n_pie": len(estudiantes_con_informe(curso)),
         "n_anotaciones": Anotacion.objects.filter(estudiante__curso=curso).count(),
         "epja_inactivo": curso.es_epja and not curso.establecimiento.epja,

@@ -25,8 +25,9 @@ HERRAMIENTAS = OrderedDict([
         "modulos": ["libro"]}),
     ("notas", {
         "nombre": "Notas e informes", "icono": "bi-file-earmark-text",
-        "descripcion": "Libro de notas, informes parciales y finales, actas, certificados y evaluaciones atrasadas.",
+        "descripcion": "Libro de notas, informes parciales, finales y de personalidad, actas, certificados y evaluaciones atrasadas.",
         "incluye": ["Libro de notas con promedios automáticos", "Informes de calificaciones y certificados en PDF",
+                    "Informe de desarrollo personal y social (personalidad) con conceptos",
                     "Actas finales y promoción (Decreto 67/2018)", "Evaluaciones atrasadas y recuperación",
                     "Alertas de bajo rendimiento"],
         "modulos": ["notas"]}),

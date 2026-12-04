@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Informe de personalidad · {{ curso.nombre_corto }}{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><div class="miga"><a href="{% url 'cursos' %}">Cursos</a> / <a href="{% url 'curso_detalle' curso.pk %}">{{ curso.nombre_corto }}</a> / Informe de desarrollo personal y social</div>
+    <h3><i class="bi bi-person-heart text-primary"></i> Informe de desarrollo personal y social</h3>
+    <div class="sub">{{ curso }} · informe de personalidad con conceptos (S, G, O, N, NO) sobre los Objetivos de Aprendizaje Transversales. Lo completa el profesor(a) jefe.</div></div>
+  <div class="d-flex gap-2 align-items-center">
+    <form><select name="periodo" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Semestre">
+      {% for v, n in periodos %}<option value="{{ v }}"{% if v == periodo %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></form>
+    {% if filas %}<a class="btn btn-outline-primary btn-sm text-nowrap" href="{% url 'informe_personalidad_pdf' curso.pk %}?periodo={{ periodo }}"><i class="bi bi-file-pdf"></i> Todo el curso (PDF)</a>{% endif %}
+  </div>
+</div>
+{% if cerrado %}<div class="alert alert-secondary small"><i class="bi bi-lock"></i> El año {{ curso.anio }} está cerrado: los informes se pueden descargar, pero ya no modificar.</div>{% endif %}
+<div class="card p-2 p-lg-3 mb-3">
+  <div class="small text-muted mb-2">{{ completos }} de {{ filas|length }} informes completos en el semestre seleccionado ({{ total }} indicadores cada uno).</div>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Estudiante</th><th>1er semestre</th><th>2do semestre</th><th class="text-end">Semestre seleccionado</th></tr></thead>
+  {% for x in filas %}
+  <tr><td><a href="{% url 'estudiante_detalle' x.est.pk %}">{{ x.est }}</a><div class="small text-muted">{{ x.est.rut_formateado }}</div></td>
+    <td class="small">{% if x.s1 %}<span class="badge bg-success-subtle text-success-emphasis">Registrado</span> <span class="text-muted">{{ x.s1.fecha|date:"d-m-Y" }}</span>{% else %}<span class="text-muted">Pendiente</span>{% endif %}</td>
+    <td class="small">{% if x.s2 %}<span class="badge bg-success-subtle text-success-emphasis">Registrado</span> <span class="text-muted">{{ x.s2.fecha|date:"d-m-Y" }}</span>{% else %}<span class="text-muted">Pendiente</span>{% endif %}</td>
+    <td class="text-end text-nowrap">
+      {% if x.avance and x.avance < total %}<span class="small text-warning-emphasis me-1">{{ x.avance }}/{{ total }}</span>{% endif %}
+      {% if editable %}<a class="btn btn-sm btn-primary" href="{% url 'informe_personalidad_editar' curso.pk x.est.pk periodo %}"><i class="bi bi-pencil"></i> {% if x.avance %}Editar{% else %}Completar{% endif %}</a>{% endif %}
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'informe_personalidad_pdf' curso.pk %}?periodo={{ periodo }}&estudiante={{ x.est.pk }}"><i class="bi bi-file-pdf"></i> PDF</a></td></tr>
+  {% empty %}
+  <tr><td colspan="4" class="text-muted small p-3">El curso no tiene estudiantes matriculados.</td></tr>
+  {% endfor %}
+</table></div></div>
+<p class="small text-muted">Escala: S = Siempre · G = Generalmente · O = Ocasionalmente · N = Nunca · NO = No observado. No lleva nota ni incide en la promoción (Decreto 67/2018). Un estudiante sin informe sale en el PDF como formato para completar a mano; el del 2do semestre muestra también el 1er semestre.</p>
+{% endblock %}
