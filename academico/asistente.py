@@ -289,8 +289,14 @@ def ia_disponible(est):
 
 def _texto_para_ia(user, avisos, hoy):
     rol = Perfil.Rol(rol_de(user)).label
-    lineas = [f"- [{a['grupo']} · prioridad {a['nivel']}] {a['titulo']}" + (f": {a['detalle']}" if a["detalle"] else "")
-              for a in avisos]
+    lineas = []
+    for a in avisos:
+        if a["grupo"] == "Calendario":
+            # El título de un evento es texto libre y puede traer nombres: a la IA solo van el día y el tipo.
+            titulo, detalle = a["titulo"].split(": ")[0] + ": evento del calendario", a["detalle"]
+        else:
+            titulo, detalle = a["titulo"], a["detalle"]
+        lineas.append(f"- [{a['grupo']} · prioridad {a['nivel']}] {titulo}" + (f": {detalle}" if detalle else ""))
     return (f"Fecha: {hoy:%d/%m/%Y}. Rol del usuario: {rol}.\n"
             "Avisos de seguimiento generados hoy por la plataforma:\n" + ("\n".join(lineas) or "- (sin avisos)"))
 

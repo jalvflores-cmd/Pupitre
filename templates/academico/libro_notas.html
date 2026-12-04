@@ -10,6 +10,7 @@
     {% if editable %}<a class="btn btn-primary btn-sm" href="{% url 'evaluacion_crear' ac.pk %}"><i class="bi bi-plus-lg"></i> Nueva evaluación</a>
     <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#excel"><i class="bi bi-file-earmark-arrow-up"></i> Cargar desde Excel</button>{% endif %}
     <a class="btn btn-outline-success btn-sm" href="{% url 'informe_asignatura_excel' ac.pk %}"><i class="bi bi-file-excel"></i> Exportar</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'historial_notas' ac.pk %}"><i class="bi bi-clock-history"></i> Historial de cambios</a>
   </div>
 </div>
 {% with pestana="notas" %}{% include "academico/_pestanas_asignatura.html" %}{% endwith %}

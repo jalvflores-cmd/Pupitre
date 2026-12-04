@@ -659,6 +659,68 @@ class Calificacion(models.Model):
         return f"{self.estudiante} – {self.evaluacion}: {self.nota}"
 
 
+class CambioNota(models.Model):
+    """Historial de cada nota corregida o borrada: valor anterior, valor nuevo, quién y cuándo. Lo registra solo la
+    plataforma (libro de notas, importación o panel); nadie lo edita. La primera vez que se ingresa una nota no se
+    registra aquí (queda en la bitácora)."""
+
+    objects = PorEstablecimientoManager.por("estudiante__establecimiento")
+    todos = models.Manager()
+
+    estudiante = models.ForeignKey(Estudiante, on_delete=models.CASCADE, related_name="cambios_nota")
+    evaluacion = models.ForeignKey(Evaluacion, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="cambios_nota")
+    asignatura_curso = models.ForeignKey(AsignaturaCurso, on_delete=models.SET_NULL, null=True, blank=True,
+                                         related_name="cambios_nota")
+    descripcion = models.CharField("evaluación", max_length=250)
+    anterior = models.DecimalField("nota anterior", max_digits=2, decimal_places=1)
+    nueva = models.DecimalField("nota nueva", max_digits=2, decimal_places=1, null=True, blank=True,
+                                help_text="Vacía si la nota se borró.")
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name="+")
+    usuario_nombre = models.CharField(max_length=150, blank=True)
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "cambio de nota"
+        verbose_name_plural = "historial de cambios de notas"
+        ordering = ["-fecha"]
+
+    @classmethod
+    def registrar(cls, calificacion, anterior, nueva):
+        from .tenencia import usuario_actual
+
+        user = usuario_actual()
+        ev = Evaluacion.todos.filter(pk=calificacion.evaluacion_id).select_related(
+            "asignatura_curso__asignatura", "asignatura_curso__curso__nivel").first()
+        ac = ev.asignatura_curso if ev else None
+        descripcion = f"{ac.asignatura} · {ev.nombre} · {ac.curso.nombre_corto}" if ev else "Evaluación eliminada"
+        cls.todos.create(estudiante_id=calificacion.estudiante_id, evaluacion=ev, asignatura_curso=ac,
+                         descripcion=descripcion[:250], anterior=anterior, nueva=nueva,
+                         usuario=user, usuario_nombre=(user.get_full_name() or user.username)[:150] if user else "")
+
+
+@receiver(models.signals.pre_save, sender=Calificacion)
+def _nota_anterior(sender, instance, **kwargs):
+    instance._nota_anterior = (Calificacion.todos.filter(pk=instance.pk).values_list("nota", flat=True).first()
+                               if instance.pk else None)
+
+
+@receiver(post_save, sender=Calificacion)
+def _registrar_cambio_nota(sender, instance, created, raw=False, **kwargs):
+    anterior = getattr(instance, "_nota_anterior", None)
+    if not raw and not created and anterior is not None and Decimal(anterior) != Decimal(instance.nota):
+        CambioNota.registrar(instance, anterior, instance.nota)
+
+
+@receiver(models.signals.post_delete, sender=Calificacion)
+def _registrar_nota_borrada(sender, instance, origin=None, **kwargs):
+    # Solo notas borradas una a una (o en grupo desde el libro). Si se borra la evaluación, el estudiante o el curso
+    # completo, las notas caen en cascada y el registro queda en la bitácora.
+    if isinstance(origin, Calificacion) or getattr(origin, "model", None) is Calificacion:
+        CambioNota.registrar(instance, instance.nota, None)
+
+
 class EvaluacionPendiente(models.Model):
     """Motivo y recuperación de una evaluación que el estudiante no rindió (sin nota en una evaluación ya aplicada).
 

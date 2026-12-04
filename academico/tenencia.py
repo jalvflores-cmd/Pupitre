@@ -11,6 +11,12 @@ from contextvars import ContextVar
 from django.db import models
 
 _actual: ContextVar = ContextVar("establecimiento_actual", default=None)
+_usuario: ContextVar = ContextVar("usuario_actual", default=None)
+
+
+def usuario_actual():
+    """Quien hace la petición en curso (para registrar el autor de un cambio de nota). None fuera de una petición."""
+    return _usuario.get()
 
 
 def establecimiento_actual():

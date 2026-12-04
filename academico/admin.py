@@ -9,6 +9,7 @@ from .models import (
     Comentario, Entrevista, EvaluacionPendiente, Funcionario, Perfil, RedApoyo, SolicitudCambio,
 )
 from .permisos import administra_establecimiento, es_superadmin, usuarios_establecimiento
+from .tareas import puede
 from .tenencia import establecimiento_actual
 
 ROLES_RESERVADOS = (Perfil.Rol.SUPERADMIN, Perfil.Rol.SOSTENEDOR, Perfil.Rol.ADMIN_SOSTENEDOR)
@@ -54,22 +55,32 @@ def roles_asignables_panel(actor):
 
 
 class SoloGestion:
-    """Da acceso completo a Dirección, UTP y la administración de plataforma, sin configurar permisos de Django."""
+    """Da acceso completo a Dirección, UTP y la administración de plataforma, sin configurar permisos de Django.
+
+    `tarea`: si se indica, además hace falta esa tarea del cargo (matriz de permisos). Así el panel no abre a un cargo
+    técnico datos que la plataforma no le muestra, como entrevistas, protocolos o notas (Ley 21.719: lo mínimo)."""
+
+    tarea = None
+
+    def _acceso(self, request):
+        if not administra_establecimiento(request.user):
+            return False
+        return self.tarea is None or es_superadmin(request.user) or puede(request.user, self.tarea)
 
     def has_module_permission(self, request):
-        return administra_establecimiento(request.user)
+        return self._acceso(request)
 
     def has_view_permission(self, request, obj=None):
-        return administra_establecimiento(request.user)
+        return self._acceso(request)
 
     def has_add_permission(self, request, *args):
-        return administra_establecimiento(request.user)
+        return self._acceso(request)
 
     def has_change_permission(self, request, obj=None):
-        return administra_establecimiento(request.user)
+        return self._acceso(request)
 
     def has_delete_permission(self, request, obj=None):
-        return administra_establecimiento(request.user)
+        return self._acceso(request)
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         # Solo usuarios del propio establecimiento (profesores, jefaturas, etc.)
@@ -233,6 +244,7 @@ class AsignaturaAdmin(SoloGestion, admin.ModelAdmin):
 
 @admin.register(EvaluacionPendiente)
 class EvaluacionPendienteAdmin(SoloGestion, admin.ModelAdmin):
+    tarea = "evaluaciones_pendientes"
     list_display = ("estudiante", "evaluacion", "motivo", "fecha_recuperacion", "estado", "registrado_por")
     list_filter = ("estado", "motivo")
     search_fields = ("estudiante__apellido_paterno", "estudiante__rut", "evaluacion__nombre")
@@ -255,12 +267,14 @@ class EstudianteAdmin(SoloGestion, admin.ModelAdmin):
 
 @admin.register(Evaluacion)
 class EvaluacionAdmin(SoloGestion, admin.ModelAdmin):
+    tarea = "notas_editar_todas"
     list_display = ("nombre", "asignatura_curso", "semestre", "fecha", "ponderacion")
     list_filter = ("semestre", "asignatura_curso__curso")
 
 
 @admin.register(Calificacion)
 class CalificacionAdmin(SoloGestion, admin.ModelAdmin):
+    tarea = "notas_editar_todas"
     list_display = ("estudiante", "evaluacion", "nota")
     list_filter = ("evaluacion__asignatura_curso__curso",)
     search_fields = ("estudiante__rut", "estudiante__apellido_paterno")
@@ -268,6 +282,7 @@ class CalificacionAdmin(SoloGestion, admin.ModelAdmin):
 
 @admin.register(Anotacion)
 class AnotacionAdmin(SoloGestion, admin.ModelAdmin):
+    tarea = "convivencia"
     list_display = ("fecha", "estudiante", "tipo", "gravedad", "derivada", "protocolo", "autor")
     list_filter = ("tipo", "gravedad", "derivada", "estado_derivacion", "protocolo", "estudiante__curso")
     search_fields = ("estudiante__rut", "estudiante__apellido_paterno", "descripcion")
@@ -275,6 +290,7 @@ class AnotacionAdmin(SoloGestion, admin.ModelAdmin):
 
 @admin.register(SolicitudCambio)
 class SolicitudCambioAdmin(SoloGestion, admin.ModelAdmin):
+    tarea = "solicitudes_resolver"
     list_display = ("estudiante", "solicitante", "estado", "creada", "revisor")
     list_filter = ("estado",)
     readonly_fields = ("cambios", "creada", "revisada")
@@ -282,6 +298,7 @@ class SolicitudCambioAdmin(SoloGestion, admin.ModelAdmin):
 
 @admin.register(Comentario)
 class ComentarioAdmin(SoloGestion, admin.ModelAdmin):
+    tarea = "comentarios"
     list_display = ("creado", "usuario", "tipo", "texto", "revisado")
     list_filter = ("tipo", "revisado")
     list_editable = ("revisado",)
@@ -289,6 +306,7 @@ class ComentarioAdmin(SoloGestion, admin.ModelAdmin):
 
 @admin.register(Funcionario)
 class FuncionarioAdmin(SoloGestion, admin.ModelAdmin):
+    tarea = "funcionarios"
     list_display = ("rut", "apellido_paterno", "nombres", "cargo", "tipo_contrato", "horas_contrato", "activo")
     list_filter = ("cargo", "tipo_contrato", "activo")
     search_fields = ("rut", "nombres", "apellido_paterno")
@@ -296,6 +314,7 @@ class FuncionarioAdmin(SoloGestion, admin.ModelAdmin):
 
 @admin.register(RedApoyo)
 class RedApoyoAdmin(SoloGestion, admin.ModelAdmin):
+    tarea = "datos_sensibles"
     list_display = ("estudiante", "institucion", "programa", "vigente", "fecha_inicio")
     list_filter = ("institucion", "vigente")
     search_fields = ("estudiante__rut", "estudiante__apellido_paterno", "programa")
@@ -303,6 +322,7 @@ class RedApoyoAdmin(SoloGestion, admin.ModelAdmin):
 
 @admin.register(Entrevista)
 class EntrevistaAdmin(SoloGestion, admin.ModelAdmin):
+    tarea = "datos_sensibles"
     list_display = ("fecha", "estudiante", "tipo", "protocolo", "entrevistado", "entrevistador")
     list_filter = ("tipo", "protocolo")
     search_fields = ("estudiante__rut", "estudiante__apellido_paterno", "entrevistado")

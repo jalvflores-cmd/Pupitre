@@ -1707,7 +1707,8 @@ class AsistenteCalendarioTests(BaseDatos):
             kwargs = cliente.return_value.beta.messages.create.call_args.kwargs
             self.assertEqual(kwargs["model"], "claude-opus-5-5")
             enviado = kwargs["messages"][0]["content"]
-            self.assertIn("Consejo escolar", enviado)
+            self.assertNotIn("Consejo escolar", enviado)  # el título es texto libre: solo va el tipo de evento
+            self.assertIn("Consejo de profesores", enviado)
             self.assertNotIn("Pérez", enviado)
             self.assertContains(self.client.get(reverse("asistente")), "Prepare el consejo.")
 
