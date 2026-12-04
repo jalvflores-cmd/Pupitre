@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}Salas y espacios especiales{% endblock %}
+{% block contenido %}
+<div class="miga mb-1"><a href="{% url 'horarios' %}">Horarios</a></div>
+<div class="p-encabezado"><div><h3><i class="bi bi-building text-primary"></i> Salas y espacios especiales</h3>
+  <div class="sub">Laboratorio, gimnasio, sala de computación, biblioteca, talleres: espacios que comparten varios cursos. El horario evita que más cursos que su capacidad los usen en el mismo bloque y avisa los topes.</div></div></div>
+
+<div class="row g-4">
+<div class="col-12"><div class="card p-3">
+  <h6>1. Espacios del establecimiento</h6>
+  <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="espacios">
+    {{ formset.management_form }}
+    {% for e in formset.non_form_errors %}<div class="alert alert-danger py-2 small">{{ e }}</div>{% endfor %}
+    <div class="table-responsive"><table class="table table-sm align-middle small">
+      <thead><tr><th>Nombre</th><th>Tipo</th><th style="width:5.5rem" title="Cursos a la vez">Cursos a la vez</th><th>Activo</th><th>Quitar</th></tr></thead>
+      <tbody>{% for f in formset %}<tr>{% for h in f.hidden_fields %}{{ h }}{% endfor %}
+        <td>{{ f.nombre }}</td><td>{{ f.tipo }}</td><td>{{ f.capacidad }}</td><td>{{ f.activo }}</td><td>{% if f.instance.pk %}{{ f.DELETE }}{% endif %}</td></tr>
+        {% for campo in f %}{% for e in campo.errors %}<tr><td colspan="5" class="text-danger small">{{ campo.label }}: {{ e }}</td></tr>{% endfor %}{% endfor %}
+      {% endfor %}</tbody>
+    </table></div>
+    <button class="btn btn-sm btn-primary"><i class="bi bi-check-lg"></i> Guardar espacios</button>
+  </form>
+  <p class="small text-muted mt-3 mb-0">«Cursos a la vez»: por ejemplo, un gimnasio grande donde dos cursos hacen Educación Física al mismo tiempo lleva 2. Un espacio inactivo deja de revisarse en el horario.</p>
+</div></div>
+
+<div class="col-12"><div class="card p-3">
+  <h6>2. Qué asignaturas usan cada espacio ({{ anio }})</h6>
+  {% if not espacios %}<p class="text-muted small mb-0">Primero agregue al menos un espacio.</p>{% else %}
+  <form method="post" class="d-flex flex-wrap gap-2 align-items-center mb-3 p-2 bg-body-tertiary rounded">{% csrf_token %}<input type="hidden" name="accion" value="por_asignatura">
+    <span class="small">Aplicar a todos los cursos:</span>
+    <select name="asignatura" class="form-select form-select-sm" style="width:auto" aria-label="Asignatura">{% for a, lista in asignaturas %}<option value="{{ a.pk }}">{{ a.nombre }}</option>{% endfor %}</select>
+    <span class="small">usa</span>
+    <select name="espacio" class="form-select form-select-sm" style="width:auto" aria-label="Espacio"><option value="">Sala del curso</option>{% for e in espacios %}<option value="{{ e.pk }}">{{ e.nombre }}</option>{% endfor %}</select>
+    <button class="btn btn-sm btn-outline-primary">Aplicar</button>
+  </form>
+  <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="asignar">
+    <div class="table-responsive" style="max-height:32rem"><table class="table table-sm align-middle small mb-2">
+      <thead class="sticky-top bg-body"><tr><th>Asignatura</th><th>Curso</th><th>Espacio</th></tr></thead>
+      <tbody>{% for a, lista in asignaturas %}{% for ac in lista %}<tr>
+        <td>{% if forloop.first %}<b>{{ a.nombre }}</b>{% endif %}</td><td>{{ ac.curso.nombre_corto }}</td>
+        <td><select name="esp_{{ ac.pk }}" class="form-select form-select-sm" aria-label="Espacio de {{ a.nombre }} {{ ac.curso.nombre_corto }}"><option value="">Sala del curso</option>{% for e in espacios %}<option value="{{ e.pk }}"{% if ac.espacio_id == e.pk %} selected{% endif %}>{{ e.nombre }}</option>{% endfor %}</select></td>
+      </tr>{% endfor %}{% endfor %}</tbody>
+    </table></div>
+    <button class="btn btn-sm btn-primary"><i class="bi bi-check-lg"></i> Guardar asignaciones</button>
+  </form>
+  <p class="small text-muted mt-2 mb-0">Si solo algunas horas de una asignatura van al espacio (ej.: 2 de 4 horas de Ciencias en el laboratorio), deje aquí «Sala del curso» y elija el espacio en cada bloque del horario con el lápiz <i class="bi bi-pencil"></i>, o al revés.</p>
+  {% endif %}
+</div></div>
+</div>
+{% endblock %}

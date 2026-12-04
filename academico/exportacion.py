@@ -896,6 +896,9 @@ def pdf_horarios(paginas):
                 cerrar(col)
                 otro = h.curso.nombre_corto if modo == "profesor" else (
                     h.asignatura_curso.profesor.get_full_name() if h.asignatura_curso.profesor else "")
+                lugar = None if h.en_sala_del_curso else (h.espacio or h.asignatura_curso.espacio)
+                if lugar:
+                    otro = f"{otro} · {lugar.nombre}" if otro else lugar.nombre
                 fila.append([Paragraph(escape(h.asignatura_curso.asignatura.nombre), e_asig),
                              Paragraph(escape(otro), e_sub)])
                 abiertas[col] = [r, h.asignatura_curso_id, r]

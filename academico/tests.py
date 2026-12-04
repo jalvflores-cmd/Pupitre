@@ -1348,6 +1348,68 @@ class HorariosTests(BaseDatos):
         self.assertEqual(r.status_code, 403)
 
 
+    def _espacio_compartido(self):
+        """Laboratorio para Lenguaje del curso y para una asignatura del otro curso con otro profesor(a)."""
+        from .models import EspacioEspecial
+        lab = EspacioEspecial.objects.create(nombre="Laboratorio", tipo="LAB", capacidad=1)
+        otra_profe = User.objects.create_user("profe.lab", password="x")
+        AsignaturaCurso.objects.filter(pk=self.len.pk).update(espacio=lab)
+        ac = AsignaturaCurso.objects.create(curso=self.otro_curso, asignatura=self.len.asignatura, profesor=otra_profe,
+                                            horas_semanales=Decimal("6"), espacio=lab)
+        return lab, ac
+
+    def test_generador_no_sobrepasa_el_espacio(self):
+        from .horarios import generar, topes
+        from .models import HorarioClase, anio_actual
+        lab, ac = self._espacio_compartido()
+        self.client.force_login(self.utp)
+        self.client.get(reverse("horarios"))
+        generar(Curso.objects.filter(pk__in=[self.curso.pk, self.otro_curso.pk]), semilla=2)
+        en_lab = list(HorarioClase.objects.filter(asignatura_curso__espacio=lab).values_list("dia", "bloque"))
+        self.assertGreater(len(en_lab), 8)
+        self.assertEqual(len(en_lab), len(set(en_lab)))  # nunca dos cursos a la vez en el laboratorio
+        self.assertEqual(topes(anio_actual())[0], [])
+
+    def test_mover_rechaza_espacio_ocupado_y_avisa_topes(self):
+        from .horarios import generar, topes
+        from .models import HorarioClase, anio_actual
+        lab, ac = self._espacio_compartido()
+        self.client.force_login(self.utp)
+        self.client.get(reverse("horarios"))
+        generar(Curso.objects.filter(pk__in=[self.curso.pk, self.otro_curso.pk]), semilla=2)
+        otra = HorarioClase.objects.filter(asignatura_curso=ac).first()
+        h = HorarioClase.objects.filter(asignatura_curso=self.len).exclude(dia=otra.dia, bloque=otra.bloque).first()
+        HorarioClase.objects.filter(curso=self.curso, dia=otra.dia, bloque=otra.bloque).delete()
+        r = self.client.post(reverse("horarios"), {"accion": "mover", "origen": h.pk, "dia": otra.dia,
+                                                   "bloque": otra.bloque_id}, follow=True)
+        self.assertContains(r, "Laboratorio ya está ocupado por")
+        # si el tope se crea por fuera (ej.: al asignar el espacio después), se avisa
+        HorarioClase.objects.filter(pk=h.pk).update(dia=otra.dia, bloque=otra.bloque)
+        avisos, ids = topes(anio_actual())
+        self.assertEqual([a["tipo"] for a in avisos], ["espacio"])
+        self.assertIn(h.pk, ids)
+        r = self.client.get(reverse("horarios") + f"?curso={self.curso.pk}")
+        self.assertContains(r, "Avisos de topes (1)")
+        # un bloque puede hacerse en la sala del curso aunque la asignatura use el laboratorio
+        self.client.post(reverse("horarios"), {"accion": "espacio_celda", "clase": h.pk, "espacio": "sala"})
+        self.assertEqual(topes(anio_actual())[0], [])
+
+    def test_pagina_de_espacios(self):
+        from .models import EspacioEspecial
+        self.client.force_login(self.utp)
+        url = reverse("horarios_espacios")
+        datos = {"accion": "espacios", "form-TOTAL_FORMS": "2", "form-INITIAL_FORMS": "0",
+                 "form-0-nombre": "Gimnasio", "form-0-tipo": "GIM", "form-0-capacidad": "2", "form-0-activo": "on",
+                 "form-1-nombre": "", "form-1-tipo": "OTRO", "form-1-capacidad": "1", "form-1-activo": "on"}
+        self.assertEqual(self.client.post(url, datos).status_code, 302)
+        gim = EspacioEspecial.objects.get(nombre="Gimnasio")
+        self.client.post(url, {"accion": "por_asignatura", "asignatura": self.mat.asignatura_id, "espacio": gim.pk})
+        self.assertEqual(AsignaturaCurso.objects.filter(asignatura=self.mat.asignatura, espacio=gim).count(), 2)
+        self.assertContains(self.client.get(url), "Gimnasio")
+        self.client.force_login(self.profe_mat)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+
 class AsistenciaDiariaHoraTests(BaseDatos):
     def test_toma_la_clase_de_las_diez(self):
         import datetime

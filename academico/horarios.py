@@ -22,8 +22,8 @@ from django.forms import modelformset_factory
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .forms import BootstrapMixin
-from .models import (DIAS_SEMANA, AsignaturaCurso, BloqueHorario, Curso, Establecimiento, HorarioClase,
-                     anio_actual)
+from .models import (DIAS_SEMANA, AsignaturaCurso, BloqueHorario, Curso, EspacioEspecial, Establecimiento,
+                     HorarioClase, anio_actual)
 from .tareas import puede
 from .permisos import es_gestion, es_solo_lectura, exigir, usuarios_establecimiento, ve_todo
 
@@ -51,6 +51,17 @@ def _sala(curso):
     return ("combinado", curso.combinado_id) if curso.combinado_id else ("curso", curso.pk)
 
 
+def espacio_de(h):
+    """Id del espacio especial que usa la clase h (o None si se hace en la sala del curso)."""
+    if h.en_sala_del_curso:
+        return None
+    return h.espacio_id or h.asignatura_curso.espacio_id
+
+
+def capacidades():
+    return dict(EspacioEspecial.objects.filter(activo=True).values_list("pk", "capacidad"))
+
+
 def generar(cursos, semilla=None):
     """Genera el horario de los cursos dados (borra lo no fijo de esos cursos). Devuelve {ac_id: horas sin ubicar}.
 
@@ -64,6 +75,7 @@ def generar(cursos, semilla=None):
     HorarioClase.objects.filter(curso_id__in=ids, fijo=False).delete()
     existentes = list(HorarioClase.objects.filter(curso__anio__in={c.anio for c in cursos})
                       .select_related("asignatura_curso", "curso"))
+    capacidad = capacidades()
     cargas = list(AsignaturaCurso.objects.filter(curso_id__in=ids).select_related("asignatura", "curso")
                   .order_by("curso__nivel__orden", "pk"))
     ubicadas = defaultdict(int)
@@ -97,6 +109,10 @@ def generar(cursos, semilla=None):
         sala_ocupada = {(_sala(h.curso), h.dia, h.bloque_id) for h in existentes}
         profe_ocupado = {(h.asignatura_curso.profesor_id, h.dia, h.bloque_id) for h in existentes
                          if h.asignatura_curso.profesor_id}
+        espacio_salas = defaultdict(set)  # (espacio, día, bloque) -> salas que lo usan
+        for h in existentes:
+            if espacio_de(h) in capacidad:
+                espacio_salas[(espacio_de(h), h.dia, h.bloque_id)].add(_sala(h.curso))
         dia_asig = defaultdict(int)
         horas_dia = defaultdict(int)
         for h in existentes:
@@ -107,8 +123,10 @@ def generar(cursos, semilla=None):
 
         def libre(ac, dia, grupo):
             profes = {a.profesor_id for a in hermanos[ac.pk] if a.profesor_id}
+            esp = ac.espacio_id if ac.espacio_id in capacidad else None
             return all((_sala(ac.curso), dia, b.pk) not in sala_ocupada and
-                       all((p, dia, b.pk) not in profe_ocupado for p in profes) for b in grupo)
+                       all((p, dia, b.pk) not in profe_ocupado for p in profes) and
+                       (esp is None or len(espacio_salas[(esp, dia, b.pk)]) < capacidad[esp]) for b in grupo)
 
         def poner(ac, n):
             sala = _sala(ac.curso)
@@ -127,6 +145,8 @@ def generar(cursos, semilla=None):
             _, dia, grupo = min(opciones, key=lambda o: o[0])
             for b in grupo:
                 sala_ocupada.add((sala, dia, b.pk))
+                if ac.espacio_id in capacidad:
+                    espacio_salas[(ac.espacio_id, dia, b.pk)].add(sala)
                 for a in hermanos[ac.pk]:
                     if a.profesor_id:
                         profe_ocupado.add((a.profesor_id, dia, b.pk))
@@ -205,6 +225,23 @@ def _tope(grupo, dia, bloque, ignorar, anio):
             .exclude(pk__in=ignorar).select_related("curso__nivel", "asignatura_curso__profesor").first())
 
 
+def _espacio_lleno(grupo, dia, bloque, ignorar, anio):
+    """Texto del problema si el espacio especial del grupo ya está ocupado por otros cursos en ese bloque (o None)."""
+    capacidad = capacidades()
+    esp = next((espacio_de(h) for h in grupo if espacio_de(h) in capacidad), None)
+    if esp is None:
+        return None
+    sala = _sala(grupo[0].curso)
+    otros = [x for x in HorarioClase.objects.filter(dia=dia, bloque=bloque, curso__anio=anio).exclude(pk__in=ignorar)
+             .select_related("curso__nivel", "asignatura_curso") if espacio_de(x) == esp and _sala(x.curso) != sala]
+    salas = {_sala(x.curso) for x in otros}
+    if len(salas) < capacidad[esp]:
+        return None
+    nombre = EspacioEspecial.objects.get(pk=esp).nombre
+    cursos = ", ".join(sorted({x.curso.nombre_corto for x in otros}))
+    return f"{nombre} ya está ocupado por {cursos} el {dict(DIAS_SEMANA)[dia].lower()} en el bloque {bloque.numero}°."
+
+
 def mover(request, origen_id, dia, bloque_id):
     """Mueve una clase a otro día y bloque del mismo curso. Si el destino ya tiene clase, las intercambia.
 
@@ -236,11 +273,17 @@ def mover(request, origen_id, dia, bloque_id):
         return x.asignatura_curso.profesor.get_full_name() or x.asignatura_curso.profesor.username
 
     tope = _tope(moviendo, dia, bloque, ignorar, anio)
+    lleno = _espacio_lleno(moviendo, dia, bloque, ignorar, anio)
+    if lleno and not tope:
+        return False, f"No se movió: {lleno}"
     if tope:
         return False, (f"No se movió: {nombre(tope)} ya tiene clase en {tope.curso.nombre_corto} el "
                        f"{dias[dia].lower()} en el bloque {bloque.numero}°.")
     if destino:
         tope = _tope(destino, h.dia, h.bloque, ignorar, anio)
+        lleno = _espacio_lleno(destino, h.dia, h.bloque, ignorar, anio)
+        if lleno and not tope:
+            return False, f"No se intercambió: {lleno}"
         if tope:
             return False, (f"No se intercambió: {nombre(tope)} ya tiene clase en {tope.curso.nombre_corto} el "
                            f"{dias[h.dia].lower()} en el bloque {h.bloque.numero}°.")
@@ -294,6 +337,50 @@ def ocupado_profes(curso, cargas):
                     .exclude(otra_sala).values_list("asignatura_curso__profesor_id", "dia", "bloque_id")):
         ocupado[p].append(f"{d}-{b}")
     return dict(ocupado)
+
+
+def espacios_llenos(curso):
+    """{espacio_id: ["día-bloque", ...]} donde el espacio ya está lleno con clases de otras salas."""
+    capacidad = capacidades()
+    salas = defaultdict(set)
+    for h in (HorarioClase.objects.filter(curso__anio=curso.anio).select_related("curso", "asignatura_curso")):
+        e = espacio_de(h)
+        if e in capacidad and _sala(h.curso) != _sala(curso):
+            salas[(e, h.dia, h.bloque_id)].add(_sala(h.curso))
+    llenos = defaultdict(list)
+    for (e, d, b), conjunto in salas.items():
+        if len(conjunto) >= capacidad[e]:
+            llenos[e].append(f"{d}-{b}")
+    return dict(llenos)
+
+
+def topes(anio):
+    """Topes vigentes del horario del año: profesores en dos salas a la vez y espacios especiales sobre su capacidad.
+
+    Devuelve (lista de avisos, ids de las clases involucradas). Cada aviso: {tipo, quien, dia, bloque, clases}.
+    """
+    capacidad = capacidades()
+    nombres = dict(EspacioEspecial.objects.values_list("pk", "nombre"))
+    por_profe, por_espacio = defaultdict(list), defaultdict(list)
+    for h in (HorarioClase.objects.filter(curso__anio=anio)
+              .select_related("curso__nivel", "bloque", "asignatura_curso__profesor", "asignatura_curso__asignatura")):
+        if h.asignatura_curso.profesor_id:
+            por_profe[(h.asignatura_curso.profesor, h.dia, h.bloque)].append(h)
+        if espacio_de(h) in capacidad:
+            por_espacio[(espacio_de(h), h.dia, h.bloque)].append(h)
+    avisos, ids = [], set()
+    for (profe, dia, bloque), lista in por_profe.items():
+        if len({_sala(h.curso) for h in lista}) > 1:
+            avisos.append({"tipo": "profesor", "quien": profe.get_full_name() or profe.username, "dia": dia,
+                           "bloque": bloque, "clases": lista})
+    for (esp, dia, bloque), lista in por_espacio.items():
+        if len({_sala(h.curso) for h in lista}) > capacidad[esp]:
+            avisos.append({"tipo": "espacio", "quien": nombres[esp], "dia": dia, "bloque": bloque, "clases": lista})
+    for a in avisos:
+        a["dia_nombre"] = dict(DIAS_SEMANA)[a["dia"]]
+        ids.update(h.pk for h in a["clases"])
+    avisos.sort(key=lambda a: (a["dia"], a["bloque"].numero, a["tipo"]))
+    return avisos, ids
 
 
 def grilla(bloques, clases, clave):
@@ -357,11 +444,15 @@ def horarios(request):
                 choque = HorarioClase.objects.filter(asignatura_curso__profesor=ac.profesor, dia=dia, bloque=bloque,
                                                      curso__anio=curso.anio).select_related("curso__nivel").first() \
                     if ac.profesor_id else None
+                nueva = HorarioClase(curso=curso, asignatura_curso=ac, dia=dia, bloque=bloque, fijo=True)
+                lleno = _espacio_lleno([nueva], dia, bloque, [], curso.anio)
                 if choque:
                     messages.error(request, f"{ac.profesor.get_full_name()} ya tiene clase en {choque.curso.nombre_corto} "
                                             "a esa hora.")
+                elif lleno:
+                    messages.error(request, f"No se puso {ac.asignatura.nombre}: {lleno}")
                 else:
-                    HorarioClase.objects.create(curso=curso, asignatura_curso=ac, dia=dia, bloque=bloque, fijo=True)
+                    nueva.save()
         elif accion == "mover":
             ok, texto = mover(request, request.POST.get("origen"), request.POST.get("dia"), request.POST.get("bloque"))
             (messages.success if ok else messages.error)(request, texto)
@@ -372,6 +463,26 @@ def horarios(request):
             h = get_object_or_404(HorarioClase, pk=request.POST.get("clase"))
             fijo = request.POST.get("valor") == "1"
             HorarioClase.objects.filter(pk__in=[x.pk for x in _de_la_sala(h)]).update(fijo=fijo)
+        elif accion == "espacio_celda":
+            h = get_object_or_404(HorarioClase.objects.select_related("curso", "bloque", "asignatura_curso"),
+                                  pk=request.POST.get("clase"))
+            valor = request.POST.get("espacio", "")
+            grupo = _de_la_sala(h)
+            antes = [(x.espacio_id, x.en_sala_del_curso) for x in grupo]
+            for x in grupo:
+                x.en_sala_del_curso = valor == "sala"
+                x.espacio_id = int(valor) if valor.isdigit() and EspacioEspecial.objects.filter(pk=valor).exists() \
+                    else None
+            lleno = _espacio_lleno(grupo, h.dia, h.bloque, [x.pk for x in grupo], h.curso.anio)
+            if lleno:
+                for x, (e, s_) in zip(grupo, antes):
+                    x.espacio_id, x.en_sala_del_curso = e, s_
+                messages.error(request, f"No se cambió el espacio: {lleno}")
+            else:
+                for x in grupo:
+                    x.fijo = True
+                    x.save(update_fields=["espacio", "en_sala_del_curso", "fijo"])
+                messages.success(request, "Espacio del bloque actualizado.")
         elif accion == "fijar_curso":
             n = HorarioClase.objects.filter(curso_id=request.POST.get("curso"), fijo=False).update(fijo=True)
             messages.success(request, f"Se fijaron {n} clase(s): al volver a generar, este curso queda tal como está.")
@@ -390,18 +501,20 @@ def horarios(request):
         profe = request.user if not todos else get_object_or_404(User, pk=request.GET.get("profesor"))
         exigir(todos or profe == request.user)
         clases = HorarioClase.objects.filter(asignatura_curso__profesor=profe, curso__anio=anio).select_related(
-            "curso__nivel", "asignatura_curso__asignatura")
+            "curso__nivel", "asignatura_curso__asignatura", "asignatura_curso__espacio", "espacio")
         contexto.update({"profe": profe, "filas": grilla(bloques, clases, None), "horas": clases.count()})
     else:
         curso = next((c for c in cursos if str(c.pk) == request.GET.get("curso")), cursos[0] if cursos else None)
         if curso is not None:
-            clases = HorarioClase.objects.filter(curso=curso).select_related("asignatura_curso__asignatura",
-                                                                            "asignatura_curso__profesor")
+            clases = HorarioClase.objects.filter(curso=curso).select_related(
+                "asignatura_curso__asignatura", "asignatura_curso__profesor", "asignatura_curso__espacio", "espacio")
             cargas = list(AsignaturaCurso.objects.filter(curso=curso).select_related("asignatura", "profesor"))
             contexto.update({"curso": curso, "filas": grilla(bloques, clases, None), "cargas": cargas,
                              "horas": clases.count(), "horas_plan": sum(horas_de(a) for a in cargas)})
             if gestion:
                 contexto["ocupado_profes"] = ocupado_profes(curso, cargas)
+                contexto["espacios_llenos"] = espacios_llenos(curso)
+                contexto["espacios"] = list(EspacioEspecial.objects.filter(activo=True))
                 contexto["fijas"] = sum(1 for h in clases if h.fijo)
                 contexto["puede_deshacer"] = bool(request.session.get(CLAVE_DESHACER))
     if gestion and cursos:
@@ -409,6 +522,8 @@ def horarios(request):
         contexto["sobrecargados"], contexto["capacidad"] = sobrecargados(cursos, bloques)
         contexto["sin_horario"] = not HorarioClase.objects.filter(curso__in=cursos).exists()
         contexto["fijas_total"] = HorarioClase.objects.filter(curso__in=cursos, fijo=True).count()
+        contexto["topes"], contexto["ids_tope"] = topes(anio)
+        contexto["hay_espacios"] = EspacioEspecial.objects.exists()
     return render(request, "academico/horarios.html", contexto)
 
 
@@ -434,6 +549,55 @@ def jornada(request):
                                                       "establecimiento_nombre": Establecimiento.actual().nombre})
 
 
+class EspacioForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = EspacioEspecial
+        fields = ["nombre", "tipo", "capacidad", "activo"]
+
+
+@login_required
+def espacios(request):
+    """Salas y espacios especiales (laboratorio, gimnasio…) y qué asignaturas de cada curso los usan."""
+    exigir(puede(request.user, "horarios_editar") and not es_solo_lectura(request.user))
+    anio = anio_actual()
+    Espacios = modelformset_factory(EspacioEspecial, form=EspacioForm, extra=2, can_delete=True)
+    formset = Espacios(request.POST if request.POST.get("accion") == "espacios" else None,
+                       queryset=EspacioEspecial.objects.all())
+    cargas = list(AsignaturaCurso.objects.filter(curso__anio=anio).select_related("curso__nivel", "asignatura", "espacio")
+                  .order_by("asignatura__nombre", "curso__nivel__orden", "curso__letra"))
+    lista = list(EspacioEspecial.objects.filter(activo=True))
+    validos = {str(e.pk) for e in lista}
+    if request.method == "POST":
+        accion = request.POST.get("accion")
+        if accion == "espacios":
+            if formset.is_valid():
+                formset.save()
+                messages.success(request, "Espacios guardados.")
+                return redirect("horarios_espacios")
+        elif accion == "asignar":
+            cambios = 0
+            for ac in cargas:
+                valor = request.POST.get(f"esp_{ac.pk}", "")
+                nuevo = int(valor) if valor in validos else None
+                if nuevo != ac.espacio_id:
+                    AsignaturaCurso.objects.filter(pk=ac.pk).update(espacio=nuevo)
+                    cambios += 1
+            messages.success(request, f"Se actualizaron {cambios} asignatura(s). Vuelva a generar los horarios o revise "
+                                      "los avisos de topes para ajustar lo ya armado.")
+            return redirect("horarios_espacios")
+        elif accion == "por_asignatura":
+            valor = request.POST.get("espacio", "")
+            n = AsignaturaCurso.objects.filter(curso__anio=anio, asignatura_id=request.POST.get("asignatura")).update(
+                espacio=int(valor) if valor in validos else None)
+            messages.success(request, f"Espacio aplicado a {n} curso(s).")
+            return redirect("horarios_espacios")
+    asignaturas = {}
+    for ac in cargas:
+        asignaturas.setdefault(ac.asignatura, []).append(ac)
+    return render(request, "academico/horarios_espacios.html", {
+        "formset": formset, "asignaturas": list(asignaturas.items()), "espacios": lista, "anio": anio})
+
+
 @login_required
 def horarios_pdf(request):
     """Horario imprimible en hoja carta: un curso, un profesor(a), todos los cursos o todos los profesores."""
@@ -446,7 +610,8 @@ def horarios_pdf(request):
     bloques = list(BloqueHorario.objects.order_by("numero"))
     cursos = list(Curso.objects.filter(anio=anio).select_related("nivel", "profesor_jefe").order_by("nivel__orden", "letra"))
     paginas = []
-    relacionados = ("curso__nivel", "asignatura_curso__asignatura", "asignatura_curso__profesor")
+    relacionados = ("curso__nivel", "asignatura_curso__asignatura", "asignatura_curso__profesor",
+                    "asignatura_curso__espacio", "espacio")
 
     def pagina_curso(curso):
         clases = HorarioClase.objects.filter(curso=curso).select_related(*relacionados)

@@ -86,6 +86,7 @@ class Command(BaseCommand):
         self.demo_personal(escuela)
         for datos in LICEOS:
             self.demo_funcionarios_liceo(datos)
+        self.demo_espacios(anio)
         self.demo_horarios(anio)
         self.demo_administrativo(anio)
         self.demo_calendario()
@@ -796,6 +797,20 @@ class Command(BaseCommand):
                             entrada=time(8, rnd.randint(16, 40)) if tarde else time(7, rnd.randint(40, 59)),
                             salida=time(17, rnd.randint(0, 20)), minutos_atraso=rnd.randint(5, 25) if tarde else 0))
                 AsistenciaFuncionario.objects.bulk_create(registros, ignore_conflicts=True)
+
+    def demo_espacios(self, anio):
+        """Gimnasio y laboratorio de ciencias compartidos, con las asignaturas que los usan (solo si no hay espacios)."""
+        from academico.models import AsignaturaCurso, EspacioEspecial
+
+        for est in Establecimiento.objects.all():
+            with en_establecimiento(est):
+                if EspacioEspecial.objects.exists() or not Curso.objects.filter(anio=anio).exists():
+                    continue
+                gim = EspacioEspecial.objects.create(nombre="Gimnasio", tipo="GIM", capacidad=2)
+                lab = EspacioEspecial.objects.create(nombre="Laboratorio de ciencias", tipo="LAB", capacidad=1)
+                cargas = AsignaturaCurso.objects.filter(curso__anio=anio)
+                cargas.filter(asignatura__nombre__istartswith="Educación Física").update(espacio=gim)
+                cargas.filter(asignatura__nombre__in=["Biología", "Química", "Física"]).update(espacio=lab)
 
     def demo_horarios(self, anio):
         """Genera los horarios de cada establecimiento que aún no tiene ninguno."""

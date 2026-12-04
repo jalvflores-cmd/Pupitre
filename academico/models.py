@@ -504,6 +504,10 @@ class AsignaturaCurso(models.Model):
         related_name="asignaturas_curso", verbose_name="profesor(a)",
     )
     horas_semanales = models.DecimalField("horas semanales", max_digits=4, decimal_places=1, null=True, blank=True)
+    espacio = models.ForeignKey(
+        "EspacioEspecial", on_delete=models.SET_NULL, null=True, blank=True, related_name="asignaturas_curso",
+        verbose_name="sala o espacio especial",
+        help_text="Si la asignatura se hace en un espacio compartido (laboratorio, gimnasio…). Vacío = sala del curso.")
 
     class Meta:
         verbose_name = "asignatura del curso (carga académica)"
@@ -1618,6 +1622,38 @@ class BloqueHorario(DeEstablecimiento):
         return f"{self.numero}° ({self.inicio:%H:%M}–{self.fin:%H:%M})"
 
 
+class EspacioEspecial(DeEstablecimiento):
+    """Sala o espacio compartido por varios cursos (laboratorio, gimnasio, sala de computación, biblioteca, taller…).
+
+    Las asignaturas que lo usan quedan ligadas a él y el horario evita que más cursos que su capacidad lo ocupen a la vez.
+    """
+
+    class Tipo(models.TextChoices):
+        LABORATORIO = "LAB", "Laboratorio de ciencias"
+        GIMNASIO = "GIM", "Gimnasio o multicancha"
+        COMPUTACION = "COMP", "Sala de computación o enlaces"
+        BIBLIOTECA = "CRA", "Biblioteca o CRA"
+        MUSICA = "MUS", "Sala de música"
+        ARTES = "ART", "Sala de artes"
+        TALLER = "TALL", "Taller de especialidad (TP)"
+        OTRO = "OTRO", "Otro espacio"
+
+    nombre = models.CharField(max_length=80)
+    tipo = models.CharField(max_length=5, choices=Tipo.choices, default=Tipo.OTRO)
+    capacidad = models.PositiveSmallIntegerField(
+        "cursos a la vez", default=1,
+        help_text="Cuántos cursos pueden usarlo en el mismo bloque (ej.: un gimnasio grande, 2).")
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "sala o espacio especial"
+        verbose_name_plural = "salas y espacios especiales"
+        ordering = ["nombre"]
+
+    def __str__(self):
+        return self.nombre
+
+
 class HorarioClase(models.Model):
     """Una asignatura del curso en un día y bloque del horario semanal."""
     objects = PorEstablecimientoManager.por("curso__establecimiento")
@@ -1628,6 +1664,18 @@ class HorarioClase(models.Model):
     dia = models.PositiveSmallIntegerField(choices=DIAS_SEMANA)
     bloque = models.ForeignKey(BloqueHorario, on_delete=models.CASCADE, related_name="clases")
     fijo = models.BooleanField(default=False, help_text="Puesto a mano: el generador no lo mueve.")
+    espacio = models.ForeignKey(
+        EspacioEspecial, on_delete=models.SET_NULL, null=True, blank=True, related_name="clases",
+        verbose_name="sala o espacio especial",
+        help_text="Solo si este bloque usa un espacio distinto al de la asignatura (ej.: 2 de 4 horas en laboratorio).")
+    en_sala_del_curso = models.BooleanField(
+        default=False, help_text="Este bloque se hace en la sala del curso aunque la asignatura use un espacio especial.")
+
+    @property
+    def espacio_efectivo(self):
+        if self.en_sala_del_curso:
+            return None
+        return self.espacio or self.asignatura_curso.espacio
 
     class Meta:
         verbose_name = "clase del horario"
