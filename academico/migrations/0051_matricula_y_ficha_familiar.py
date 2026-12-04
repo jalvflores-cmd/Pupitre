@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("academico", "0049_seis_herramientas"),
+        ("academico", "0050_espacios_especiales"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
