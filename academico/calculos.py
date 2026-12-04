@@ -120,8 +120,12 @@ def resumen_curso(curso, asignaturas_curso=None, estudiantes=None):
     """
     if asignaturas_curso is None:
         asignaturas_curso = list(curso.asignaturas_curso.select_related("asignatura", "profesor"))
+    from .models import Matricula, estudiantes_del_curso
+
     if estudiantes is None:
-        estudiantes = list(curso.estudiantes.filter(activo=True))
+        estudiantes = list(estudiantes_del_curso(curso))
+    retirados = set(Matricula.todos.filter(curso=curso, estado=Matricula.Estado.RETIRADA)
+                    .values_list("estudiante_id", flat=True))
     evaluaciones = defaultdict(list)
     for ac in asignaturas_curso:
         evaluaciones[ac.id] = list(ac.evaluaciones.all())
@@ -153,7 +157,8 @@ def resumen_curso(curso, asignaturas_curso=None, estudiantes=None):
                 promedio_s2=promedio_simple([f.s2 for f in inciden]),
                 promedio_general=prom_general,
                 reprobadas=reprobadas,
-                situacion=situacion_final(prom_general, reprobadas, est.porcentaje_asistencia, est.activo),
+                situacion=situacion_final(prom_general, reprobadas, est.porcentaje_asistencia,
+                                          est.pk not in retirados and (est.activo or est.curso_id != curso.id)),
             )
         )
     return asignaturas_curso, evaluaciones, resumenes

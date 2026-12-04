@@ -20,13 +20,13 @@ from .forms import (
 )
 from .models import (
     Anotacion, Asignatura, AsignaturaCurso, Calificacion, Comentario, Curso, Establecimiento, Estudiante, Evaluacion,
-    Entrevista, Funcionario, RedApoyo, SolicitudCambio, anio_actual,
+    Entrevista, Familiar, Funcionario, Matricula, RedApoyo, SolicitudCambio, anio_actual, estudiantes_del_curso,
 )
 from .permisos import (requiere, puede, es_docente, 
     asignaturas_curso_visibles, cursos_visibles, es_gestion, estudiantes_visibles, exigir, puede_editar_notas,
     es_solo_lectura, gestiona_convivencia, puede_anotar, puede_editar_contacto, puede_eliminar_anotacion,
     puede_solicitar_cambio, puede_ver_funcionarios, ve_todo, puede_ver_asignatura_curso, puede_ver_curso, puede_ver_estudiante, puede_ver_informe_curso, solo_gestion,
-    puede_editar_entrevista, puede_registrar_entrevista, ve_datos_sensibles, usuarios_establecimiento, es_superadmin,
+    puede_editar_entrevista, puede_editar_familia, puede_registrar_entrevista, puede_ver_familia, ve_datos_sensibles, usuarios_establecimiento, es_superadmin,
 )
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -76,7 +76,7 @@ def cursos(request):
     except ValueError:
         anio = anio_actual()
     lista = (visibles.filter(anio=anio).select_related("nivel", "profesor_jefe")
-             .annotate(n_est=Count("estudiantes", filter=Q(estudiantes__activo=True), distinct=True))
+             .annotate(n_est=Count("matriculas", filter=Q(matriculas__estado="ACTIVA"), distinct=True))
              .order_by("nivel__orden", "nivel__nombre", "letra"))  # con annotate, Meta.ordering no se aplica
     por_nivel = defaultdict(list)
     for c in lista:
@@ -133,8 +133,8 @@ def libro_notas(request, pk):
     exigir(puede_ver_asignatura_curso(request.user, ac))
     editable = puede_editar_notas(request.user, ac)
     evaluaciones = list(ac.evaluaciones.all())
-    estudiantes = [e for e in ac.curso.estudiantes.filter(activo=True) if e.cursa(ac.asignatura)]
-    sin_religion = (ac.curso.estudiantes.filter(activo=True, religion="").count()
+    estudiantes = [e for e in estudiantes_del_curso(ac.curso) if e.cursa(ac.asignatura)]
+    sin_religion = (estudiantes_del_curso(ac.curso).filter(religion="").count()
                     if ac.asignatura.religion else 0)
 
     conceptos = usa_conceptos(ac.curso)
@@ -281,6 +281,10 @@ def estudiante_detalle(request, pk):
         "formatos_convivencia": FORMATOS_CONVIVENCIA,
         "form_anotacion": AnotacionForm(asignaturas=_asignaturas_para_anotar(request.user, est)),
         "pendientes": pendientes,
+        "familiares": list(est.familiares.all()) if puede_ver_familia(request.user, est) else None,
+        "edita_familia": puede_editar_familia(request.user, est),
+        "matriculas": [m for m in est.matriculas.select_related("curso__nivel").order_by("-curso__anio", "-pk")
+                       if m.curso_id != est.curso_id and puede_ver_informe_curso(request.user, m.curso)],
     })
 
 
@@ -508,6 +512,19 @@ def red_apoyo_form(request, est_pk=None, pk=None):
     })
 
 
+def _contactos_familia(est):
+    """Contactos de la ficha familiar, para tenerlos a la vista al citar o registrar una entrevista."""
+    partes = []
+    for f in est.familiares.all():
+        texto = f"{f.nombre} ({f.get_apoderado_display() or f.get_parentesco_display()})"
+        if f.telefono:
+            texto += f" {f.telefono}"
+        if not f.puede_retirar:
+            texto += " · no autorizado(a) a retirar"
+        partes.append(texto)
+    return (" Familia: " + "; ".join(partes) + ".") if partes else ""
+
+
 @login_required
 def entrevista_form(request, est_pk=None, pk=None):
     entrevista = get_object_or_404(Entrevista.objects.select_related("estudiante__curso"), pk=pk) if pk else None
@@ -520,6 +537,11 @@ def entrevista_form(request, est_pk=None, pk=None):
     if not entrevista:
         inicial = {"entrevistado": est.apoderado_nombre, "rut_entrevistado": est.apoderado_rut,
                    "parentesco": "Apoderado(a)" if est.apoderado_nombre else ""}
+        familiar = (est.familiares.filter(pk=request.GET["familiar"]).first()
+                    if (request.GET.get("familiar") or "").isdigit() else None)
+        if familiar:  # desde la ficha familiar
+            inicial.update({"entrevistado": familiar.nombre, "rut_entrevistado": familiar.rut,
+                            "parentesco": familiar.get_apoderado_display() or familiar.get_parentesco_display()})
         if (request.GET.get("anotacion") or "").isdigit():
             a = est.anotaciones.filter(pk=request.GET["anotacion"]).first()
             if a:
@@ -538,7 +560,8 @@ def entrevista_form(request, est_pk=None, pk=None):
         return redirect("estudiante_detalle", pk=est.pk)
     return render(request, "academico/form.html", {
         "form": form, "titulo": f"{'Editar' if entrevista else 'Registrar'} entrevista · {est}",
-        "ayuda": "Registro confidencial. Después de guardar, descargue el PDF para que los participantes lo firmen.",
+        "ayuda": "Registro confidencial. Después de guardar, descargue el PDF para que los participantes lo firmen."
+                 + _contactos_familia(est),
         "volver": ("estudiante_detalle", est.pk),
     })
 
@@ -669,10 +692,10 @@ def informe_notas_asignatura(request, pk):
 def _curso_y_estudiantes(request, pk):
     curso = get_object_or_404(Curso.objects.select_related("nivel", "profesor_jefe"), pk=pk)
     exigir(puede_ver_informe_curso(request.user, curso))
-    estudiantes_qs = curso.estudiantes.filter(activo=True)
+    estudiantes_qs = estudiantes_del_curso(curso)
     est_id = request.GET.get("estudiante", "")
     if est_id.isdigit():
-        estudiantes_qs = curso.estudiantes.filter(pk=est_id)
+        estudiantes_qs = Estudiante.objects.filter(matriculas__curso=curso, pk=est_id).distinct()
     return curso, list(estudiantes_qs), (estudiantes_qs[0] if est_id.isdigit() and estudiantes_qs else None)
 
 
