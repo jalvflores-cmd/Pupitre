@@ -91,7 +91,34 @@ class EstablecimientoMiddleware:
                         "texto": "Su cargo no tiene habilitada esta tarea. Consulte a la administración del establecimiento."},
                         status=403)
         token = tenencia.fijar(est)
+        token_usuario = tenencia._usuario.set(request.user if request.user.is_authenticated else None)
         try:
             return self.get_response(request)
         finally:
+            tenencia._usuario.reset(token_usuario)
             tenencia.restaurar(token)
+
+
+class LimiteSubidaMiddleware:
+    """Rechaza de entrada los envíos más grandes que PUPITRE_MAX_SUBIDA_MB (50 MB por defecto): un archivo enorme se
+    leería entero en memoria y podría botar el servidor."""
+
+    def __init__(self, get_response):
+        from django.conf import settings
+        self.get_response = get_response
+        self.maximo = settings.PUPITRE_MAX_SUBIDA_MB * 1024 * 1024
+
+    def __call__(self, request):
+        try:
+            largo = int(request.META.get("CONTENT_LENGTH") or 0)
+        except ValueError:
+            largo = 0
+        if largo > self.maximo:
+            from django.http import HttpResponse
+            mb = self.maximo // (1024 * 1024)
+            return HttpResponse(
+                f"<!doctype html><meta charset=utf-8><title>Archivo demasiado grande</title>"
+                f"<p style='font-family:sans-serif;margin:2rem'>El archivo supera el máximo de {mb} MB. "
+                f"Redúzcalo (por ejemplo, comprimiendo el PDF) e inténtelo de nuevo. <a href='javascript:history.back()'>Volver</a></p>",
+                status=413)
+        return self.get_response(request)
