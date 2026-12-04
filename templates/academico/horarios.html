@@ -8,6 +8,21 @@
   .h-sub { font-size: .75rem; color: var(--bs-secondary-color); }
   .h-recreo td { background: #f6f7f9; font-size: .72rem; color: var(--bs-secondary-color); padding: .1rem .5rem !important; }
   .h-celda select { font-size: .8rem; padding: .15rem 1.6rem .15rem .4rem; }
+  .h-chip { cursor: grab; border-radius: .4rem; padding: .2rem .3rem; background: var(--bs-primary-bg-subtle); border: 1px solid var(--bs-primary-border-subtle); text-align: left; position: relative; }
+  .h-chip.fija { border-left: 4px solid var(--bs-primary); }
+  .h-chip:active { cursor: grabbing; }
+  .h-chip .h-acciones { display: flex; gap: .15rem; justify-content: flex-end; margin-top: .1rem; }
+  .h-chip .h-acciones button { padding: 0 .3rem; font-size: .8rem; line-height: 1.4; }
+  .h-grip { color: var(--bs-secondary-color); font-size: .8rem; }
+  .h-arrastrando { opacity: .45; }
+  body.h-modo .h-celda[data-dia] { cursor: pointer; }
+  .h-celda.h-ok { background: #e7f6ec !important; outline: 2px dashed #2e9b57; outline-offset: -3px; }
+  .h-celda.h-cambio { background: #fff6dd !important; outline: 2px dashed #c99a06; outline-offset: -3px; }
+  .h-celda.h-tope { background: #fde8e8 !important; }
+  .h-celda.h-origen { outline: 3px solid var(--bs-primary); outline-offset: -3px; }
+  .h-celda.h-sobre { box-shadow: inset 0 0 0 3px #2e9b57; }
+  .h-leyenda span { display: inline-block; width: .9rem; height: .9rem; border-radius: .2rem; vertical-align: -2px; margin: 0 .2rem 0 .6rem; }
+  #h-aviso-mover { position: sticky; top: .5rem; z-index: 20; }
   @media print { .p-sidebar, .no-imprimir, .p-topbar { display: none !important; } main, .p-main { margin: 0 !important; padding: 0 !important; }
     .h-celda select { appearance: none; border: 0; padding: 0; } }
 </style>
@@ -38,25 +53,38 @@
 {% if gestion %}
 <div class="card p-3 mb-3 no-imprimir">
   <div class="d-flex flex-wrap align-items-center gap-2">
-    <form method="post" class="d-flex gap-2 align-items-center">{% csrf_token %}<input type="hidden" name="accion" value="generar">
+    <form method="post" class="d-flex gap-2 align-items-center" id="h-generar" data-fijas="{{ fijas_total|default:0 }}">{% csrf_token %}<input type="hidden" name="accion" value="generar"><input type="hidden" name="desde_cero" value="0">
       <select name="curso" class="form-select form-select-sm" style="width:auto" aria-label="Generar para">
         <option value="todos">Todos los cursos ({{ cursos|length }})</option>
         {% if curso %}<option value="{{ curso.pk }}">Solo {{ curso.nombre_corto }}</option>{% endif %}
       </select>
       <button class="btn btn-sm btn-primary"><i class="bi bi-magic"></i> Generar horario</button>
+      {% if fijas_total %}<div class="form-check form-check-inline small mb-0 ms-1"><input class="form-check-input" type="checkbox" id="h-desde-cero"><label class="form-check-label" for="h-desde-cero">Desde cero (descartar ajustes a mano)</label></div>{% endif %}
     </form>
     <a class="btn btn-sm btn-outline-secondary" href="{% url 'jornada' %}"><i class="bi bi-clock"></i> Jornada y bloques</a>
     {% if curso %}
-    <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="liberar"><input type="hidden" name="curso" value="{{ curso.pk }}"><button class="btn btn-sm btn-link">Liberar clases fijadas</button></form>
+    {% if puede_deshacer %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="deshacer"><button class="btn btn-sm btn-outline-warning"><i class="bi bi-arrow-counterclockwise"></i> Deshacer último movimiento</button></form>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="fijar_curso"><input type="hidden" name="curso" value="{{ curso.pk }}"><button class="btn btn-sm btn-outline-primary" title="Al volver a generar, este curso no cambia"><i class="bi bi-pin-angle"></i> Fijar todo este curso</button></form>
+    <form method="post" onsubmit="return confirm('Las clases de {{ curso.nombre_corto }} dejarán de estar fijas y el generador podrá moverlas la próxima vez. ¿Continuar?');">{% csrf_token %}<input type="hidden" name="accion" value="liberar"><input type="hidden" name="curso" value="{{ curso.pk }}"><button class="btn btn-sm btn-link">Liberar clases fijadas</button></form>
     <form method="post" onsubmit="return confirm('¿Vaciar el horario de {{ curso.nombre_corto }}?');">{% csrf_token %}<input type="hidden" name="accion" value="vaciar"><input type="hidden" name="curso" value="{{ curso.pk }}"><button class="btn btn-sm btn-link text-danger">Vaciar este curso</button></form>
     {% endif %}
   </div>
   <div class="small text-muted mt-2">El generador reparte las horas semanales de la carga académica de cada curso sin topes de profesores, de a dos bloques seguidos y en días distintos para una misma asignatura. Lo que cambie a mano en la grilla queda fijo <i class="bi bi-pin-angle-fill"></i> y el generador no lo mueve.</div>
+  {% if curso %}<div class="small mt-1"><b>Mover o intercambiar bloques:</b> arrastre una clase a otro día u hora (en escritorio) o toque <i class="bi bi-arrows-move"></i> y luego el bloque de destino (en tablet o celular). Si el destino tiene otra clase, se intercambian. Pupitre revisa que ningún profesor(a) quede en dos cursos a la vez.
+    <span class="h-leyenda text-muted"><span style="background:#e7f6ec;outline:1px dashed #2e9b57"></span>libre <span style="background:#fff6dd;outline:1px dashed #c99a06"></span>intercambio <span style="background:#fde8e8"></span>tope de profesor(a)</span></div>{% endif %}
 </div>
 {% if sin_horario %}<div class="alert alert-info small no-imprimir">Aún no hay horarios: revise la jornada (bloques) y presione «Generar horario».</div>{% endif %}
 {% endif %}
 
 {% if filas %}
+{% if gestion and curso and not profe %}
+<div id="h-aviso-mover" class="alert alert-primary py-2 small d-none no-imprimir d-flex align-items-center gap-2" role="status">
+  <i class="bi bi-arrows-move"></i><span>Elija el bloque de destino para <b id="h-aviso-asig"></b>.</span>
+  <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" id="h-cancelar">Cancelar</button></div>
+<form method="post" id="h-form-mover" class="d-none">{% csrf_token %}<input type="hidden" name="accion" value="mover"><input type="hidden" name="origen"><input type="hidden" name="dia"><input type="hidden" name="bloque"></form>
+<form method="post" id="h-form-fijar" class="d-none">{% csrf_token %}<input type="hidden" name="accion" value="fijar"><input type="hidden" name="clase"><input type="hidden" name="valor"></form>
+{{ ocupado_profes|json_script:"h-ocupado" }}
+{% endif %}
 <div class="card p-0 mb-4"><div class="table-responsive"><table class="table table-bordered h-tabla mb-0 text-center">
   <thead class="table-light"><tr><th style="width:7rem">Bloque</th>{% for d, n in dias %}<th>{{ n }}</th>{% endfor %}</tr></thead>
   <tbody>
@@ -64,17 +92,31 @@
     {% if fila.recreo %}<tr class="h-recreo"><td colspan="6">{{ fila.desde|time:"H:i" }}–{{ fila.bloque.inicio|time:"H:i" }} · recreo</td></tr>{% endif %}
     <tr><th class="small fw-normal text-muted">{{ fila.bloque.numero }}°<br>{{ fila.bloque.inicio|time:"H:i" }}–{{ fila.bloque.fin|time:"H:i" }}</th>
     {% for c in fila.celdas %}
-      <td class="h-celda{% if not c.existe %} bg-body-secondary{% endif %}">
+      <td class="h-celda{% if not c.existe %} bg-body-secondary{% endif %}"{% if gestion and curso and not profe and c.existe %} data-dia="{{ c.dia }}" data-bloque="{{ fila.bloque.pk }}"{% if c.h %} data-clase="{{ c.h.pk }}" data-profe="{{ c.h.asignatura_curso.profesor_id|default:'' }}" data-ac="{{ c.h.asignatura_curso_id }}"{% endif %}{% endif %}>
       {% if not c.existe %}
       {% elif profe %}
         {% if c.h %}<div class="h-asig">{{ c.h.asignatura_curso.asignatura.nombre }}</div><div class="h-sub">{{ c.h.curso.nombre_corto }}</div>{% endif %}
+      {% elif gestion and c.h %}
+        <div class="h-chip{% if c.h.fijo %} fija{% endif %}" draggable="true" data-clase="{{ c.h.pk }}" data-asig="{{ c.h.asignatura_curso.asignatura.nombre }}" title="Arrastre para mover o intercambiar">
+          <div class="h-asig"><i class="bi bi-grip-vertical h-grip"></i>{{ c.h.asignatura_curso.asignatura.nombre }}</div>
+          <div class="h-sub">{{ c.h.asignatura_curso.profesor.get_full_name|default:"Sin profesor(a)" }}</div>
+          <div class="h-acciones no-imprimir">
+            <button type="button" class="btn btn-link h-mover" title="Mover o intercambiar (toque y elija el destino)" aria-label="Mover {{ c.h.asignatura_curso.asignatura.nombre }}"><i class="bi bi-arrows-move"></i></button>
+            <button type="button" class="btn btn-link h-fijar" data-valor="{% if c.h.fijo %}0{% else %}1{% endif %}" title="{% if c.h.fijo %}Fijada a mano: el generador no la mueve. Toque para soltarla.{% else %}Fijar: el generador no la moverá{% endif %}" aria-label="{% if c.h.fijo %}Soltar{% else %}Fijar{% endif %}"><i class="bi {% if c.h.fijo %}bi-pin-angle-fill{% else %}bi-pin-angle{% endif %}"></i></button>
+            <button type="button" class="btn btn-link h-cambiar" title="Cambiar asignatura" aria-label="Cambiar asignatura"><i class="bi bi-pencil"></i></button>
+          </div>
+        </div>
+        <form method="post" class="d-none h-form-celda mt-1">{% csrf_token %}<input type="hidden" name="accion" value="celda"><input type="hidden" name="curso" value="{{ curso.pk }}"><input type="hidden" name="dia" value="{{ c.dia }}"><input type="hidden" name="bloque" value="{{ fila.bloque.pk }}">
+          <select name="ac" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Asignatura">
+            <option value="">— (dejar libre)</option>
+            {% for a in cargas %}<option value="{{ a.pk }}"{% if c.h.asignatura_curso_id == a.pk %} selected{% endif %}>{{ a.asignatura.nombre }}</option>{% endfor %}
+          </select></form>
       {% elif gestion %}
         <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="celda"><input type="hidden" name="curso" value="{{ curso.pk }}"><input type="hidden" name="dia" value="{{ c.dia }}"><input type="hidden" name="bloque" value="{{ fila.bloque.pk }}">
           <select name="ac" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Asignatura">
             <option value="">—</option>
-            {% for a in cargas %}<option value="{{ a.pk }}"{% if c.h and c.h.asignatura_curso_id == a.pk %} selected{% endif %}>{{ a.asignatura.nombre }}</option>{% endfor %}
+            {% for a in cargas %}<option value="{{ a.pk }}">{{ a.asignatura.nombre }}</option>{% endfor %}
           </select></form>
-        {% if c.h %}<div class="h-sub mt-1">{% if c.h.fijo %}<i class="bi bi-pin-angle-fill" title="Fijada a mano"></i> {% endif %}{{ c.h.asignatura_curso.profesor.get_full_name|default:"Sin profesor(a)" }}</div>{% endif %}
       {% elif c.h %}
         <div class="h-asig">{{ c.h.asignatura_curso.asignatura.nombre }}</div><div class="h-sub">{{ c.h.asignatura_curso.profesor.get_full_name }}</div>
       {% endif %}
@@ -103,4 +145,106 @@
   </div></div>{% elif not sin_horario %}<div class="col-xl-6"><div class="alert alert-success small mb-0"><i class="bi bi-check-circle"></i> Todas las horas de la carga académica están ubicadas.</div></div>{% endif %}
 </div>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if gestion and curso and not profe and filas %}
+<script>
+(function () {
+  const ocupado = JSON.parse(document.getElementById("h-ocupado").textContent || "{}");
+  const celdas = Array.from(document.querySelectorAll("td.h-celda[data-dia]"));
+  const aviso = document.getElementById("h-aviso-mover");
+  const formMover = document.getElementById("h-form-mover");
+  let origen = null;
+
+  const ocupa = (profe, dia, bloque) => !!profe && (ocupado[profe] || []).includes(dia + "-" + bloque);
+  function marcar(td) {
+    origen = td;
+    const p = td.dataset.profe;
+    celdas.forEach(c => {
+      c.classList.remove("h-ok", "h-cambio", "h-tope", "h-origen");
+      if (c === td) { c.classList.add("h-origen"); return; }
+      if (c.dataset.ac && c.dataset.ac === td.dataset.ac) return;  // misma asignatura: no hay nada que intercambiar
+      // ¿el profesor(a) de la clase que se mueve está libre en el destino? y, si hay intercambio, ¿el del destino está libre en el origen?
+      const tope = ocupa(p, c.dataset.dia, c.dataset.bloque) ||
+        (c.dataset.clase && ocupa(c.dataset.profe, td.dataset.dia, td.dataset.bloque));
+      c.classList.add(tope ? "h-tope" : (c.dataset.clase ? "h-cambio" : "h-ok"));
+    });
+  }
+  function limpiar() {
+    origen = null;
+    document.body.classList.remove("h-modo");
+    aviso.classList.add("d-none");
+    celdas.forEach(c => c.classList.remove("h-ok", "h-cambio", "h-tope", "h-origen", "h-sobre"));
+  }
+  function enviar(destino) {
+    if (!origen || destino === origen || (destino.dataset.ac && destino.dataset.ac === origen.dataset.ac)) { limpiar(); return; }
+    if (destino.classList.contains("h-tope") &&
+        !confirm("Ese bloque produce un tope de profesor(a). Pupitre lo revisará y no moverá la clase si hay tope. ¿Intentar igual?")) { return; }
+    formMover.origen.value = origen.dataset.clase;
+    formMover.dia.value = destino.dataset.dia;
+    formMover.bloque.value = destino.dataset.bloque;
+    formMover.submit();
+  }
+
+  // Escritorio: arrastrar y soltar
+  document.querySelectorAll(".h-chip[draggable]").forEach(chip => {
+    chip.addEventListener("dragstart", e => {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", chip.dataset.clase);
+      chip.classList.add("h-arrastrando");
+      marcar(chip.closest("td"));
+    });
+    chip.addEventListener("dragend", () => { chip.classList.remove("h-arrastrando"); if (!formMover.origen.value) limpiar(); });
+  });
+  celdas.forEach(td => {
+    td.addEventListener("dragover", e => { if (origen) { e.preventDefault(); td.classList.add("h-sobre"); } });
+    td.addEventListener("dragleave", () => td.classList.remove("h-sobre"));
+    td.addEventListener("drop", e => { e.preventDefault(); enviar(td); });
+    // Tablet/celular o teclado: tocar «mover» y luego el destino
+    td.addEventListener("click", e => {
+      if (!document.body.classList.contains("h-modo") || e.target.closest("select, .h-acciones")) return;
+      enviar(td);
+    });
+  });
+  document.querySelectorAll(".h-mover").forEach(b => b.addEventListener("click", e => {
+    e.stopPropagation();
+    const td = b.closest("td");
+    if (origen === td) { limpiar(); return; }
+    marcar(td);
+    document.body.classList.add("h-modo");
+    document.getElementById("h-aviso-asig").textContent = b.closest(".h-chip").dataset.asig;
+    aviso.classList.remove("d-none");
+  }));
+  document.getElementById("h-cancelar").addEventListener("click", limpiar);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") limpiar(); });
+
+  document.querySelectorAll(".h-fijar").forEach(b => b.addEventListener("click", () => {
+    const f = document.getElementById("h-form-fijar");
+    f.clase.value = b.closest(".h-chip").dataset.clase;
+    f.valor.value = b.dataset.valor;
+    f.submit();
+  }));
+  document.querySelectorAll(".h-cambiar").forEach(b => b.addEventListener("click", () => {
+    b.closest("td").querySelector(".h-form-celda").classList.toggle("d-none");
+  }));
+})();
+</script>
+{% endif %}
+<script>
+(function () {
+  const f = document.getElementById("h-generar");
+  if (!f) return;
+  f.addEventListener("submit", e => {
+    const fijas = parseInt(f.dataset.fijas || "0", 10);
+    const cero = document.getElementById("h-desde-cero");
+    if (cero && cero.checked) {
+      if (!confirm("Se descartarán los ajustes hechos a mano en los cursos elegidos y el horario se rearmará completo. ¿Continuar?")) { e.preventDefault(); return; }
+      f.desde_cero.value = "1";
+    } else if (fijas && !confirm("Hay " + fijas + " clases ajustadas a mano (fijas): se conservarán y el generador acomodará el resto alrededor de ellas. ¿Generar?")) {
+      e.preventDefault();
+    }
+  });
+})();
+</script>
 {% endblock %}

@@ -177,6 +177,125 @@ def sobrecargados(cursos, bloques):
     return [(p, h) for p, h in sorted(total.items(), key=lambda x: -x[1]) if h > capacidad], capacidad
 
 
+CLAVE_DESHACER = "horario_deshacer"
+
+
+def _de_la_sala(h):
+    """La clase h y, si el curso es combinado (multigrado), la misma clase en los otros niveles de la sala."""
+    if not h.curso.combinado_id:
+        return [h]
+    return list(HorarioClase.objects.filter(curso__combinado_id=h.curso.combinado_id, dia=h.dia, bloque_id=h.bloque_id)
+                .select_related("curso", "asignatura_curso__profesor", "asignatura_curso__asignatura"))
+
+
+def _celda_sala(curso, dia, bloque):
+    """Clases que ocupan la sala del curso en ese día y bloque (todos los niveles si es combinado)."""
+    filtro = Q(curso__combinado_id=curso.combinado_id) if curso.combinado_id else Q(curso=curso)
+    return list(HorarioClase.objects.filter(filtro, dia=dia, bloque=bloque)
+                .select_related("curso", "asignatura_curso__profesor", "asignatura_curso__asignatura"))
+
+
+def _tope(grupo, dia, bloque, ignorar, anio):
+    """Primera clase de otro curso que deja a un profesor(a) del grupo en dos salas a la vez (o None)."""
+    profes = {h.asignatura_curso.profesor_id for h in grupo if h.asignatura_curso.profesor_id}
+    if not profes:
+        return None
+    return (HorarioClase.objects.filter(asignatura_curso__profesor_id__in=profes, dia=dia, bloque=bloque,
+                                        curso__anio=anio)
+            .exclude(pk__in=ignorar).select_related("curso__nivel", "asignatura_curso__profesor").first())
+
+
+def mover(request, origen_id, dia, bloque_id):
+    """Mueve una clase a otro día y bloque del mismo curso. Si el destino ya tiene clase, las intercambia.
+
+    Valida que el bloque exista ese día, que ningún profesor(a) quede en dos cursos a la vez y que la sala tenga una
+    sola clase por bloque (en un curso combinado se mueven juntos todos los niveles). Lo movido queda fijo.
+    Devuelve (ok, mensaje).
+    """
+    h = get_object_or_404(HorarioClase.objects.select_related("curso", "bloque"), pk=origen_id)
+    bloque = get_object_or_404(BloqueHorario, pk=bloque_id)
+    try:
+        dia = int(dia)
+    except (TypeError, ValueError):
+        return False, "Día no válido."
+    if str(dia) not in bloque.dias or dia not in dict(DIAS_SEMANA):
+        return False, "Ese bloque no existe en ese día de la jornada."
+    if h.dia == dia and h.bloque_id == bloque.pk:
+        return False, "La clase ya está en ese bloque."
+    if str(h.dia) not in h.bloque.dias:
+        return False, "El bloque de origen no existe ese día."
+    moviendo = _de_la_sala(h)
+    destino = _celda_sala(h.curso, dia, bloque)
+    if any(x.asignatura_curso_id == h.asignatura_curso_id for x in destino):
+        return False, "En ese bloque ya está la misma asignatura: no hay nada que intercambiar."
+    ignorar = [x.pk for x in moviendo + destino]
+    anio = h.curso.anio
+    dias = dict(DIAS_SEMANA)
+
+    def nombre(x):
+        return x.asignatura_curso.profesor.get_full_name() or x.asignatura_curso.profesor.username
+
+    tope = _tope(moviendo, dia, bloque, ignorar, anio)
+    if tope:
+        return False, (f"No se movió: {nombre(tope)} ya tiene clase en {tope.curso.nombre_corto} el "
+                       f"{dias[dia].lower()} en el bloque {bloque.numero}°.")
+    if destino:
+        tope = _tope(destino, h.dia, h.bloque, ignorar, anio)
+        if tope:
+            return False, (f"No se intercambió: {nombre(tope)} ya tiene clase en {tope.curso.nombre_corto} el "
+                           f"{dias[h.dia].lower()} en el bloque {h.bloque.numero}°.")
+    previo = [(x.pk, x.dia, x.bloque_id, x.fijo) for x in moviendo + destino]
+    origen_dia, origen_bloque = h.dia, h.bloque_id
+    with transaction.atomic():
+        # se sacan primero las del destino para no chocar con la restricción curso-día-bloque
+        for n, x in enumerate(destino):  # día de paso, para no chocar con la restricción curso-día-bloque
+            HorarioClase.objects.filter(pk=x.pk).update(dia=100 + n)
+        HorarioClase.objects.filter(pk__in=[x.pk for x in moviendo]).update(dia=dia, bloque=bloque, fijo=True)
+        HorarioClase.objects.filter(pk__in=[x.pk for x in destino]).update(dia=origen_dia, bloque_id=origen_bloque,
+                                                                           fijo=True)
+    request.session[CLAVE_DESHACER] = previo
+    asig = h.asignatura_curso.asignatura.nombre
+    if destino:
+        return True, (f"Intercambiado: {asig} pasó al {dias[dia].lower()} {bloque.numero}° y "
+                      f"{destino[0].asignatura_curso.asignatura.nombre} al {dias[origen_dia].lower()} "
+                      f"{h.bloque.numero}°. Ambas quedan fijas.")
+    return True, f"{asig} pasó al {dias[dia].lower()} {bloque.numero}° y queda fija."
+
+
+def deshacer(request):
+    """Devuelve las clases del último movimiento a donde estaban."""
+    previo = request.session.pop(CLAVE_DESHACER, None)
+    if not previo:
+        return False, "No hay un movimiento para deshacer."
+    ids = [p[0] for p in previo]
+    if HorarioClase.objects.filter(pk__in=ids).count() != len(ids):
+        return False, "El horario cambió después del movimiento: no se pudo deshacer."
+    with transaction.atomic():
+        for n, pk in enumerate(ids):  # días de paso, para no chocar con la restricción curso-día-bloque
+            HorarioClase.objects.filter(pk=pk).update(dia=100 + n)
+        for pk, dia, bloque_id, fijo in previo:
+            clase = HorarioClase.objects.get(pk=pk)
+            if HorarioClase.objects.filter(curso_id=clase.curso_id, dia=dia, bloque_id=bloque_id).exists():
+                transaction.set_rollback(True)
+                return False, "El horario cambió después del movimiento: no se pudo deshacer."
+            HorarioClase.objects.filter(pk=pk).update(dia=dia, bloque_id=bloque_id, fijo=fijo)
+    return True, "Se deshizo el último movimiento."
+
+
+def ocupado_profes(curso, cargas):
+    """{profesor_id: ["día-bloque", ...]} con las horas en que cada profesor(a) del curso ya hace clase en otra sala.
+
+    Sirve para marcar en la grilla, al mover una clase, dónde puede caer sin topes.
+    """
+    profes = {a.profesor_id for a in cargas if a.profesor_id}
+    otra_sala = Q(curso__combinado_id=curso.combinado_id) if curso.combinado_id else Q(curso=curso)
+    ocupado = defaultdict(list)
+    for p, d, b in (HorarioClase.objects.filter(asignatura_curso__profesor_id__in=profes, curso__anio=curso.anio)
+                    .exclude(otra_sala).values_list("asignatura_curso__profesor_id", "dia", "bloque_id")):
+        ocupado[p].append(f"{d}-{b}")
+    return dict(ocupado)
+
+
 def grilla(bloques, clases, clave):
     """Filas por bloque con una celda por día. clave(h) -> texto de la celda."""
     celdas = {(h.dia, h.bloque_id): h for h in clases}
@@ -209,6 +328,18 @@ def horarios(request):
         if accion == "generar":
             alcance = cursos if request.POST.get("curso") == "todos" else \
                 [get_object_or_404(Curso, pk=request.POST.get("curso"))]
+            fijas = HorarioClase.objects.filter(curso__in=alcance, fijo=True)
+            if request.POST.get("desde_cero") == "1":
+                descartadas = fijas.count()
+                fijas.update(fijo=False)
+                if descartadas:
+                    messages.info(request, f"Se descartaron {descartadas} ajuste(s) hechos a mano, como se pidió.")
+            else:
+                conservadas = fijas.count()
+                if conservadas:
+                    messages.info(request, f"Se conservaron {conservadas} clase(s) ajustadas a mano "
+                                           "(fijas): el generador acomodó el resto alrededor de ellas.")
+            request.session.pop(CLAVE_DESHACER, None)
             sin = generar(alcance)
             faltan = sum(sin.values())
             if faltan:
@@ -231,6 +362,19 @@ def horarios(request):
                                             "a esa hora.")
                 else:
                     HorarioClase.objects.create(curso=curso, asignatura_curso=ac, dia=dia, bloque=bloque, fijo=True)
+        elif accion == "mover":
+            ok, texto = mover(request, request.POST.get("origen"), request.POST.get("dia"), request.POST.get("bloque"))
+            (messages.success if ok else messages.error)(request, texto)
+        elif accion == "deshacer":
+            ok, texto = deshacer(request)
+            (messages.info if ok else messages.warning)(request, texto)
+        elif accion == "fijar":
+            h = get_object_or_404(HorarioClase, pk=request.POST.get("clase"))
+            fijo = request.POST.get("valor") == "1"
+            HorarioClase.objects.filter(pk__in=[x.pk for x in _de_la_sala(h)]).update(fijo=fijo)
+        elif accion == "fijar_curso":
+            n = HorarioClase.objects.filter(curso_id=request.POST.get("curso"), fijo=False).update(fijo=True)
+            messages.success(request, f"Se fijaron {n} clase(s): al volver a generar, este curso queda tal como está.")
         elif accion == "liberar":
             HorarioClase.objects.filter(curso_id=request.POST.get("curso"), fijo=True).update(fijo=False)
             messages.info(request, "Las clases puestas a mano ya no están fijas: el generador podrá moverlas.")
@@ -256,10 +400,15 @@ def horarios(request):
             cargas = list(AsignaturaCurso.objects.filter(curso=curso).select_related("asignatura", "profesor"))
             contexto.update({"curso": curso, "filas": grilla(bloques, clases, None), "cargas": cargas,
                              "horas": clases.count(), "horas_plan": sum(horas_de(a) for a in cargas)})
+            if gestion:
+                contexto["ocupado_profes"] = ocupado_profes(curso, cargas)
+                contexto["fijas"] = sum(1 for h in clases if h.fijo)
+                contexto["puede_deshacer"] = bool(request.session.get(CLAVE_DESHACER))
     if gestion and cursos:
         contexto["pendientes"] = pendientes(cursos)
         contexto["sobrecargados"], contexto["capacidad"] = sobrecargados(cursos, bloques)
         contexto["sin_horario"] = not HorarioClase.objects.filter(curso__in=cursos).exists()
+        contexto["fijas_total"] = HorarioClase.objects.filter(curso__in=cursos, fijo=True).count()
     return render(request, "academico/horarios.html", contexto)
 
 

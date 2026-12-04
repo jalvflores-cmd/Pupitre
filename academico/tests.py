@@ -1272,6 +1272,82 @@ class HorariosTests(BaseDatos):
         self.assertEqual(self.client.post(reverse("horarios"), {"accion": "generar", "curso": "todos"}).status_code, 403)
 
 
+    def _preparar(self):
+        from .horarios import generar
+        from .models import BloqueHorario, HorarioClase
+        self.client.force_login(self.utp)
+        self.client.get(reverse("horarios"))
+        generar(Curso.objects.filter(pk__in=[self.curso.pk, self.otro_curso.pk]), semilla=1)
+        return BloqueHorario, HorarioClase
+
+    def test_mover_a_bloque_libre_e_intercambiar(self):
+        BloqueHorario, HorarioClase = self._preparar()
+        bloques = list(BloqueHorario.objects.order_by("numero"))
+        h = HorarioClase.objects.filter(curso=self.curso, asignatura_curso=self.len).first()
+        # un bloque libre del curso donde el profesor(a) de lenguaje no tenga clase
+        libre = next((d, b) for d in range(1, 6) for b in bloques
+                     if not HorarioClase.objects.filter(curso=self.curso, dia=d, bloque=b).exists()
+                     and not HorarioClase.objects.filter(asignatura_curso__profesor=self.len.profesor, dia=d, bloque=b).exists())
+        r = self.client.post(reverse("horarios"), {"accion": "mover", "origen": h.pk, "dia": libre[0],
+                                                   "bloque": libre[1].pk}, follow=True)
+        self.assertContains(r, "queda fija")
+        h.refresh_from_db()
+        self.assertEqual((h.dia, h.bloque_id, h.fijo), (libre[0], libre[1].pk, True))
+        # intercambio con una clase de matemática que no produzca topes
+        for m in HorarioClase.objects.filter(curso=self.curso, asignatura_curso=self.mat):
+            if not HorarioClase.objects.filter(asignatura_curso__profesor=self.profe_mat, dia=h.dia, bloque=h.bloque) \
+                    .exclude(curso=self.curso).exists():
+                break
+        origen_m = (m.dia, m.bloque_id)
+        r = self.client.post(reverse("horarios"), {"accion": "mover", "origen": h.pk, "dia": m.dia,
+                                                   "bloque": m.bloque_id}, follow=True)
+        self.assertContains(r, "Intercambiado")
+        h.refresh_from_db(); m.refresh_from_db()
+        self.assertEqual((h.dia, h.bloque_id), origen_m)
+        self.assertEqual((m.dia, m.bloque_id), libre[0:1] + (libre[1].pk,))
+        self.assertTrue(m.fijo)
+        # deshacer devuelve las dos clases
+        r = self.client.post(reverse("horarios"), {"accion": "deshacer"}, follow=True)
+        self.assertContains(r, "Se deshizo")
+        h.refresh_from_db(); m.refresh_from_db()
+        self.assertEqual((h.dia, h.bloque_id), (libre[0], libre[1].pk))
+        self.assertEqual((m.dia, m.bloque_id), origen_m)
+
+    def test_mover_rechaza_tope_de_profesor(self):
+        BloqueHorario, HorarioClase = self._preparar()
+        otra = HorarioClase.objects.filter(curso=self.otro_curso, asignatura_curso__profesor=self.profe_mat).first()
+        m = HorarioClase.objects.filter(curso=self.curso, asignatura_curso=self.mat).exclude(
+            dia=otra.dia, bloque=otra.bloque).first()
+        antes = (m.dia, m.bloque_id)
+        r = self.client.post(reverse("horarios"), {"accion": "mover", "origen": m.pk, "dia": otra.dia,
+                                                   "bloque": otra.bloque_id}, follow=True)
+        self.assertContains(r, "ya tiene clase en")
+        m.refresh_from_db()
+        self.assertEqual((m.dia, m.bloque_id), antes)
+
+    def test_regenerar_conserva_lo_movido_salvo_desde_cero(self):
+        BloqueHorario, HorarioClase = self._preparar()
+        bloques = list(BloqueHorario.objects.order_by("numero"))
+        h = HorarioClase.objects.filter(curso=self.curso, asignatura_curso=self.len).first()
+        libre = next((d, b) for d in range(1, 6) for b in bloques
+                     if not HorarioClase.objects.filter(curso=self.curso, dia=d, bloque=b).exists()
+                     and not HorarioClase.objects.filter(asignatura_curso__profesor=self.len.profesor, dia=d, bloque=b).exists())
+        self.client.post(reverse("horarios"), {"accion": "mover", "origen": h.pk, "dia": libre[0], "bloque": libre[1].pk})
+        r = self.client.post(reverse("horarios"), {"accion": "generar", "curso": "todos"}, follow=True)
+        self.assertContains(r, "Se conservaron 1 clase")
+        self.assertTrue(HorarioClase.objects.filter(pk=h.pk, dia=libre[0], bloque=libre[1], fijo=True).exists())
+        self.client.post(reverse("horarios"), {"accion": "generar", "curso": "todos", "desde_cero": "1"})
+        self.assertFalse(HorarioClase.objects.filter(fijo=True).exists())
+
+    def test_profesor_no_mueve_bloques(self):
+        BloqueHorario, HorarioClase = self._preparar()
+        h = HorarioClase.objects.filter(curso=self.curso).first()
+        self.client.force_login(self.profe_mat)
+        r = self.client.post(reverse("horarios"), {"accion": "mover", "origen": h.pk, "dia": 5,
+                                                   "bloque": BloqueHorario.objects.last().pk})
+        self.assertEqual(r.status_code, 403)
+
+
 class AsistenciaDiariaHoraTests(BaseDatos):
     def test_toma_la_clase_de_las_diez(self):
         import datetime
@@ -2861,6 +2937,29 @@ class EscuelaRuralMultigradoTests(TestCase):
                 celdas = [set(HorarioClase.objects.filter(curso=c).values_list("dia", "bloque", "asignatura_curso__asignatura"))
                           for c in comb_cursos]
                 self.assertTrue(all(x == celdas[0] for x in celdas))  # todos los niveles, mismo horario
+
+    def test_mover_bloque_en_sala_multigrado(self):
+        from .horarios import generar
+        from .models import BloqueHorario, CursoCombinado, HorarioClase
+        from .tenencia import en_establecimiento
+
+        with en_establecimiento(self.est):
+            generar(Curso.objects.all(), semilla=1)
+            h = HorarioClase.objects.filter(curso__combinado__isnull=False).select_related("curso").first()
+            niveles = list(CursoCombinado.objects.get(pk=h.curso.combinado_id).cursos.all())
+            libre = next((d, b) for d in range(1, 6) for b in BloqueHorario.objects.all()
+                         if str(d) in b.dias and not HorarioClase.objects.filter(curso=niveles[0], dia=d, bloque=b).exists()
+                         and not HorarioClase.objects.filter(asignatura_curso__profesor=h.asignatura_curso.profesor,
+                                                             dia=d, bloque=b).exists())
+        r = self.client.post(reverse("horarios"), {"accion": "mover", "origen": h.pk, "dia": libre[0],
+                                                   "bloque": libre[1].pk}, follow=True)
+        self.assertContains(r, "queda fija")
+        with en_establecimiento(self.est):
+            for c in niveles:  # todos los niveles de la sala se mueven juntos
+                self.assertTrue(HorarioClase.objects.filter(curso=c, dia=libre[0], bloque=libre[1], fijo=True,
+                                                            asignatura_curso__asignatura=h.asignatura_curso.asignatura).exists())
+            r = self.client.get(reverse("horarios") + f"?curso={niveles[0].pk}")
+            self.assertContains(r, 'draggable="true"')
 
     def test_paginas(self):
         for nombre in ("libro", "cursos", "horarios"):
