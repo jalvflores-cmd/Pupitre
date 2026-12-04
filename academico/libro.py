@@ -27,7 +27,7 @@ from . import curriculo, objetivo_clase, recursos3d
 from .forms import ClaseForm, ObjetivoForm, VisadoForm
 from .models import (
     GRADOS_CURRICULUM, AsignaturaCurso, Establecimiento, AsistenciaClase, Clase, Curso, Estudiante, Evaluacion, ObjetivoAprendizaje,
-    anio_actual,
+    anio_actual, estudiantes_del_curso,
 )
 from .permisos import (
     asignaturas_curso_visibles, es_gestion, es_solo_lectura, exigir, puede_editar_notas, puede_ver_asignatura_curso,
@@ -343,14 +343,19 @@ def clase_eliminar(request, pk):
     return redirect("leccionario", ac_pk=ac.pk)
 
 
+# El año lectivo escolar va de marzo a diciembre: la asistencia de estudiantes solo se muestra en esos meses.
+PRIMER_MES_LECTIVO, ULTIMO_MES_LECTIVO = 3, 12
+
+
 def _mes(request, curso):
+    """(año, mes) de la asistencia a mostrar: siempre un mes lectivo (marzo a diciembre) del año del curso."""
     hoy = timezone.localdate()
     try:
-        anio, mes = (int(x) for x in request.GET.get("mes", "").split("-"))
-        datetime.date(anio, mes, 1)
+        _, mes = (int(x) for x in request.GET.get("mes", "").split("-"))
+        datetime.date(curso.anio, mes, 1)
     except ValueError:
-        anio, mes = (hoy.year, hoy.month) if hoy.year == curso.anio else (curso.anio, 12)
-    return anio, mes
+        mes = hoy.month if hoy.year == curso.anio else (ULTIMO_MES_LECTIVO if hoy.year > curso.anio else PRIMER_MES_LECTIVO)
+    return curso.anio, min(max(mes, PRIMER_MES_LECTIVO), ULTIMO_MES_LECTIVO)
 
 
 def datos_mes(curso, anio, mes):
@@ -363,7 +368,7 @@ def datos_mes(curso, anio, mes):
                   .order_by("fecha", F("hora_inicio").asc(nulls_last=True), "id"))
     diario = asistencia_diaria(curso, desde, hasta)
     dias = sorted({f for _, f in diario})
-    estudiantes = list(curso.estudiantes.filter(activo=True))
+    estudiantes = list(estudiantes_del_curso(curso))
     filas = []
     for est in estudiantes:
         celdas = [diario.get((est.id, d), "") for d in dias]
@@ -382,11 +387,10 @@ def libro_curso(request, pk):
     exigir_epja(curso)
     anio, mes = _mes(request, curso)
     datos = datos_mes(curso, anio, mes)
-    previo = datetime.date(anio, mes, 1) - datetime.timedelta(days=1)
-    proximo = datetime.date(anio, mes, 28) + datetime.timedelta(days=4)
     return render(request, "academico/libro_curso.html", {
         "curso": curso, **datos, "mes_txt": f"{NOMBRES_MES[mes]} {anio}", "mes_param": f"{anio}-{mes:02d}",
-        "previo": f"{previo.year}-{previo.month:02d}", "proximo": f"{proximo.year}-{proximo.month:02d}",
+        "previo": f"{anio}-{mes - 1:02d}" if mes > PRIMER_MES_LECTIVO else "",
+        "proximo": f"{anio}-{mes + 1:02d}" if mes < ULTIMO_MES_LECTIVO else "",
         "sin_firma": sum(1 for c in datos["clases"] if not c.firmada and c.fecha <= timezone.localdate()),
     })
 

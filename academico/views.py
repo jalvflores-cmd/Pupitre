@@ -308,10 +308,16 @@ def estudiante_form(request, pk=None):
     form.fields["curso"].queryset = Curso.objects.select_related("nivel").filter(anio__gte=anio_actual() - 1)
     if request.method == "POST" and form.is_valid():
         est = form.save()
+        if not pk:
+            messages.success(request, f"{est} quedó matriculado(a). Ahora agregue a la familia: madre, padre, "
+                                      "apoderado(a) y contactos de emergencia.")
+            return redirect("familiar_crear", est_pk=est.pk)
         messages.success(request, f"Estudiante {est} guardado.")
         return redirect("estudiante_detalle", pk=est.pk)
     return render(request, "academico/form.html", {
-        "form": form, "titulo": "Editar estudiante" if pk else "Nuevo estudiante",
+        "form": form, "titulo": "Editar datos de matrícula" if pk else "Matricular estudiante",
+        "ayuda": None if pk else "Paso 1 de 2: datos del estudiante y su curso. Al guardar, sigue la ficha familiar "
+                                 "(padres, apoderados y contactos).",
         "volver": ("estudiante_detalle", pk) if pk else ("estudiantes", None),
     })
 

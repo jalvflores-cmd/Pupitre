@@ -5,7 +5,7 @@
   <h3>Estudiantes <span class="text-muted fs-6">({{ total }})</span></h3>
   <div class="d-flex gap-2">
     <a class="btn btn-outline-success btn-sm" href="?{{ request.GET.urlencode }}&exportar=excel"><i class="bi bi-file-excel"></i> Exportar</a>
-    {% if t.estudiantes_editar and not solo_lectura %}<a class="btn btn-primary btn-sm" href="{% url 'estudiante_crear' %}"><i class="bi bi-person-plus"></i> Nuevo estudiante</a>{% endif %}
+    {% if t.estudiantes_editar and not solo_lectura %}<a class="btn btn-primary btn-sm" href="{% url 'estudiante_crear' %}"><i class="bi bi-person-plus"></i> Matricular estudiante</a>{% endif %}
   </div>
 </div>
 <form class="row g-2 mb-3">

@@ -20,6 +20,7 @@
     {% endfor %}
     </div>
     <button class="btn btn-primary"><i class="bi bi-check-lg"></i> {{ boton|default:"Guardar" }}</button>
+    {% if boton_otro %}<button class="btn btn-outline-primary" name="otro" value="1"><i class="bi bi-plus-lg"></i> {{ boton_otro }}</button>{% endif %}
     {% if volver_url %}<a class="btn btn-link" href="{{ volver_url }}">Volver</a>{% elif volver.1 %}<a class="btn btn-link" href="{% url volver.0 volver.1 %}">Cancelar</a>{% else %}<a class="btn btn-link" href="{% url volver.0 %}">Cancelar</a>{% endif %}
   </form>
   {% if eliminar_red %}
