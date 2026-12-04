@@ -12,6 +12,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import content_disposition_header
 from django.db.models import Q as models_q
 from django.views.decorators.http import require_POST
 
@@ -609,10 +610,10 @@ def material_descargar(request, pk):
     m = get_object_or_404(MaterialApoyo, pk=pk)
     if m.archivo is None:
         r = HttpResponse(m.texto, content_type="text/plain; charset=utf-8")
-        r["Content-Disposition"] = f'attachment; filename="{m.archivo_nombre.rsplit(".", 1)[0]}.txt"'
+        r["Content-Disposition"] = content_disposition_header(True, f'{m.archivo_nombre.rsplit(".", 1)[0]}.txt')
         return r
     r = HttpResponse(bytes(m.archivo), content_type="application/octet-stream")
-    r["Content-Disposition"] = f'attachment; filename="{m.archivo_nombre}"'
+    r["Content-Disposition"] = content_disposition_header(True, m.archivo_nombre)
     return r
 
 

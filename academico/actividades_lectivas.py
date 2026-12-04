@@ -15,6 +15,7 @@ from django.db import transaction
 from django.db.models import Prefetch
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import content_disposition_header
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -364,7 +365,7 @@ def evidencia_descargar(request, pk):
     exigir(puede_ver(request.user))
     e = get_object_or_404(EvidenciaActividad, pk=pk)
     r = HttpResponse(bytes(e.archivo), content_type="application/octet-stream")
-    r["Content-Disposition"] = f'attachment; filename="{e.archivo_nombre}"'
+    r["Content-Disposition"] = content_disposition_header(True, e.archivo_nombre)
     return r
 
 
@@ -385,7 +386,7 @@ def resolucion_descargar(request, pk):
     anio = get_object_or_404(AnioLectivo, pk=pk)
     exigir(anio.archivo_resolucion is not None)
     r = HttpResponse(bytes(anio.archivo_resolucion), content_type="application/octet-stream")
-    r["Content-Disposition"] = f'attachment; filename="{anio.archivo_resolucion_nombre or "resolucion.pdf"}"'
+    r["Content-Disposition"] = content_disposition_header(True, anio.archivo_resolucion_nombre or "resolucion.pdf")
     return r
 
 

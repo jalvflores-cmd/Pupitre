@@ -11,6 +11,47 @@ from .models import (
 from .permisos import administra_establecimiento, es_superadmin, usuarios_establecimiento
 from .tenencia import establecimiento_actual
 
+ROLES_RESERVADOS = (Perfil.Rol.SUPERADMIN, Perfil.Rol.SOSTENEDOR, Perfil.Rol.ADMIN_SOSTENEDOR)
+ROLES_TECNICOS = (Perfil.Rol.ADMIN, Perfil.Rol.ADMIN_SOSTENEDOR)
+
+
+def _nivel(rol):
+    from .calendario import NIVEL_CARGO
+    return NIVEL_CARGO.get(rol, 1)
+
+
+def _rol(user):
+    perfil = getattr(user, "perfil", None)
+    return perfil.rol if perfil else None
+
+
+def _actor_tecnico(user):
+    """Superadministrador y administrador(a) de plataforma: gestionan todas las cuentas de su establecimiento."""
+    return es_superadmin(user) or user.is_superuser or _rol(user) in ROLES_TECNICOS
+
+
+def puede_editar_cuenta(actor, objetivo):
+    """En el panel, Dirección y UTP gestionan solo cuentas de cargos inferiores al suyo (nunca la propia ni las de
+    sus superiores): así nadie cambia la contraseña o el cargo de quien está por encima en la jerarquía."""
+    if es_superadmin(actor):
+        return True
+    if objetivo.pk == actor.pk or objetivo.is_superuser:
+        return False
+    perfil = getattr(objetivo, "perfil", None)
+    if perfil is not None and perfil.rol in ROLES_RESERVADOS:
+        return False
+    if _actor_tecnico(actor):
+        return True
+    return perfil is None or _nivel(perfil.rol) < _nivel(_rol(actor))
+
+
+def roles_asignables_panel(actor):
+    roles = [c for c in Perfil.Rol.choices if c[0] not in ROLES_RESERVADOS]
+    if not _actor_tecnico(actor):
+        tope = _nivel(_rol(actor))
+        roles = [c for c in roles if _nivel(c[0]) < tope]
+    return roles
+
 
 class SoloGestion:
     """Da acceso completo a Dirección, UTP y la administración de plataforma, sin configurar permisos de Django."""
@@ -57,9 +98,9 @@ class PerfilInline(SoloGestion, admin.StackedInline):
 
     def formfield_for_choice_field(self, db_field, request, **kwargs):
         if db_field.name == "rol" and not es_superadmin(request.user):
-            # Los cargos del nivel sostenedor se crean desde «Mis establecimientos» o el panel de la plataforma.
-            kwargs["choices"] = [c for c in Perfil.Rol.choices
-                                 if c[0] not in (Perfil.Rol.SUPERADMIN, Perfil.Rol.ADMIN_SOSTENEDOR)]
+            # Los cargos del nivel sostenedor se crean desde «Mis establecimientos» o el panel de la plataforma, y
+            # Dirección/UTP solo asignan cargos inferiores al suyo.
+            kwargs["choices"] = roles_asignables_panel(request.user)
         return super().formfield_for_choice_field(db_field, request, **kwargs)
 
 
@@ -93,6 +134,16 @@ class UsuarioAdmin(SoloGestion, UserAdmin):
 
     def get_inline_instances(self, request, obj=None):
         return super().get_inline_instances(request, obj) if obj else []
+
+    def has_change_permission(self, request, obj=None):
+        if obj is None:
+            return super().has_change_permission(request, obj)
+        return administra_establecimiento(request.user) and puede_editar_cuenta(request.user, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is None:
+            return super().has_delete_permission(request, obj)
+        return administra_establecimiento(request.user) and puede_editar_cuenta(request.user, obj)
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
