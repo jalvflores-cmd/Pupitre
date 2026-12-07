@@ -94,8 +94,9 @@ h += [Paragraph("1. Qué se necesita", H1),
           "Al terminar se abre el navegador con Pupitre y aparece un acceso directo <b>Pupitre</b> en el escritorio.",
       ]),
       caja("El instalador deja Pupitre configurado para <b>iniciarse solo cada vez que se enciende el equipo</b> "
-           "(aunque nadie inicie sesión), abre el puerto 8000 en el firewall de Windows para la red interna y evita "
-           "que el equipo se suspenda mientras está enchufado.", SUAVE, "Qué hace el instalador"),
+           "(aunque nadie inicie sesión), abre el puerto de Pupitre en el firewall de Windows para la red interna y evita "
+           "que el equipo se suspenda mientras está enchufado. Usa el puerto <b>8080</b> o, si otro programa lo ocupa, "
+           "uno libre (8081, 8082…): anote la dirección que muestra al terminar.", SUAVE, "Qué hace el instalador"),
       PageBreak()]
 
 h += [Paragraph("3. Primera configuración", H1),
@@ -132,13 +133,13 @@ h += [Paragraph("3. Primera configuración", H1),
 h += [Paragraph("4. Entrar desde los otros computadores", H1),
       p("En cualquier computador, tablet o celular <b>conectado a la red de la escuela</b>, abra el navegador "
         "(Chrome, Edge, Firefox) y escriba la dirección del servidor:"),
-      caja("<font face='Courier-Bold' size='13'>http://NOMBRE-DEL-SERVIDOR:8000</font><br/><br/>"
-           "El nombre del servidor aparece al final de la instalación. También se ve en el servidor en "
-           "<b>Configuración de Windows › Sistema › Acerca de › Nombre del dispositivo</b>."),
+      caja("<font face='Courier-Bold' size='13'>http://NOMBRE-DEL-SERVIDOR:8080</font><br/><br/>"
+           "El nombre del servidor y el puerto aparecen al final de la instalación. Si el instalador indicó otro "
+           "puerto (ej.: 8081), úselo en vez de 8080."),
       p("Si con el nombre no abre, use la <b>dirección IP</b> del servidor:"),
       pasos(["En el servidor, presione la tecla Windows, escriba <b>cmd</b> y presione Enter.",
              "Escriba <b>ipconfig</b> y presione Enter. Busque <b>Dirección IPv4</b> (ej.: 192.168.1.20).",
-             "En los otros computadores abra <b>http://192.168.1.20:8000</b> (con el número de su servidor)."]),
+             "En los otros computadores abra <b>http://192.168.1.20:8080</b> (con el número de su servidor)."]),
       caja("Para que la dirección IP no cambie, pida a quien administra el router o internet de la escuela que "
            "<b>reserve una IP fija</b> para el servidor. Luego guarde la dirección como favorito en cada computador.",
            AMARILLO, "Importante"),
@@ -181,9 +182,14 @@ h += [Paragraph("6. Restaurar un respaldo", H1),
       Paragraph("8. Problemas frecuentes", H1),
       tabla([["Problema", "Qué hacer"],
              ["No abre desde otros computadores",
-              "Revise que el servidor esté encendido y abra http://localhost:8000 en el propio servidor. Use la IP en "
-              "vez del nombre. Si hay antivirus con firewall propio, permita el puerto 8000. En Windows, marque la "
-              "red como <b>Privada</b>."],
+              "Revise que el servidor esté encendido y abra Pupitre en el propio servidor con el acceso directo del "
+              "escritorio. Use la IP en vez del nombre y el puerto que indica C:\\Pupitre\\datos\\puerto.txt. Si "
+              "hay antivirus con firewall propio, permita ese puerto. En Windows, marque la red como <b>Privada</b>."],
+             ["Se abre otra página en vez de Pupitre (por ejemplo «Servicio» o «Windows Communication Foundation»)",
+              "Otro programa del computador usa esa dirección. Abra Pupitre con el acceso directo del escritorio o con "
+              "<b>windows\\abrir_pupitre.bat</b>, que usan el puerto correcto. Si instaló una versión anterior de "
+              "Pupitre, extraiga la versión nueva sobre C:\\Pupitre y ejecute <b>instalar.bat</b> otra vez: "
+              "Pupitre buscará un puerto libre."],
              ["No abre ni en el servidor", "Ejecute <b>windows\\reiniciar_pupitre.bat</b>. Si sigue igual, reinicie el "
               "equipo. El detalle de errores queda en C:\\Pupitre\\datos\\servidor.log."],
              ["Un funcionario olvidó su contraseña", "Dirección o UTP: Configuración › Usuarios › elegir usuario › "
@@ -207,6 +213,7 @@ def pie(c, d):
     c.setFont("Helvetica", 8)
     c.setFillColor(colors.grey)
     c.drawString(2 * cm, 1 * cm, "Pupitre · Guía de instalación en el establecimiento")
+    c.drawCentredString(letter[0] / 2, 0.6 * cm, "Propiedad de Javier Álvarez Flores")
     c.drawRightString(letter[0] - 2 * cm, 1 * cm, f"Página {d.page}")
     c.restoreState()
 

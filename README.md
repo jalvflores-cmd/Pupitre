@@ -226,9 +226,15 @@ Para que una escuela use Pupitre en su propio computador, solo dentro de su red 
 siga la guía [docs/Guia_instalacion_Pupitre.pdf](docs/Guia_instalacion_Pupitre.pdf). En resumen:
 
 1. Extraer el proyecto en `C:\Pupitre` y ejecutar `windows\instalar.bat` (instala Python si falta, prepara todo,
-   deja Pupitre arrancando con el equipo y abre el puerto 8000 en la red interna).
+   deja Pupitre arrancando con el equipo y abre su puerto en la red interna).
 2. Completar el asistente de bienvenida (datos de la escuela y la primera cuenta de Dirección/UTP).
-3. Los demás computadores entran a `http://NOMBRE-DEL-EQUIPO:8000`.
+3. Los demás computadores entran a `http://NOMBRE-DEL-EQUIPO:8080`.
+
+Puerto: Pupitre usa el **8080**. Si otro programa del equipo ya lo ocupa (por ejemplo un servicio de Windows), elige
+el primero libre (8081, 8082, …), lo guarda en `datos\puerto.txt` y actualiza el acceso directo del escritorio y el
+firewall. El instalador muestra la dirección final, y `windows\abrir_pupitre.bat` abre Pupitre en el puerto correcto.
+Las instalaciones anteriores que ya funcionaban en el 8000 lo mantienen al actualizar. `PUPITRE_PUERTO` fuerza un
+puerto fijo.
 
 Respaldos: automáticos cada día en `C:\Pupitre\respaldos` (menú **Respaldos**), con copia opcional a un disco externo
 y a Google Drive para escritorio (sincronizando esa carpeta). Restaurar con `windows\restaurar.bat`;
