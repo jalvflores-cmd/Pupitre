@@ -60,26 +60,35 @@ echo  [4/6] Preparando la base de datos...
 
 echo  [5/6] Configurando el arranque automatico, la red y la energia...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%PUPITRE_DIR%\windows\tarea.ps1" -Bat "%PUPITRE_DIR%\windows\iniciar_pupitre.bat" || goto :error
+rem Detener una version anterior (si la hay) antes de revisar que puerto esta libre
+schtasks /end /tn "Pupitre" >nul 2>&1
+timeout /t 3 /nobreak >nul
+rem Elegir el puerto: 8080 o, si otro programa lo ocupa, el primero libre. Tambien abre ese puerto en el
+rem firewall y crea el acceso directo "Pupitre" en el escritorio con esa direccion.
+set "PUERTO="
+for /f "usebackq delims=" %%P in (`"%PY%" puerto_local.py`) do set "PUERTO=%%P"
+if not defined PUERTO goto :error
 netsh advfirewall firewall delete rule name="Pupitre" >nul 2>&1
-netsh advfirewall firewall add rule name="Pupitre" dir=in action=allow protocol=TCP localport=8000 profile=any >nul
+netsh advfirewall firewall add rule name="Pupitre" dir=in action=allow protocol=TCP localport=%PUERTO% profile=any >nul
 rem El servidor no debe suspenderse mientras esta enchufado
 powercfg /change standby-timeout-ac 0 >nul 2>&1
 powercfg /change hibernate-timeout-ac 0 >nul 2>&1
-rem Acceso directo en el escritorio
-(echo [InternetShortcut]& echo URL=http://localhost:8000/)> "%PUBLIC%\Desktop\Pupitre.url"
 
-echo  [6/6] Iniciando Pupitre...
-schtasks /end /tn "Pupitre" >nul 2>&1
+echo  [6/6] Iniciando Pupitre en el puerto %PUERTO%...
 schtasks /run /tn "Pupitre" >nul
-timeout /t 8 /nobreak >nul
-start "" http://localhost:8000/
+rem Esperar hasta 60 segundos a que Pupitre responda
+powershell -NoProfile -Command "for($i=0;$i -lt 60;$i++){try{$c=New-Object Net.Sockets.TcpClient;$c.Connect('127.0.0.1',%PUERTO%);$c.Close();exit 0}catch{Start-Sleep 1}};exit 1" >nul 2>&1
+rem Releer el puerto por si el servidor tuvo que cambiarlo al iniciar
+if exist "%PUPITRE_DIR%\datos\puerto.txt" set /p PUERTO=<"%PUPITRE_DIR%\datos\puerto.txt"
+start "" http://localhost:%PUERTO%/
 
 echo.
 echo  ==========================================================
 echo   Listo. Pupitre quedo instalado y arranca solo con el equipo.
 echo.
-echo   En ESTE computador:      http://localhost:8000
-echo   En los demas de la red:  http://%COMPUTERNAME%:8000
+echo   En ESTE computador:      http://localhost:%PUERTO%
+echo   En los demas de la red:  http://%COMPUTERNAME%:%PUERTO%
+echo   ^(Pupitre usa el puerto %PUERTO%; anote esta direccion^)
 echo   ^(si no abre, use la direccion IP de este equipo; ver guia^)
 echo.
 echo   Los respaldos se guardan en: %PUPITRE_DIR%\respaldos

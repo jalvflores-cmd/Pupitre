@@ -1,7 +1,8 @@
 """Servidor de Pupitre para la instalación local en un computador del establecimiento.
 
 - Aplica las actualizaciones pendientes de la base de datos.
-- Atiende a los computadores de la red interna en el puerto 8000 (o PUPITRE_PUERTO).
+- Atiende a los computadores de la red interna en el puerto 8080. Si otro programa lo ocupa, usa uno libre
+  (8081, 8082, …) y lo anota en datos/puerto.txt (ver puerto_local.py). PUPITRE_PUERTO fuerza un puerto fijo.
 - Hace un respaldo al iniciar y luego uno cada día, de forma automática.
 
 Se ejecuta con windows/iniciar_pupitre.bat (lo programa el instalador para que arranque con el equipo).
@@ -49,7 +50,12 @@ def respaldos_automaticos():
 
 
 def main():
-    puerto = int(os.environ.get("PUPITRE_PUERTO", "8000"))
+    import puerto_local
+
+    puerto = puerto_local.elegir_puerto(espera_guardado=20)
+    anterior = puerto_local.anotar_puerto(puerto)
+    if anterior and anterior != puerto:
+        log.warning("El puerto %s está ocupado por otro programa; Pupitre ahora usa el puerto %s.", anterior, puerto)
     call_command("migrate", interactive=False, verbosity=0)
     threading.Thread(target=respaldos_automaticos, daemon=True).start()
     from waitress import serve

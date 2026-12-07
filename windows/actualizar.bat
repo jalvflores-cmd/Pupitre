@@ -8,6 +8,8 @@ if errorlevel 1 (
 )
 call "%~dp0_comun.bat"
 cd /d "%PUPITRE_DIR%"
+rem Instalaciones anteriores usaban siempre el puerto 8000: se mantiene para no cambiar la direccion
+if not exist "%PUPITRE_DIR%\datos\puerto.txt" if exist "%PUPITRE_DIR%\datos\pupitre.sqlite3" (echo 8000)> "%PUPITRE_DIR%\datos\puerto.txt"
 echo  Deteniendo Pupitre y guardando un respaldo antes de actualizar...
 schtasks /end /tn "Pupitre" >nul 2>&1
 timeout /t 3 /nobreak >nul
