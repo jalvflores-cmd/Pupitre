@@ -10,6 +10,7 @@
 
 Propiedad de Javier Álvarez Flores.
 """
+import datetime
 import logging
 import os
 import re
@@ -49,8 +50,68 @@ def limpiar(texto):
     return _CORREO.sub("[correo omitido]", _RUT.sub("[RUT omitido]", texto or ""))
 
 
+# Otros nombres que se aceptan por si la variable se escribió distinto en Render.
+ALIAS = {CLAUDE: ("ANTHROPIC_API_KEY", "CLAUDE_API_KEY", "ANTHROPIC_KEY"),
+         GEMINI: ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_KEY", "GOOGLE_AI_API_KEY")}
+INICIO_SERVIDOR = datetime.datetime.now(datetime.timezone.utc)
+
+
+def _normalizar(nombre):
+    return re.sub(r"[\s\-.]+", "_", (nombre or "").strip()).upper()
+
+
+def _limpiar_valor(valor):
+    return (valor or "").strip().strip("\"'").strip()
+
+
+def variable_de(proveedor):
+    """Nombre real de la variable de entorno que tiene la clave (tolera mayúsculas, espacios y guiones), o ""."""
+    aceptados = ALIAS[proveedor]
+    for nombre in aceptados:
+        if _limpiar_valor(os.environ.get(nombre)):
+            return nombre
+    for nombre, valor in os.environ.items():
+        if _normalizar(nombre) in aceptados and _limpiar_valor(valor):
+            return nombre
+    return ""
+
+
+def clave(proveedor):
+    nombre = variable_de(proveedor)
+    return _limpiar_valor(os.environ.get(nombre)) if nombre else ""
+
+
 def tiene_clave(proveedor):
-    return bool(os.environ.get(VARIABLES[proveedor], "").strip())
+    return bool(clave(proveedor))
+
+
+def _parece_de(valor):
+    if valor.startswith("sk-ant-"):
+        return CLAUDE
+    if valor.startswith("AIza"):
+        return GEMINI
+    return None
+
+
+def diagnostico():
+    """Ayuda a encontrar por qué falta una clave. Solo nombres de variables y avisos: nunca los valores."""
+    patron = re.compile(r"GEMINI|GOOGLE.*KEY|ANTHROPIC.*KEY|CLAUDE.*KEY|API_?KEY")
+    variables = sorted(n for n in os.environ if patron.search(_normalizar(n)) and not n.startswith("CLAUDE_CODE"))
+    avisos = []
+    for n in variables:
+        valor = _limpiar_valor(os.environ.get(n))
+        normal = _normalizar(n)
+        if not valor:
+            avisos.append(f"La variable «{n}» existe pero está vacía.")
+            continue
+        propio = next((p for p, nombres in ALIAS.items() if normal in nombres), None)
+        parece = _parece_de(valor)
+        if propio and parece and parece != propio:
+            avisos.append(f"La variable «{n}» es de {NOMBRES[propio]}, pero la clave pegada parece de {NOMBRES[parece]}.")
+        elif not propio and parece:
+            avisos.append(f"La variable «{n}» parece tener una clave de {NOMBRES[parece]}, pero su nombre debe ser "
+                          f"«{VARIABLES[parece]}».")
+    return {"variables": variables, "avisos": avisos, "inicio": INICIO_SERVIDOR}
 
 
 def configuracion():
@@ -100,7 +161,8 @@ def consultar(sistema, contenido, error_rechazo="La IA no pudo responder.", max_
     if not proveedor:
         return "", "La inteligencia artificial no está configurada en esta plataforma."
     if not tiene_clave(proveedor):
-        return "", f"Falta la clave {VARIABLES[proveedor]} en el servidor."
+        return "", (f"El servidor no tiene la clave {VARIABLES[proveedor]}. Revise en Render que esté en este mismo "
+                    "servicio, con ese nombre exacto, y que después de guardarla se haya hecho «Deploy».")
     contenido = limpiar(contenido)
     modelo = modelo_de(proveedor, config)
     if proveedor == CLAUDE:
@@ -113,7 +175,7 @@ def _claude(modelo, sistema, contenido, error_rechazo, max_tokens):
         import anthropic
     except ImportError:
         return "", "Falta instalar la librería «anthropic» en el servidor."
-    client = anthropic.Anthropic(api_key=os.environ[VARIABLES[CLAUDE]].strip(), timeout=float(TIEMPO_MAXIMO))
+    client = anthropic.Anthropic(api_key=clave(CLAUDE), timeout=float(TIEMPO_MAXIMO))
     extra = {}
     if modelo.startswith(_CLAUDE_CON_RESPALDO):
         # Si el modelo declina una solicitud legítima, el servidor de Anthropic la reintenta con otro modelo.
@@ -146,7 +208,7 @@ def _gemini(modelo, sistema, contenido, error_rechazo, max_tokens):
         from google.genai import errors, types
     except ImportError:
         return "", "Falta instalar la librería «google-genai» en el servidor."
-    client = genai.Client(api_key=os.environ[VARIABLES[GEMINI]].strip(),
+    client = genai.Client(api_key=clave(GEMINI),
                           http_options=types.HttpOptions(timeout=TIEMPO_MAXIMO * 1000))
     try:
         respuesta = client.models.generate_content(

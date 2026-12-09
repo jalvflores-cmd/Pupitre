@@ -22,8 +22,8 @@
         <tbody>
         {% for c in claves %}
           <tr><td>{{ c.nombre }}</td><td><code>{{ c.variable }}</code></td>
-            <td>{% if c.puesta %}<span class="badge bg-success">Puesta</span>{% else %}<span class="badge bg-secondary">Falta</span>{% endif %}</td>
-            <td class="text-end">{% if c.puesta %}<form method="post" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" name="probar" value="{{ c.codigo }}"><i class="bi bi-plug"></i> Probar conexión</button></form>{% endif %}</td></tr>
+            <td>{% if c.puesta %}<span class="badge bg-success">Puesta</span>{% if c.encontrada != c.variable %}<div class="form-text">leída de «{{ c.encontrada }}»</div>{% endif %}{% else %}<a href="#como-poner" class="badge bg-secondary text-decoration-none" title="Ver cómo ponerla">Falta <i class="bi bi-question-circle"></i></a>{% endif %}</td>
+            <td class="text-end"><form method="post" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" name="probar" value="{{ c.codigo }}"><i class="bi bi-plug"></i> Probar conexión</button></form></td></tr>
         {% endfor %}
         </tbody>
       </table>
@@ -34,6 +34,17 @@
         </div>
       {% endif %}
     </div>
+
+    {% if not activo and config.proveedor != "apagado" %}
+    <div class="card p-3 p-lg-4 mb-3 border-warning">
+      <h6><i class="bi bi-search"></i> ¿Por qué aparece «Falta»?</h6>
+      <p class="small mb-2">Este servidor arrancó el <b>{{ diagnostico.inicio|date:"d/m/Y" }} a las {{ diagnostico.inicio|time:"H:i" }}</b>. Si puso la clave en Render después de esa hora, el sitio todavía no la está usando: falta un «Deploy».</p>
+      {% if diagnostico.avisos %}<ul class="small text-danger mb-2">{% for a in diagnostico.avisos %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}
+      <p class="small mb-1">Variables parecidas que este servidor sí ve (solo el nombre, nunca el valor):
+        {% for v in diagnostico.variables %}<code>{{ v }}</code>{% if not forloop.last %}, {% endif %}{% empty %}<b>ninguna</b>, o sea, la clave no llegó a este servicio.{% endfor %}</p>
+      <p class="small text-muted mb-0">Revise los pasos de «Cómo obtener y poner una clave», en especial el último.</p>
+    </div>
+    {% endif %}
 
     <form method="post" class="card p-3 p-lg-4 mb-3">{% csrf_token %}
       <h6 class="mb-3">Servicio y modelo</h6>
@@ -55,7 +66,7 @@
   </div>
 
   <div class="col-xl-5">
-    <div class="card p-3 mb-3">
+    <div class="card p-3 mb-3" id="como-poner">
       <h6><i class="bi bi-key"></i> Cómo obtener y poner una clave</h6>
       <p class="small fw-semibold mb-1">Gemini (Google) · tiene nivel gratuito</p>
       <ol class="small ps-3">
@@ -70,9 +81,10 @@
       </ol>
       <p class="small fw-semibold mb-1">En Render</p>
       <ol class="small ps-3 mb-1">
-        <li>Abra el servicio (<code>pupitre</code> o <code>pupitre-produccion</code>) › «Environment».</li>
-        <li>Agregue <code>GEMINI_API_KEY</code> o <code>ANTHROPIC_API_KEY</code> con la clave copiada y guarde. El sitio se reinicia solo.</li>
-        <li>Vuelva a esta página y presione «Probar conexión».</li>
+        <li>En dashboard.render.com abra el <b>servicio web</b> de este sitio (el de la dirección que ve arriba, no la base de datos ni un «Environment Group») y entre a «Environment».</li>
+        <li>Presione «Add Environment Variable». En <b>Key</b> escriba exactamente <code>GEMINI_API_KEY</code> (o <code>ANTHROPIC_API_KEY</code>), y en <b>Value</b> pegue solo la clave, sin comillas ni espacios.</li>
+        <li>Guarde con <b>«Save and deploy»</b>. Si eligió «Save only», la clave queda guardada pero el sitio no la ve: vaya a «Manual Deploy» › «Deploy latest commit».</li>
+        <li>Espere a que el deploy diga «Live» (unos minutos), recargue esta página y presione «Probar conexión».</li>
       </ol>
       <p class="small text-muted mb-0">Nunca pegue una clave en el código, en el repositorio ni en un correo.</p>
     </div>
