@@ -1,4 +1,4 @@
-"""Panel del superadministrador: establecimientos de la plataforma, sus módulos y los manuales de uso."""
+"""Panel del superadministrador: establecimientos de la plataforma, sus módulos, la inteligencia artificial y los manuales."""
 from functools import wraps
 
 from django import forms
@@ -15,7 +15,8 @@ from django.views.decorators.http import require_POST
 
 from .forms import BootstrapMixin
 from .herramientas import HERRAMIENTAS
-from .models import MODULOS, MODULOS_DISPONIBLES, ROLES_CON_PERMISOS, Curso, Establecimiento, Estudiante, Perfil, Sostenedor
+from .models import (MODULOS, MODULOS_DISPONIBLES, ROLES_CON_PERMISOS, ConfiguracionIA, Curso, Establecimiento, Estudiante,
+                     Perfil, Sostenedor)
 from .permisos import es_superadmin
 from .tenencia import en_establecimiento
 
@@ -260,3 +261,62 @@ def manual_pdf(request, clave):
     return FileResponse(open(MANUALES_DIR / f"{clave}.pdf", "rb"), content_type="application/pdf",
                         as_attachment=bool(request.GET.get("descargar")),
                         filename=f"Manual Pupitre - {_MANUALES_POR_CLAVE[clave].replace('/', '-')}.pdf")
+
+
+class ConfiguracionIAForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = ConfiguracionIA
+        fields = ["proveedor", "modelo_claude", "modelo_gemini"]
+        widgets = {"modelo_claude": forms.TextInput(attrs={"list": "modelos-claude"}),
+                   "modelo_gemini": forms.TextInput(attrs={"list": "modelos-gemini"})}
+        help_texts = {"modelo_claude": "Elija de la lista o escriba el nombre exacto de otro modelo de Anthropic.",
+                      "modelo_gemini": "Elija de la lista o escriba el nombre exacto de otro modelo de Google."}
+
+    def clean_modelo_claude(self):
+        return _limpiar_modelo(self.cleaned_data["modelo_claude"])
+
+    def clean_modelo_gemini(self):
+        return _limpiar_modelo(self.cleaned_data["modelo_gemini"])
+
+
+def _limpiar_modelo(valor):
+    import re
+    valor = (valor or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._\-/@]{3,80}", valor):
+        raise forms.ValidationError("Escriba solo el identificador del modelo, sin espacios (por ejemplo, claude-opus-5-5).")
+    return valor
+
+
+@solo_superadmin
+def inteligencia_artificial(request):
+    """El superadministrador elige el servicio de IA (Claude o Gemini) y el modelo de toda la plataforma.
+    Las claves se leen de variables de entorno del servidor: aquí solo se muestra si están puestas, nunca su valor."""
+    from . import ia
+    config = ConfiguracionIA.actual()
+    prueba = None
+    if request.method == "POST" and request.POST.get("probar") in (ia.CLAUDE, ia.GEMINI):
+        proveedor = request.POST["probar"]
+        texto, error = ia.probar(proveedor)
+        prueba = {"proveedor": ia.NOMBRES[proveedor], "modelo": ia.modelo_de(proveedor, config), "texto": texto,
+                  "error": error}
+        form = ConfiguracionIAForm(instance=config)
+    elif request.method == "POST":
+        form = ConfiguracionIAForm(request.POST, instance=config)
+        if form.is_valid():
+            config = form.save(commit=False)
+            config.actualizado_por = request.user
+            config.save()
+            messages.success(request, "Configuración de inteligencia artificial guardada.")
+            return redirect("plataforma_ia")
+    else:
+        form = ConfiguracionIAForm(instance=config)
+    activo = ia.proveedor_activo(config)
+    return render(request, "academico/plataforma_ia.html", {
+        "form": form, "config": config, "prueba": prueba, "produccion": settings.PRODUCCION,
+        "activo": activo, "activo_nombre": ia.NOMBRES.get(activo, ""), "modelo_activo": ia.modelo_de(activo, config) if activo else "",
+        "claves": [{"codigo": p, "nombre": ia.NOMBRES[p], "variable": ia.VARIABLES[p], "puesta": ia.tiene_clave(p)}
+                   for p in (ia.CLAUDE, ia.GEMINI)],
+        "modelos_claude": ia.MODELOS_CLAUDE, "modelos_gemini": ia.MODELOS_GEMINI,
+        "con_ia": Establecimiento.objects.filter(asistente_ia=True).order_by("nombre"),
+        "sin_ia": Establecimiento.objects.filter(asistente_ia=False, activo=True).order_by("nombre"),
+    })

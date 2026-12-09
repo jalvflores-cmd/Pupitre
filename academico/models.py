@@ -123,9 +123,9 @@ class Establecimiento(models.Model):
         help_text="La asistencia del día se toma de la clase que está en curso a esta hora (o la más cercana).")
     asistente_ia = models.BooleanField(
         "sugerencias con inteligencia artificial", default=False,
-        help_text="El asistente puede pedir a Claude (IA de Anthropic) sugerencias a partir de los avisos del día. "
-                  "Solo se envían conteos y títulos de avisos, nunca nombres ni RUT de estudiantes. Requiere que la "
-                  "plataforma tenga configurada la clave ANTHROPIC_API_KEY.")
+        help_text="El asistente puede pedir a la IA de la plataforma (Claude o Gemini) sugerencias a partir de los "
+                  "avisos del día y propuestas de clase. Solo se envían conteos, títulos de avisos y OA, nunca nombres "
+                  "ni RUT de estudiantes. Requiere que el superadministrador haya configurado la IA.")
     logo = models.BinaryField("logo institucional", null=True, blank=True, editable=False)
     color_principal = models.CharField(
         "color institucional", max_length=7, blank=True,
@@ -2463,6 +2463,35 @@ class EvidenciaActividad(models.Model):
 
     def __str__(self):
         return self.archivo_nombre
+
+
+class ConfiguracionIA(models.Model):
+    """Elección del superadministrador: qué servicio de IA y qué modelo usa toda la plataforma (fila única).
+    Las claves no se guardan aquí: van en las variables de entorno ANTHROPIC_API_KEY y GEMINI_API_KEY."""
+
+    class Proveedor(models.TextChoices):
+        AUTOMATICO = "auto", "Automático (recomendado)"
+        CLAUDE = "claude", "Claude (Anthropic)"
+        GEMINI = "gemini", "Gemini (Google)"
+        APAGADO = "apagado", "Apagada en toda la plataforma"
+
+    proveedor = models.CharField("servicio de IA", max_length=10, choices=Proveedor.choices, default=Proveedor.AUTOMATICO)
+    modelo_claude = models.CharField("modelo de Claude", max_length=80, default="claude-opus-5-5")
+    modelo_gemini = models.CharField("modelo de Gemini", max_length=80, default="gemini-3.8-flash")
+    actualizado = models.DateTimeField(auto_now=True)
+    actualizado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                        editable=False, related_name="+")
+
+    class Meta:
+        verbose_name = "configuración de inteligencia artificial"
+        verbose_name_plural = "configuración de inteligencia artificial"
+
+    def __str__(self):
+        return self.get_proveedor_display()
+
+    @classmethod
+    def actual(cls):
+        return cls.objects.get_or_create(pk=1)[0]
 
 
 from .modelos_privacidad import (  # noqa: E402,F401  (modelos de protección de datos)

@@ -34,6 +34,7 @@ urlpatterns = [
     path("plataforma/<int:pk>/entrar/", plataforma.entrar, name="plataforma_entrar"),
     path("plataforma/salir/", plataforma.salir, name="plataforma_salir"),
     path("plataforma/manuales/", plataforma.manuales, name="manuales"),
+    path("plataforma/ia/", plataforma.inteligencia_artificial, name="plataforma_ia"),
     path("plataforma/manuales/<slug:clave>.pdf", plataforma.manual_pdf, name="manual_pdf"),
     path("plataforma/sostenedores/nuevo/", plataforma.sostenedor_form, name="sostenedor_nuevo"),
     path("plataforma/sostenedores/<int:pk>/", plataforma.sostenedor_form, name="sostenedor_editar"),

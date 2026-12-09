@@ -29,6 +29,10 @@ services:
         sync: false
       - key: DOMINIOS             # su dominio propio, p. ej. pupitre.cl,www.pupitre.cl (puede dejarse vacío al inicio)
         sync: false
+      - key: ANTHROPIC_API_KEY    # opcional: clave de Claude (console.anthropic.com) para la IA; nunca en el código
+        sync: false
+      - key: GEMINI_API_KEY       # opcional: clave de Gemini CON facturación activada (el nivel gratuito puede usar los datos)
+        sync: false
       - key: WEB_CONCURRENCY
         value: "2"
 

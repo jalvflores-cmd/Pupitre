@@ -229,7 +229,13 @@ def clase_form(request, ac_pk=None, pk=None):
         "grado_txt": dict(GRADOS_CURRICULUM).get(curriculo.grado_de_curso(ac.curso), ""),
         "titulo": f"{'Editar' if pk else 'Planificar'} clase – {ac.asignatura} · {ac.curso.nombre_corto}",
         "rubrica": objetivo_clase.contexto_rubrica(),
+        "ia_disponible": _ia_en(request, ac),
     })
+
+
+def _ia_en(request, ac):
+    from .asistente import ia_disponible
+    return ia_disponible(getattr(request, "establecimiento", None) or ac.curso.establecimiento)
 
 
 @login_required
@@ -452,10 +458,49 @@ def asistente_clase(request, ac_pk):
     propuesta = curriculo.proponer_clase(texto, curriculo.clave_asignatura(ac.asignatura.nombre, ac.asignatura.tipo), bloques)
     propuesta["objetivo"] = texto
     propuesta["recursos3d"] = recursos
+    if request.GET.get("ia") == "1":
+        from .asistente import ia_disponible
+        exigir(ia_disponible(getattr(request, "establecimiento", None) or ac.curso.establecimiento))
+        error = _clase_con_ia(ac, texto, bloques, propuesta)
+        if error:
+            propuesta["aviso_ia"] = error
     if recursos:
         propuesta["recursos"] = "; ".join(filter(None, [propuesta.get("recursos", "")] + [
             f"Animación 3D «{r['titulo']}» (Pupitre)" for r in recursos]))[:250]
     return JsonResponse(propuesta)
+
+
+SISTEMA_CLASE_IA = (
+    "Eres un asesor pedagógico de Pupitre para docentes de establecimientos escolares chilenos. Redactas la secuencia "
+    "de una clase (inicio, desarrollo y cierre) alineada al Objetivo de Aprendizaje (OA) del currículum nacional que "
+    "te entregan, con actividades concretas y realizables en una sala chilena, tiempos en minutos que sumen la "
+    "duración indicada, al menos un momento de monitoreo formativo y lenguaje claro en español de Chile. Considera "
+    "el Decreto 67 (evaluación formativa) y la diversidad del curso (DUA) cuando sea pertinente. No inventes datos de "
+    "estudiantes ni pidas datos personales. Responde SOLO con este formato, sin títulos adicionales:\n"
+    "ACTIVIDADES:\nInicio (N min): ...\nDesarrollo (N min): ...\nCierre (N min): ...\n"
+    "INDICADORES:\n- indicador observable 1\n- indicador observable 2\n- indicador observable 3")
+
+
+def _clase_con_ia(ac, texto, bloques, propuesta):
+    """Reemplaza la secuencia y los indicadores de la propuesta por los que redacta la IA. Devuelve un error o ""."""
+    from .asistente import consultar_ia
+    grado = dict(GRADOS_CURRICULUM).get(curriculo.grado_de_curso(ac.curso), "") or str(ac.curso.nivel)
+    pedido = (f"Asignatura: {ac.asignatura.nombre}. Nivel: {grado}. Duración: {bloques} bloque(s) de 45 minutos "
+              f"({45 * bloques} min).\nObjetivo: {texto[:1500]}\n"
+              f"Habilidad principal (Bloom): {propuesta.get('nivel_nombre', '')}.")
+    respuesta, error = consultar_ia(SISTEMA_CLASE_IA, pedido, "La IA no pudo proponer esta clase.", max_tokens=8000)
+    if error:
+        return error
+    cuerpo, _, indicadores = respuesta.partition("INDICADORES:")
+    cuerpo = cuerpo.replace("ACTIVIDADES:", "").strip()
+    lista = [x.strip(" -•*\t") for x in indicadores.splitlines() if x.strip(" -•*\t")]
+    if cuerpo:
+        propuesta["actividades"] = cuerpo[:4000]
+    if lista:
+        propuesta["indicadores"] = lista[:6]
+    from .ia import nombre_activo
+    propuesta["con_ia"] = nombre_activo()
+    return ""
 
 
 @login_required
