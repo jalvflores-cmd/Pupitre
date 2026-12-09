@@ -18,7 +18,21 @@ def respuesta_claude(texto):
 
 
 def respuesta_gemini(texto):
-    return mock.Mock(text=texto, prompt_feedback=None, candidates=[mock.Mock(finish_reason=mock.Mock())])
+    import io
+    import json
+    datos = {"candidates": [{"content": {"parts": [{"text": "pensando", "thought": True}, {"text": texto}]},
+                             "finishReason": "STOP"}]}
+    r = mock.MagicMock()
+    r.__enter__.return_value = io.BytesIO(json.dumps(datos).encode())
+    return r
+
+
+def error_gemini(codigo, mensaje="x", status="X"):
+    import io
+    import json
+    import urllib.error
+    return urllib.error.HTTPError("https://x", codigo, "error", {}, io.BytesIO(
+        json.dumps({"error": {"code": codigo, "message": mensaje, "status": status}}).encode()))
 
 
 class ProveedorTests(TestCase):
@@ -57,30 +71,36 @@ class ProveedorTests(TestCase):
         self.assertIn("[RUT omitido]", t)
 
     def test_gemini_envia_modelo_y_sistema_sin_rut(self):
+        import json
         config = ConfiguracionIA.actual()
         config.proveedor, config.modelo_gemini = "gemini", "gemini-3.5-flash-lite"
         config.save()
         with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "g", "ANTHROPIC_API_KEY": ""}), \
-                mock.patch("google.genai.Client") as cliente:
-            cliente.return_value.models.generate_content.return_value = respuesta_gemini("Listo.")
+                mock.patch("urllib.request.urlopen", return_value=respuesta_gemini("Listo.")) as abrir:
             texto, error = ia.consultar("Sistema", "RUT 12.345.678-5")
-        self.assertEqual((texto, error), ("Listo.", ""))
-        self.assertEqual(cliente.call_args.kwargs["api_key"], "g")
-        kwargs = cliente.return_value.models.generate_content.call_args.kwargs
-        self.assertEqual(kwargs["model"], "gemini-3.5-flash-lite")
-        self.assertEqual(kwargs["config"].system_instruction, "Sistema")
-        self.assertNotIn("12.345.678-5", kwargs["contents"])
+        self.assertEqual((texto, error), ("Listo.", ""))  # sin el texto de razonamiento («thought»)
+        pedido = abrir.call_args.args[0]
+        self.assertIn("/models/gemini-3.5-flash-lite:generateContent", pedido.full_url)
+        self.assertEqual(pedido.get_header("X-goog-api-key"), "g")
+        cuerpo = json.loads(pedido.data)
+        self.assertEqual(cuerpo["systemInstruction"]["parts"][0]["text"], "Sistema")
+        self.assertNotIn("12.345.678-5", cuerpo["contents"][0]["parts"][0]["text"])
+        self.assertLess(abrir.call_args.kwargs["timeout"], 120)  # bajo el límite de gunicorn
 
     def test_gemini_errores_en_espanol(self):
-        from google.genai import errors
+        import socket
         ConfiguracionIA.objects.update_or_create(pk=1, defaults={"proveedor": "gemini"})
-        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "g"}), mock.patch("google.genai.Client") as cliente:
-            cliente.return_value.models.generate_content.side_effect = errors.ClientError(
-                429, {"error": {"message": "quota", "status": "RESOURCE_EXHAUSTED"}})
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "g"}), mock.patch("urllib.request.urlopen") as abrir:
+            abrir.side_effect = error_gemini(429, "quota", "RESOURCE_EXHAUSTED")
             self.assertIn("límite de uso", ia.consultar("s", "x")[1])
-            cliente.return_value.models.generate_content.side_effect = errors.ClientError(
-                404, {"error": {"message": "not found", "status": "NOT_FOUND"}})
+            abrir.side_effect = error_gemini(404, "not found", "NOT_FOUND")
             self.assertIn("no reconoce el modelo", ia.consultar("s", "x")[1])
+            abrir.side_effect = error_gemini(400, "API key not valid", "INVALID_ARGUMENT")
+            self.assertIn("clave de Gemini no es válida", ia.consultar("s", "x")[1])
+            abrir.side_effect = socket.timeout()
+            self.assertIn("tardó demasiado", ia.consultar("s", "x")[1])
+            abrir.side_effect = RuntimeError("cualquier cosa")
+            self.assertIn("Falla inesperada", ia.consultar("s", "x")[1])  # nunca bota la página
 
     def test_claude_usa_modelo_elegido_y_respaldo(self):
         ConfiguracionIA.objects.update_or_create(pk=1, defaults={"proveedor": "claude", "modelo_claude": "claude-sonnet-5-5"})
@@ -151,6 +171,14 @@ class PanelSuperadminTests(TestCase):
             r = self.client.post(reverse("plataforma_ia"), {"probar": "gemini"})
         self.assertContains(r, "Save and deploy")
         self.assertContains(r, "no tiene la clave GEMINI_API_KEY")
+
+    def test_probar_gemini_con_falla_muestra_error(self):
+        self.client.force_login(self.sa)
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "AIza-x"}), \
+                mock.patch("urllib.request.urlopen", side_effect=MemoryError()):
+            r = self.client.post(reverse("plataforma_ia"), {"probar": "gemini"})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Falla inesperada")
 
     def test_probar_conexion(self):
         self.client.force_login(self.sa)
