@@ -39,7 +39,10 @@ MODELO_GEMINI_DEFECTO = MODELOS_GEMINI[0][0]
 # Modelos de Claude que aceptan el respaldo automático del servidor si el modelo principal declina responder.
 _CLAUDE_CON_RESPALDO = ("claude-opus-5", "claude-sonnet-5-5", "claude-fable-5")
 
-TIEMPO_MAXIMO = 120  # segundos
+# Siempre bajo el límite de gunicorn (120 s): si el servicio tarda más, se muestra un aviso en vez de botar la página.
+TIEMPO_MAXIMO = 90  # segundos
+TIEMPO_PRUEBA = 25
+URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
 
 _RUT = re.compile(r"\b\d{1,2}(?:\.\d{3}){2}-?[\dkK]\b|\b\d{7,8}-[\dkK]\b")
 _CORREO = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
@@ -154,8 +157,18 @@ def modelo_de(proveedor, config=None):
     return (config.modelo_gemini or MODELO_GEMINI_DEFECTO).strip()
 
 
-def consultar(sistema, contenido, error_rechazo="La IA no pudo responder.", max_tokens=16000, proveedor=None):
-    """Envía un prompt de sistema y un texto al proveedor configurado. Devuelve (texto, error)."""
+def consultar(sistema, contenido, error_rechazo="La IA no pudo responder.", max_tokens=16000, proveedor=None,
+              tiempo=TIEMPO_MAXIMO):
+    """Envía un prompt de sistema y un texto al proveedor configurado. Devuelve (texto, error). Nunca lanza
+    excepciones: cualquier falla vuelve como un mensaje para mostrar en pantalla."""
+    try:
+        return _consultar(sistema, contenido, error_rechazo, max_tokens, proveedor, tiempo)
+    except Exception as e:  # noqa: BLE001  (la página nunca debe caerse por la IA)
+        log.exception("Falla inesperada al consultar la IA")
+        return "", f"Falla inesperada al consultar la IA ({type(e).__name__}). Intente de nuevo más tarde."
+
+
+def _consultar(sistema, contenido, error_rechazo, max_tokens, proveedor, tiempo):
     config = configuracion()
     proveedor = proveedor or proveedor_activo(config)
     if not proveedor:
@@ -166,16 +179,16 @@ def consultar(sistema, contenido, error_rechazo="La IA no pudo responder.", max_
     contenido = limpiar(contenido)
     modelo = modelo_de(proveedor, config)
     if proveedor == CLAUDE:
-        return _claude(modelo, sistema, contenido, error_rechazo, max_tokens)
-    return _gemini(modelo, sistema, contenido, error_rechazo, max_tokens)
+        return _claude(modelo, sistema, contenido, error_rechazo, max_tokens, tiempo)
+    return _gemini(modelo, sistema, contenido, error_rechazo, max_tokens, tiempo)
 
 
-def _claude(modelo, sistema, contenido, error_rechazo, max_tokens):
+def _claude(modelo, sistema, contenido, error_rechazo, max_tokens, tiempo):
     try:
         import anthropic
     except ImportError:
         return "", "Falta instalar la librería «anthropic» en el servidor."
-    client = anthropic.Anthropic(api_key=clave(CLAUDE), timeout=float(TIEMPO_MAXIMO))
+    client = anthropic.Anthropic(api_key=clave(CLAUDE), timeout=float(tiempo), max_retries=0)
     extra = {}
     if modelo.startswith(_CLAUDE_CON_RESPALDO):
         # Si el modelo declina una solicitud legítima, el servidor de Anthropic la reintenta con otro modelo.
@@ -192,6 +205,8 @@ def _claude(modelo, sistema, contenido, error_rechazo, max_tokens):
         return "", f"Claude no reconoce el modelo «{modelo}». Elija otro en Plataforma › Inteligencia artificial."
     except anthropic.RateLimitError:
         return "", "La IA está con mucha demanda o se agotó el saldo. Intente de nuevo en unos minutos."
+    except anthropic.APITimeoutError:
+        return "", "Claude tardó demasiado en responder. Intente de nuevo o pida algo más breve."
     except anthropic.APIConnectionError:
         return "", "No se pudo conectar con el servicio de IA."
     except anthropic.APIStatusError as e:
@@ -202,50 +217,64 @@ def _claude(modelo, sistema, contenido, error_rechazo, max_tokens):
     return "\n".join(b.text for b in respuesta.content if b.type == "text").strip(), ""
 
 
-def _gemini(modelo, sistema, contenido, error_rechazo, max_tokens):
+def _gemini(modelo, sistema, contenido, error_rechazo, max_tokens, tiempo):
+    """Gemini por su API REST, con la biblioteca estándar de Python: no carga librerías pesadas, para no agotar la
+    memoria del servidor (el plan gratuito de Render tiene 512 MB)."""
+    import json
+    import socket
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    cuerpo = json.dumps({
+        "systemInstruction": {"parts": [{"text": sistema}]},
+        "contents": [{"role": "user", "parts": [{"text": contenido}]}],
+        "generationConfig": {"maxOutputTokens": max_tokens},
+    }).encode("utf-8")
+    pedido = urllib.request.Request(
+        URL_GEMINI.format(modelo=urllib.parse.quote(modelo, safe="")), data=cuerpo, method="POST",
+        headers={"Content-Type": "application/json", "x-goog-api-key": clave(GEMINI)})
     try:
-        from google import genai
-        from google.genai import errors, types
-    except ImportError:
-        return "", "Falta instalar la librería «google-genai» en el servidor."
-    client = genai.Client(api_key=clave(GEMINI),
-                          http_options=types.HttpOptions(timeout=TIEMPO_MAXIMO * 1000))
-    try:
-        respuesta = client.models.generate_content(
-            model=modelo, contents=contenido,
-            config=types.GenerateContentConfig(system_instruction=sistema, max_output_tokens=max_tokens))
-    except errors.ClientError as e:
-        if e.code in (401, 403) or "API_KEY" in str(e):
-            return "", "La clave de Gemini no es válida. Revise GEMINI_API_KEY en el servidor."
+        with urllib.request.urlopen(pedido, timeout=tiempo) as r:
+            datos = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        try:
+            detalle = json.loads(e.read().decode("utf-8")).get("error", {})
+        except (ValueError, AttributeError, OSError):
+            detalle = {}
+        texto = json.dumps(detalle)
+        log.warning("Error de la API de Gemini (%s): %s", e.code, texto[:500])
+        if e.code in (401, 403) or "API_KEY" in texto or "api key" in texto.lower():
+            return "", "La clave de Gemini no es válida. Revise GEMINI_API_KEY en Render."
         if e.code == 404:
             return "", f"Gemini no reconoce el modelo «{modelo}». Elija otro en Plataforma › Inteligencia artificial."
         if e.code == 429:
-            return "", "Se alcanzó el límite de uso de Gemini (el nivel gratuito tiene un tope diario). Intente más tarde."
-        log.warning("Error de la API de Gemini: %s", e)
-        return "", "El servicio de IA no aceptó la solicitud. Intente más tarde."
-    except errors.APIError as e:
-        log.warning("Error de la API de Gemini: %s", e)
-        return "", "El servicio de IA respondió con un error. Intente más tarde."
-    except Exception as e:  # noqa: BLE001  (errores de red de la librería: timeouts, DNS, conexión)
+            return "", "Se alcanzó el límite de uso de Gemini (el nivel gratuito tiene un tope por minuto y por día). Intente más tarde."
+        if e.code >= 500:
+            return "", "El servicio de Gemini está con problemas. Intente en unos minutos."
+        return "", f"Gemini no aceptó la solicitud: {detalle.get('message', 'error ' + str(e.code))[:200]}"
+    except (socket.timeout, TimeoutError):
+        return "", "Gemini tardó demasiado en responder. Intente de nuevo o pida algo más breve."
+    except (urllib.error.URLError, OSError) as e:
         log.warning("No se pudo conectar con Gemini: %s", e)
         return "", "No se pudo conectar con el servicio de IA."
-    if getattr(respuesta.prompt_feedback, "block_reason", None):
+    if (datos.get("promptFeedback") or {}).get("blockReason"):
         return "", error_rechazo
-    candidatos = respuesta.candidates or []
-    if candidatos and str(getattr(candidatos[0].finish_reason, "name", "")) in (
-            "SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION"):
+    candidatos = datos.get("candidates") or []
+    if not candidatos:
         return "", error_rechazo
-    try:
-        texto = respuesta.text or ""
-    except ValueError:
-        texto = ""
-    if not texto.strip():
+    if candidatos[0].get("finishReason") in ("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION"):
         return "", error_rechazo
-    return texto.strip(), ""
+    partes = (candidatos[0].get("content") or {}).get("parts") or []
+    texto = "".join(p.get("text", "") for p in partes if not p.get("thought")).strip()
+    if not texto:
+        if candidatos[0].get("finishReason") == "MAX_TOKENS":
+            return "", "La respuesta de Gemini quedó cortada por su largo. Intente con un pedido más breve."
+        return "", error_rechazo
+    return texto, ""
 
 
 def probar(proveedor):
     """Prueba la conexión con una pregunta mínima. Devuelve (texto, error)."""
     return consultar("Responde en español de Chile, en una sola línea.",
                      "Escribe exactamente: «Conexión correcta con Pupitre.»", "La IA no respondió la prueba.",
-                     max_tokens=2000, proveedor=proveedor)
+                     max_tokens=4000, proveedor=proveedor, tiempo=TIEMPO_PRUEBA)
