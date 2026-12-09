@@ -314,8 +314,9 @@ def inteligencia_artificial(request):
     return render(request, "academico/plataforma_ia.html", {
         "form": form, "config": config, "prueba": prueba, "produccion": settings.PRODUCCION,
         "activo": activo, "activo_nombre": ia.NOMBRES.get(activo, ""), "modelo_activo": ia.modelo_de(activo, config) if activo else "",
-        "claves": [{"codigo": p, "nombre": ia.NOMBRES[p], "variable": ia.VARIABLES[p], "puesta": ia.tiene_clave(p)}
-                   for p in (ia.CLAUDE, ia.GEMINI)],
+        "claves": [{"codigo": p, "nombre": ia.NOMBRES[p], "variable": ia.VARIABLES[p], "puesta": ia.tiene_clave(p),
+                    "encontrada": ia.variable_de(p)} for p in (ia.CLAUDE, ia.GEMINI)],
+        "diagnostico": ia.diagnostico(),
         "modelos_claude": ia.MODELOS_CLAUDE, "modelos_gemini": ia.MODELOS_GEMINI,
         "con_ia": Establecimiento.objects.filter(asistente_ia=True).order_by("nombre"),
         "sin_ia": Establecimiento.objects.filter(asistente_ia=False, activo=True).order_by("nombre"),

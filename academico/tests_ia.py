@@ -95,6 +95,25 @@ class ProveedorTests(TestCase):
             self.assertNotIn("fallbacks", cliente.return_value.beta.messages.create.call_args.kwargs)
 
 
+class ClaveToleranteTests(TestCase):
+    def test_acepta_nombres_parecidos_y_comillas(self):
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "", "ANTHROPIC_API_KEY": "", " gemini api key ": '"AIza-1"'}):
+            self.assertEqual(ia.clave(ia.GEMINI), "AIza-1")
+            self.assertEqual(ia.variable_de(ia.GEMINI), " gemini api key ")
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": "AIza-2"}):
+            self.assertEqual(ia.clave(ia.GEMINI), "AIza-2")
+
+    def test_diagnostico_sin_valores(self):
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "AIza-secreta", "GEMINI_API_KEY": "", "GEMINIKEY": "x"}):
+            d = ia.diagnostico()
+        self.assertIn("ANTHROPIC_API_KEY", d["variables"])
+        self.assertIn("GEMINIKEY", d["variables"])
+        texto = " ".join(d["avisos"])
+        self.assertIn("parece de Gemini", texto)
+        self.assertIn("está vacía", texto)
+        self.assertNotIn("AIza-secreta", texto)
+
+
 class PanelSuperadminTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -122,6 +141,16 @@ class PanelSuperadminTests(TestCase):
         r = self.client.post(reverse("plataforma_ia"), {"proveedor": "claude", "modelo_claude": "otro modelo; rm",
                                                         "modelo_gemini": "gemini-3.8-flash"})
         self.assertContains(r, "sin espacios")
+
+    def test_sin_clave_explica_y_deja_probar(self):
+        self.client.force_login(self.sa)
+        with mock.patch.dict(os.environ, SIN_CLAVES):
+            r = self.client.get(reverse("plataforma_ia"))
+            self.assertContains(r, "¿Por qué aparece «Falta»?")
+            self.assertContains(r, 'name="probar" value="gemini"')  # «Probar conexión» visible aunque falte la clave
+            r = self.client.post(reverse("plataforma_ia"), {"probar": "gemini"})
+        self.assertContains(r, "Save and deploy")
+        self.assertContains(r, "no tiene la clave GEMINI_API_KEY")
 
     def test_probar_conexion(self):
         self.client.force_login(self.sa)
