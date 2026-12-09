@@ -60,10 +60,14 @@
       <div class="alert alert-secondary small">No hay OA precargados para esta asignatura y nivel. Escriba el objetivo y use «Proponer desde lo escrito», o pida a UTP que los agregue en <a href="{% url 'curriculum' %}">Currículum</a>.</div>
       {% endif %}
       <button type="button" class="btn btn-sm btn-outline-secondary mb-3" id="proponer-texto"><i class="bi bi-magic"></i> Proponer desde el objetivo escrito</button>
+      {% if ia_disponible %}<div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" id="con-ia">
+        <label class="form-check-label small" for="con-ia"><i class="bi bi-stars text-warning"></i> Redactar la clase con inteligencia artificial <span class="text-muted">(solo se envían la asignatura, el nivel y el OA; tarda unos segundos)</span></label></div>{% endif %}
+      <div id="p-cargando" class="small text-muted mb-2 d-none"><span class="spinner-border spinner-border-sm"></span> La IA está redactando la clase…</div>
       <div id="propuesta" class="d-none">
         <div class="small text-uppercase text-muted fw-semibold">{% if not es_parvularia %}Habilidad (Bloom): {% endif %}<span id="p-nivel"></span></div>
         <div class="small fw-semibold mt-2">Clase propuesta</div>
         <pre class="small bg-light p-2 rounded" style="white-space:pre-wrap" id="p-actividades"></pre>
+        <div id="p-ia" class="form-text mb-2 d-none"></div>
         <div class="small fw-semibold">Indicadores de evaluación</div><ul class="small mb-2" id="p-indicadores"></ul>
         <div class="small fw-semibold">Evaluación formativa sugerida</div><ul class="small mb-2" id="p-formativas"></ul>
         <div class="small fw-semibold">{% if es_parvularia %}Evaluación del período{% else %}Evaluación sumativa sugerida{% endif %}</div><p class="small mb-2" id="p-sumativa"></p>
@@ -97,9 +101,16 @@
   function lista(el, items) { el.innerHTML = ''; items.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; el.appendChild(li); }); }
   function pedir(params, oa) {
     params.set('bloques', $('id_bloques').value || 2);
+    var ia = $('con-ia') && $('con-ia').checked;
+    if (ia) params.set('ia', '1');
     $('p-error').textContent = '';
+    $('p-cargando').classList.toggle('d-none', !ia);
     fetch(url + '?' + params.toString()).then(function (r) { return r.json(); }).then(function (p) {
+      $('p-cargando').classList.add('d-none');
       if (p.error) { $('p-error').textContent = p.error; return; }
+      var nota = $('p-ia');
+      nota.textContent = p.con_ia ? 'Redactado por ' + p.con_ia + '. Revíselo y ajústelo a su curso antes de usarlo.' : (p.aviso_ia ? 'No se usó IA: ' + p.aviso_ia + ' Se muestra la propuesta habitual.' : '');
+      nota.classList.toggle('d-none', !nota.textContent);
       actual = p;
       if (oa) { var c = document.querySelector('input[name=oas][value="' + oa + '"]'); if (c) c.checked = true; }
       $('propuesta').classList.remove('d-none');
@@ -115,7 +126,7 @@
       if (p.recursos3d && p.recursos3d.length) r3d.insertAdjacentHTML('afterbegin', '<i class="bi bi-badge-3d"></i> Recurso sugerido para proyectar en clase: ');
       r3d.classList.toggle('d-none', !(p.recursos3d && p.recursos3d.length));
       $('p-sumativa').textContent = p.sumativa.tipo + '. ' + p.sumativa.descripcion + ' Rúbrica: ' + p.sumativa.rubrica.join(', ') + '.';
-    }).catch(function () { $('p-error').textContent = 'No se pudo generar la propuesta.'; });
+    }).catch(function () { $('p-cargando').classList.add('d-none'); $('p-error').textContent = 'No se pudo generar la propuesta.'; });
   }
   document.querySelectorAll('.btn-proponer').forEach(function (b) {
     b.addEventListener('click', function () { pedir(new URLSearchParams({oa: b.dataset.oa}), b.dataset.oa); });

@@ -1,14 +1,13 @@
 """Asistente de seguimiento: revisa, según el rol de cada usuario, lo que está pendiente o por vencer y lo muestra
 como avisos (campana de la barra superior, aviso emergente al ingresar y la página «Asistente»).
 
-Las reglas son fijas y transparentes (no usan IA). Opcionalmente, si el establecimiento lo activa y la plataforma
-tiene configurada la clave ANTHROPIC_API_KEY, el asistente pide a Claude sugerencias redactadas a partir de los
-avisos del día. A la IA solo se envían el rol, la fecha y los títulos y conteos de los avisos: nunca nombres ni RUT
+Las reglas son fijas y transparentes (no usan IA). Opcionalmente, si el establecimiento lo activa y el
+superadministrador configuró la IA (Claude o Gemini, ver ia.py), el asistente pide sugerencias redactadas a partir de
+los avisos del día. A la IA solo se envían el rol, la fecha y los títulos y conteos de los avisos: nunca nombres ni RUT
 de estudiantes.
 """
 import datetime
 import logging
-import os
 import time
 
 from django.contrib import messages
@@ -20,6 +19,7 @@ from django.views.decorators.http import require_POST
 
 from .models import (AccionPME, Anotacion, AsignaturaCurso, Clase, Curso, Establecimiento, EstadoDerivacion,
                      Funcionario, AsistenciaFuncionario, HorarioClase, Perfil, Evaluacion, SolicitudCambio, anio_actual)
+from . import ia as servicio_ia
 from .tareas import puede
 from .permisos import _perfil, es_gestion, exigir, rol_de
 
@@ -28,7 +28,6 @@ CACHE_SEGUNDOS = 600
 DIAS_SIN_FIRMA = 14
 DIAS_EVALUACIONES = 7
 DIAS_PME = 14
-MODELO_IA = "claude-opus-5-5"
 ORDEN = {"danger": 0, "warning": 1, "info": 2, "success": 3}
 R = Perfil.Rol
 DIAS = ["", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
@@ -284,7 +283,8 @@ class AsistenteMiddleware:
 # ---------------------------------------------------------------- IA opcional
 
 def ia_disponible(est):
-    return bool(est and est.pk and est.asistente_ia and os.environ.get("ANTHROPIC_API_KEY"))
+    from .ia import hay_ia
+    return bool(est and est.pk and est.asistente_ia and hay_ia())
 
 
 def _texto_para_ia(user, avisos, hoy):
@@ -311,33 +311,13 @@ SISTEMA_IA = (
 
 
 def consultar_ia(sistema, contenido, error_rechazo="La IA no pudo responder.", max_tokens=16000):
-    """Llama a Claude con un prompt de sistema y un texto. Devuelve (texto, error)."""
-    try:
-        import anthropic
-    except ImportError:
-        return "", "Falta instalar la librería «anthropic» en el servidor."
-    client = anthropic.Anthropic(timeout=120.0)
-    try:
-        respuesta = client.beta.messages.create(
-            model=MODELO_IA, max_tokens=max_tokens, betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-            output_config={"effort": "low"}, system=sistema,
-            messages=[{"role": "user", "content": contenido}])
-    except anthropic.AuthenticationError:
-        return "", "La clave de la IA no es válida. Revise ANTHROPIC_API_KEY en el servidor."
-    except anthropic.RateLimitError:
-        return "", "La IA está con mucha demanda. Intente de nuevo en unos minutos."
-    except anthropic.APIConnectionError:
-        return "", "No se pudo conectar con el servicio de IA."
-    except anthropic.APIStatusError as e:
-        log.warning("Error de la API de IA: %s", e)
-        return "", "El servicio de IA respondió con un error. Intente más tarde."
-    if respuesta.stop_reason == "refusal":
-        return "", error_rechazo
-    return "\n".join(b.text for b in respuesta.content if b.type == "text").strip(), ""
+    """Llama a la IA configurada por el superadministrador (Claude o Gemini). Devuelve (texto, error)."""
+    from .ia import consultar
+    return consultar(sistema, contenido, error_rechazo, max_tokens)
 
 
 def sugerencias_ia(user, avisos, hoy=None):
-    """Pide a Claude sugerencias a partir de los avisos. Devuelve (texto, error)."""
+    """Pide a la IA sugerencias a partir de los avisos. Devuelve (texto, error)."""
     hoy = hoy or timezone.localdate()
     return consultar_ia(SISTEMA_IA, _texto_para_ia(user, avisos, hoy), "La IA no pudo generar sugerencias para estos avisos.")
 
@@ -359,7 +339,7 @@ def asistente(request):
     return render(request, "academico/asistente.html", {
         "grupos": grupos, "n": len(avisos), "ia_disponible": ia_disponible(est), "ia": ia,
         "ia_configurable": bool(est and est.pk) and puede(request.user, "configuracion"),
-        "ia_activada": bool(est and est.pk and est.asistente_ia), "clave_ia": bool(os.environ.get("ANTHROPIC_API_KEY")),
+        "ia_activada": bool(est and est.pk and est.asistente_ia), "clave_ia": servicio_ia.hay_ia(), "ia_nombre": servicio_ia.nombre_activo(),
     })
 
 
@@ -373,5 +353,5 @@ def asistente_ia(request):
         messages.error(request, error)
     else:
         request.session["asistente_ia"] = {"fecha": timezone.localdate().isoformat(), "texto": texto,
-                                           "hora": timezone.localtime().strftime("%H:%M")}
+                                           "hora": timezone.localtime().strftime("%H:%M"), "proveedor": servicio_ia.nombre_activo()}
     return redirect("asistente")

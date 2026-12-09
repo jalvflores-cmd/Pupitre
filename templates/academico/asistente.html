@@ -27,15 +27,15 @@
     <div class="card p-3">
       <h6><i class="bi bi-magic"></i> Sugerencias con IA</h6>
       {% if ia_disponible %}
-        {% if ia %}<div class="small border rounded-3 p-2 mb-2 bg-light">{{ ia.texto|linebreaksbr }}</div><div class="form-text mb-2">Generado hoy a las {{ ia.hora }} por Claude (Anthropic). Revise las sugerencias antes de actuar.</div>{% endif %}
+        {% if ia %}<div class="small border rounded-3 p-2 mb-2 bg-light">{{ ia.texto|linebreaksbr }}</div><div class="form-text mb-2">Generado hoy a las {{ ia.hora }} por {{ ia.proveedor|default:"la IA" }}. Revise las sugerencias antes de actuar.</div>{% endif %}
         <form method="post" action="{% url 'asistente_ia' %}">{% csrf_token %}
           <button class="btn btn-primary btn-sm w-100"><i class="bi bi-stars"></i> {% if ia %}Volver a pedir{% else %}Pedir sugerencias a la IA{% endif %}</button></form>
         <div class="form-text">Solo se envían su rol, la fecha y los avisos de esta página; nunca nombres ni RUT de estudiantes.</div>
       {% else %}
-        <p class="small text-muted mb-1">Los avisos de esta página se generan con reglas fijas, sin IA. Además, el asistente puede redactar sugerencias con Claude (IA de Anthropic).</p>
+        <p class="small text-muted mb-1">Los avisos de esta página se generan con reglas fijas, sin IA. Además, el asistente puede redactar sugerencias con inteligencia artificial (Claude o Gemini).</p>
         {% if ia_configurable %}
           {% if not ia_activada %}<p class="small mb-1">Para activarlo, marque «Sugerencias con inteligencia artificial» en <a href="{% url 'configuracion' %}">Configuración</a>.</p>{% endif %}
-          {% if not clave_ia %}<p class="small mb-0">El servidor también necesita la variable de entorno <code>ANTHROPIC_API_KEY</code> con una clave de la API de Anthropic.</p>{% endif %}
+          {% if not clave_ia %}<p class="small mb-0">La IA de la plataforma aún no está disponible: la configura el superadministrador (clave de Claude o de Gemini en el servidor).</p>{% endif %}
         {% else %}<p class="small mb-0">Lo activa Dirección o UTP del establecimiento.</p>{% endif %}
       {% endif %}
     </div>

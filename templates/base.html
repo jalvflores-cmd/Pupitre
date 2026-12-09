@@ -25,7 +25,8 @@
   <nav class="p-nav">
     {% if es_superadmin %}
     <div class="titulo">Plataforma</div>
-    <a href="{% url 'plataforma' %}" class="{% if '/plataforma/' in p and '/plataforma/manuales/' not in p %}activo{% endif %}"><i class="bi bi-buildings"></i> Establecimientos</a>
+    <a href="{% url 'plataforma' %}" class="{% if '/plataforma/' in p and '/plataforma/manuales/' not in p and '/plataforma/ia/' not in p %}activo{% endif %}"><i class="bi bi-buildings"></i> Establecimientos</a>
+    <a href="{% url 'plataforma_ia' %}" class="{% if '/plataforma/ia/' in p %}activo{% endif %}"><i class="bi bi-stars"></i> Inteligencia artificial</a>
     <a href="{% url 'manuales' %}" class="{% if '/plataforma/manuales/' in p %}activo{% endif %}"><i class="bi bi-book"></i> Manuales de uso</a>
     {% if not establecimiento.pk %}<a href="{% url 'cuentas' %}" class="{% if '/cuentas/' in p %}activo{% endif %}"><i class="bi bi-person-lines-fill"></i> Funcionarios y cuentas</a>{% endif %}
     {% if establecimiento.pk %}<form method="post" action="{% url 'plataforma_salir' %}" class="px-2 small">{% csrf_token %}

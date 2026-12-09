@@ -16,6 +16,10 @@ services:
         value: "true"
       - key: SUPERADMIN_CLAVE  # clave privada del superadministrador (Render la pide al crear el servicio)
         sync: false
+      - key: GEMINI_API_KEY    # opcional: clave de Gemini (aistudio.google.com) para la IA de la demo; nunca en el código
+        sync: false
+      - key: ANTHROPIC_API_KEY # opcional: clave de Claude (console.anthropic.com); se elige en Plataforma › Inteligencia artificial
+        sync: false
 
 databases:
   - name: pupitre-db

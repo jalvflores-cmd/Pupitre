@@ -85,6 +85,7 @@ class Command(BaseCommand):
         crear_escuela_unidocente(anio)  # escuela unidocente: una docente con todos los niveles
         self.demo_red(escuela)
         self.demo_personal(escuela)
+        self.demo_ia()
         for datos in LICEOS:
             self.demo_funcionarios_liceo(datos)
         self.demo_espacios(anio)
@@ -723,6 +724,14 @@ class Command(BaseCommand):
         usuario("admin.red", "Carolina", "Fuentes Lagos", rol=Perfil.Rol.ADMIN_SOSTENEDOR, sostenedor=sost)
         usuario("sostenedor.red", "Hernán", "Muñoz Parra", rol=Perfil.Rol.SOSTENEDOR, sostenedor=sost)
         usuario("admin.escuela", "Marcela", "Riquelme Soto", rol=Perfil.Rol.ADMIN, establecimiento=escuela)
+
+    def demo_ia(self):
+        """La primera vez, deja las sugerencias con IA activadas en los establecimientos de la demo: funcionan apenas se
+        ponga GEMINI_API_KEY (o ANTHROPIC_API_KEY) en Render. Después se respeta lo que cada uno elija."""
+        from academico.models import ConfiguracionIA
+        if not ConfiguracionIA.objects.exists():
+            Establecimiento.objects.update(asistente_ia=True)
+            ConfiguracionIA.actual()
 
     def demo_personal(self, escuela):
         """Tramos, evaluación docente, % de prioritarios y montos ilustrativos. Solo completa lo que está vacío."""
