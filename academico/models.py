@@ -939,6 +939,10 @@ class Familiar(models.Model):
         help_text="Por ejemplo, orden de alejamiento. Los profesores de asignatura solo ven «No autorizado(a) a retirar».")
     restriccion_detalle = models.TextField("detalle de la restricción (confidencial)", blank=True)
     observaciones = models.TextField("observaciones (confidencial)", blank=True)
+    # Autorización para recibir avisos de Pupitre (protección de datos: el apoderado(a) elige el canal)
+    avisos_correo = models.BooleanField("autoriza recibir avisos por correo", default=False)
+    avisos_whatsapp = models.BooleanField("autoriza recibir avisos por WhatsApp", default=False)
+    avisos_autorizado = models.DateField("fecha de la autorización de avisos", null=True, blank=True)
     actualizado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                         related_name="+", editable=False)
     actualizado = models.DateTimeField(auto_now=True)
@@ -2496,3 +2500,5 @@ class ConfiguracionIA(models.Model):
 
 from .modelos_privacidad import (  # noqa: E402,F401  (modelos de protección de datos)
     Consentimiento, Incidente, RegistroAcceso, SolicitudDerecho)
+from .modelos_avisos import (  # noqa: E402,F401  (avisos a apoderados por correo y WhatsApp)
+    AvisoManual, ConfiguracionAvisos, EnvioAviso, ReglaAviso)

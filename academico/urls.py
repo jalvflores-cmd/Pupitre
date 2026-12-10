@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, informe_personalidad, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
+from . import (avisos, cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, informe_personalidad, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
                resultados, views)
 
 urlpatterns = [
@@ -35,6 +35,7 @@ urlpatterns = [
     path("plataforma/salir/", plataforma.salir, name="plataforma_salir"),
     path("plataforma/manuales/", plataforma.manuales, name="manuales"),
     path("plataforma/ia/", plataforma.inteligencia_artificial, name="plataforma_ia"),
+    path("plataforma/avisos/", avisos.plataforma_avisos, name="plataforma_avisos"),
     path("plataforma/manuales/<slug:clave>.pdf", plataforma.manual_pdf, name="manual_pdf"),
     path("plataforma/sostenedores/nuevo/", plataforma.sostenedor_form, name="sostenedor_nuevo"),
     path("plataforma/sostenedores/<int:pk>/", plataforma.sostenedor_form, name="sostenedor_editar"),
@@ -123,6 +124,14 @@ urlpatterns = [
     path("epja/", epja.panel, name="epja"),
     path("curriculum/recurso-3d/<slug:slug>/", libro.recurso_3d, name="recurso_3d"),
     path("alertas/", alertas.alertas, name="alertas"),
+    path("apoderados/", avisos.panel, name="avisos_apoderados"),
+    path("apoderados/configuracion/", avisos.configuracion, name="avisos_configuracion"),
+    path("apoderados/nuevo/", avisos.nuevo_aviso, name="avisos_nuevo"),
+    path("apoderados/registro/", avisos.registro, name="avisos_registro"),
+    path("apoderados/autorizaciones/", avisos.autorizaciones, name="avisos_autorizaciones"),
+    path("apoderados/programados/<int:pk>/cancelar/", avisos.cancelar_aviso, name="avisos_cancelar"),
+    path("avisos-servicio/whatsapp/", avisos.webhook_whatsapp, name="avisos_webhook_whatsapp"),
+    path("avisos-servicio/revisar/", avisos.revision_externa, name="avisos_revision_externa"),
     path("evaluaciones-atrasadas/", pendientes.lista, name="evaluaciones_pendientes"),
     path("evaluaciones-atrasadas/<int:ev_pk>/<int:est_pk>/", pendientes.registrar, name="evaluacion_pendiente_registrar"),
     path("evaluaciones-atrasadas/exportar.<str:formato>", pendientes.exportar, name="evaluaciones_pendientes_exportar"),

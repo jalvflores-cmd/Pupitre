@@ -53,6 +53,8 @@ AREAS = OrderedDict([
     ]),
     ("Gestión directiva", [
         ("actividades_lectivas", "Registro de actividades lectivas: duración del año (con o sin JEC), jornadas de evaluación y evidencias", [D, U, I, S, AS], "libro"),
+        ("apoderados_configurar", "Avisos a apoderados: canales (correo y WhatsApp), alertas automáticas y sus textos", [D, U], ("asistente", "notas", "libro", "convivencia")),
+        ("apoderados_enviar", "Avisos a apoderados: enviar avisos y recordatorios a cualquier curso y ver el registro de envíos (el profesor(a) jefe, a su curso)", [D, U, I, C], ("asistente", "notas", "libro", "convivencia")),
         ("calendario_institucional", "Publicar eventos del establecimiento y ver el calendario completo", [D, U, I], "asistente"),
         ("pme_sep", "PME / SEP: acciones, gastos y rendición", [D, U, SEP, S], "sep"),
         ("pme_revision", "Revisión del PME (PEI, Marco para la Buena Dirección)", [D, U, SEP, S, AS], "revision_pme"),

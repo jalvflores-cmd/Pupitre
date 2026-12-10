@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Registro de envíos a apoderados{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-list-check"></i> Registro de envíos a apoderados</h3>
+    <div class="sub">Cada mensaje: cuándo, a quién, por qué canal y si se entregó. WhatsApp informa «entregado» y «leído».</div></div>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'avisos_apoderados' %}"><i class="bi bi-arrow-left"></i> Volver</a>
+</div>
+<form class="card p-3 mb-3"><div class="row g-2 align-items-end">
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Curso</label><select name="curso" class="form-select form-select-sm"><option value="">Todos</option>{% for c in cursos %}<option value="{{ c.pk }}"{% if f.curso == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.nombre_corto }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Canal</label><select name="canal" class="form-select form-select-sm"><option value="">Todos</option>{% for v, t in canales %}<option value="{{ v }}"{% if f.canal == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Estado</label><select name="estado" class="form-select form-select-sm"><option value="">Todos</option>{% for v, t in estados %}<option value="{{ v }}"{% if f.estado == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Origen</label><select name="origen" class="form-select form-select-sm"><option value="">Todos</option>{% for v, t in origenes %}<option value="{{ v }}"{% if f.origen == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+  <div class="col-9 col-md-3"><label class="form-label small mb-1">Buscar</label><input name="q" value="{{ f.q }}" class="form-control form-control-sm" placeholder="Estudiante, apoderado(a) o asunto"></div>
+  <div class="col-3 col-md-1"><button class="btn btn-sm btn-primary w-100"><i class="bi bi-search"></i></button></div>
+</div></form>
+<div class="card p-3">
+  <div class="table-responsive"><table class="table table-sm small align-middle mb-0">
+    <thead><tr><th>Fecha</th><th>Estudiante</th><th>Apoderado(a)</th><th>Canal</th><th>Asunto</th><th>Origen</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for e in pagina %}
+      <tr>
+        <td class="text-nowrap">{{ e.fecha|date:"d/m/Y H:i" }}</td>
+        <td>{{ e.estudiante|default:"" }}<div class="text-muted">{{ e.estudiante.curso.nombre_corto }}</div></td>
+        <td>{{ e.destinatario }}{% if e.destino %}<div class="text-muted">{{ e.destino_oculto }}</div>{% endif %}</td>
+        <td>{{ e.get_canal_display|default:"—" }}</td>
+        <td><details><summary>{{ e.asunto|truncatechars:60 }}</summary><div class="mt-1" style="white-space:pre-line">{{ e.mensaje }}</div></details></td>
+        <td>{{ e.get_origen_display }}{% if e.regla %}<div class="text-muted">{{ e.regla }}</div>{% elif e.enviado_por %}<div class="text-muted">{{ e.enviado_por.get_full_name|default:e.enviado_por.username }}</div>{% endif %}</td>
+        <td>{% include "academico/_avisos_estado.html" %}{% if e.detalle_estado and e.estado != "SIMULADO" %}<div class="text-muted">{{ e.detalle_estado|truncatechars:90 }}</div>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="text-muted">No hay envíos con estos filtros.</td></tr>{% endfor %}
+    </tbody></table></div>
+  {% if pagina.has_other_pages %}
+  <nav class="mt-2 small">{% if pagina.has_previous %}<a href="?{{ consulta }}&p={{ pagina.previous_page_number }}">« Anteriores</a>{% endif %}
+    <span class="mx-2">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a href="?{{ consulta }}&p={{ pagina.next_page_number }}">Siguientes »</a>{% endif %}</nav>
+  {% endif %}
+</div>
+{% endblock %}

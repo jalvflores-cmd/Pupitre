@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Nuevo aviso a apoderados{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="row justify-content-center"><div class="col-lg-9"><div class="card p-4">
+  <h4 class="mb-1"><i class="bi bi-pencil-square"></i> Nuevo aviso o recordatorio</h4>
+  <p class="small text-muted">Llega a los apoderados de los cursos elegidos que autorizaron el canal. Puede enviarlo ahora o programarlo (por ejemplo, el día antes de una reunión o una prueba).</p>
+  <form method="post">{% csrf_token %}
+    {% for e in form.non_field_errors %}<div class="alert alert-danger py-2 small">{{ e }}</div>{% endfor %}
+    <div class="mb-3"><label class="form-label">Cursos</label>
+      <div class="d-flex flex-wrap gap-3 border rounded p-2" style="max-height:220px;overflow:auto">
+        {% for c in form.cursos %}<div class="form-check mb-0">{{ c.tag }} <label class="form-check-label" for="{{ c.id_for_label }}">{{ c.choice_label }}</label></div>{% endfor %}
+      </div>
+      <div class="form-text">{% if todos %}Si no elige ninguno, se envía a todo el establecimiento.{% else %}{{ form.cursos.help_text }}{% endif %}</div>
+      {% for e in form.cursos.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    <div class="mb-3"><label class="form-label" for="{{ form.titulo.id_for_label }}">Asunto *</label>{{ form.titulo }}<div class="form-text">{{ form.titulo.help_text }}</div>{% for e in form.titulo.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    <div class="mb-3"><label class="form-label" for="{{ form.mensaje.id_for_label }}">Mensaje *</label>{{ form.mensaje }}<div class="form-text">{{ form.mensaje.help_text }} La firma del establecimiento se agrega sola.</div>{% for e in form.mensaje.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    <div class="row g-3 align-items-end mb-3">
+      <div class="col-md-4">
+        <div class="form-check">{{ form.correo }} <label class="form-check-label" for="{{ form.correo.id_for_label }}"><i class="bi bi-envelope"></i> Por correo</label></div>
+        <div class="form-check">{{ form.whatsapp }} <label class="form-check-label" for="{{ form.whatsapp.id_for_label }}"><i class="bi bi-whatsapp"></i> Por WhatsApp</label></div>
+      </div>
+      <div class="col-md-4"><div class="form-check">{{ form.programar }} <label class="form-check-label" for="{{ form.programar.id_for_label }}">{{ form.programar.label }}</label></div></div>
+      <div class="col-md-4"><label class="form-label small" for="{{ form.programado_para.id_for_label }}">Enviar el</label>{{ form.programado_para }}{% for e in form.programado_para.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    </div>
+    <div class="small text-muted mb-3">{% for c in canales %}<i class="bi {{ c.icono }}"></i> {{ c.nombre }}: {% if not c.usa %}no habilitado por Dirección{% elif not c.real %}simulado (demo){% elif c.listo %}funcionando{% else %}simulado, falta configurarlo{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</div>
+    <button class="btn btn-primary"><i class="bi bi-send"></i> Guardar y enviar</button>
+    <a class="btn btn-link" href="{% url 'avisos_apoderados' %}">Cancelar</a>
+  </form>
+</div></div></div>
+{% endblock %}

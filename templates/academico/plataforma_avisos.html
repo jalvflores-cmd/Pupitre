@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block titulo %}Avisos a apoderados{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-send"></i> Avisos a apoderados: correo y WhatsApp</h3>
+    <div class="sub">Conexión de toda la plataforma con el servicio de correo y con la API oficial de WhatsApp Business (Meta). Las claves nunca se escriben aquí: van como variables de entorno del servidor (en Render, «Environment»). Sin claves, los avisos quedan «simulados».</div></div>
+</div>
+{% if demo %}<div class="alert alert-info small py-2"><i class="bi bi-info-circle"></i> Este es el sitio de demostración: los avisos de los colegios de prueba nunca salen (sus apoderados son ficticios). Solo las pruebas de esta página envían mensajes reales.</div>{% endif %}
+<div class="row g-3">
+  <div class="col-xl-7">
+    <div class="card p-3 p-lg-4 mb-3">
+      <h6>Estado</h6>
+      <p class="small mb-2"><i class="bi bi-envelope"></i> Correo: {% if correo_listo %}<span class="badge bg-success">Listo</span> con {{ proveedor_correo|capfirst }}, desde <code>{{ remitente }}</code>{% else %}<span class="badge bg-secondary">Falta</span>{% endif %}
+        · <i class="bi bi-whatsapp"></i> WhatsApp: {% if whatsapp_listo %}<span class="badge bg-success">Listo</span>{% else %}<span class="badge bg-secondary">Falta</span>{% endif %}</p>
+      <table class="table table-sm small align-middle mb-0">
+        <thead><tr><th>Para qué</th><th>Variable en el servidor</th><th></th></tr></thead>
+        <tbody>{% for c in claves %}<tr><td>{{ c.nombre }}</td><td><code>{{ c.variable }}</code></td><td>{% if c.puesta %}<span class="badge bg-success">Puesta</span>{% else %}<span class="badge bg-secondary">Falta</span>{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+      <div class="form-text">Basta una de las tres opciones de correo. Plantillas de WhatsApp en uso: <code>{{ plantilla_alerta }}</code> (alertas) y <code>{{ plantilla_aviso }}</code> (avisos y recordatorios).</div>
+    </div>
+    <form method="post" class="card p-3 p-lg-4 mb-3">{% csrf_token %}
+      <h6>Enviar una prueba</h6>
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3"><select name="canal" class="form-select form-select-sm"><option value="CORREO">Correo</option><option value="WHATSAPP">WhatsApp</option></select></div>
+        <div class="col-md-6"><input name="destino" class="form-control form-control-sm" placeholder="su correo o su celular (+56 9 …)" required></div>
+        <div class="col-md-3"><button class="btn btn-sm btn-primary w-100"><i class="bi bi-send"></i> Enviar prueba</button></div>
+      </div>
+      {% if prueba %}<div class="alert {% if prueba.error %}alert-danger{% else %}alert-success{% endif %} small mt-3 mb-0">{{ prueba.canal }} a {{ prueba.destino }}: {% if prueba.error %}{{ prueba.error }}{% else %}enviado{% if prueba.id %} (código {{ prueba.id|truncatechars:40 }}){% endif %}.{% endif %}</div>{% endif %}
+    </form>
+    <div class="card p-3 p-lg-4 mb-3">
+      <h6>Mensajes enviados en los últimos 30 días</h6>
+      <table class="table table-sm small mb-1"><thead><tr><th>Establecimiento</th><th>Canal</th><th class="text-end">Mensajes</th></tr></thead>
+        <tbody>{% for u in uso %}<tr><td>{{ u.establecimiento__nombre }}</td><td>{% if u.canal == "WHATSAPP" %}WhatsApp{% else %}Correo{% endif %}</td><td class="text-end">{{ u.n }}</td></tr>{% empty %}<tr><td colspan="3" class="text-muted">Sin envíos reales.</td></tr>{% endfor %}</tbody></table>
+      <div class="form-text">Sirve para calcular el cobro de WhatsApp: Meta cobra cada plantilla de utilidad entregada (en Chile, unos $18 por mensaje desde octubre de 2026).</div>
+      <p class="small mt-2 mb-0">Establecimientos con revisión diaria activa: {% for e in con_avisos %}{{ e.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}ninguno{% endfor %}.</p>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card p-3 mb-3 small">
+      <h6><i class="bi bi-envelope"></i> Correo con Brevo (recomendado)</h6>
+      <ol class="ps-3 mb-0">
+        <li>Cree una cuenta gratis en brevo.com (300 correos diarios sin costo).</li>
+        <li>En «Senders, domains» agregue y verifique la dirección que envía (mejor con dominio propio, p. ej. avisos@pupitre.cl).</li>
+        <li>En «SMTP &amp; API › API Keys» genere una clave.</li>
+        <li>En Render › su servicio › Environment agregue <code>BREVO_API_KEY</code> y <code>AVISOS_CORREO_REMITENTE</code>, y haga «Save, rebuild and deploy».</li>
+      </ol>
+      <p class="text-muted mt-2 mb-0">Render gratuito bloquea el envío por SMTP; por eso se usa la API de Brevo.</p>
+    </div>
+    <div class="card p-3 mb-3 small">
+      <h6><i class="bi bi-whatsapp"></i> WhatsApp oficial (Meta)</h6>
+      <ol class="ps-3 mb-2">
+        <li>En business.facebook.com cree o verifique su portafolio comercial.</li>
+        <li>En developers.facebook.com cree una app de tipo «Empresa» y agregue el producto WhatsApp.</li>
+        <li>Agregue un número propio (que no esté en la app de WhatsApp del celular) y copie su «Phone number ID».</li>
+        <li>Agregue un medio de pago en el administrador de WhatsApp.</li>
+        <li>Cree un usuario del sistema con permiso sobre la app y la cuenta de WhatsApp, y genere un token permanente.</li>
+        <li>Cree las dos plantillas de abajo (categoría «Utilidad», idioma español) y espere su aprobación.</li>
+        <li>En Render agregue <code>WHATSAPP_TOKEN</code> y <code>WHATSAPP_PHONE_NUMBER_ID</code>.</li>
+        <li>Para saber si se entregó y se leyó: en la app › WhatsApp › Configuración › Webhook, use la URL <code>{{ url_webhook }}</code>, invente una clave de verificación (póngala en <code>WHATSAPP_VERIFY_TOKEN</code>), suscríbase a «messages» y ponga la «clave secreta de la app» en <code>WHATSAPP_APP_SECRET</code>.</li>
+      </ol>
+      <p class="mb-1"><b>Plantilla <code>{{ plantilla_alerta }}</code></b>:</p>
+      <pre class="bg-light p-2 small" style="white-space:pre-wrap">Estimado(a) {% templatetag openvariable %}1{% templatetag closevariable %}: le escribimos de {% templatetag openvariable %}2{% templatetag closevariable %} para informarle que {% templatetag openvariable %}3{% templatetag closevariable %} {% templatetag openvariable %}4{% templatetag closevariable %}. Ante cualquier duda, comuníquese con el establecimiento.</pre>
+      <p class="mb-1"><b>Plantilla <code>{{ plantilla_aviso }}</code></b>:</p>
+      <pre class="bg-light p-2 small" style="white-space:pre-wrap">Estimado(a) {% templatetag openvariable %}1{% templatetag closevariable %}: {% templatetag openvariable %}2{% templatetag closevariable %} le informa: {% templatetag openvariable %}3{% templatetag closevariable %}</pre>
+    </div>
+    <div class="card p-3 mb-3 small">
+      <h6><i class="bi bi-alarm"></i> Revisión diaria sin que nadie entre al sitio</h6>
+      <p class="mb-1">Pupitre revisa solo cuando alguien usa el sitio. Como Render gratuito se duerme, conviene un «despertador» gratis:</p>
+      <ol class="ps-3 mb-0">
+        <li>Invente una clave larga y póngala en Render como <code>AVISOS_CLAVE_REVISION</code>.</li>
+        <li>En cron-job.org cree una tarea cada 30 minutos que abra <code>{{ url_revision }}?clave=SU_CLAVE</code>.</li>
+      </ol>
+      <p class="text-muted mt-2 mb-0">En el sitio de producción también sirve un Cron Job de Render con el comando <code>python manage.py revisar_avisos</code>.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

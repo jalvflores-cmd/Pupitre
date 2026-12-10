@@ -65,6 +65,8 @@ def rol(request):
         "establecimiento": est, **_marca(est),
         "ve_alertas": _ve_alertas(request.user),
         "ve_paci": _ve_paci(request.user),
+        "ve_avisos_apoderados": bool(est.pk) and est.tiene_alguno(("asistente", "notas", "libro", "convivencia"))
+                                and _ve_avisos(request.user),
         "ve_epja": bool(est.pk) and t["epja_activar"],
         "respaldos_disponibles": t["respaldos"] and settings.DATABASES["default"]["ENGINE"].endswith("sqlite3"),
         "minutos_sesion": settings.SESSION_COOKIE_AGE // 60,
@@ -133,3 +135,8 @@ def _ve_administrativo(user):
     from .asistencia_personal import puede_ver
 
     return puede_ver(user)
+
+
+def _ve_avisos(user):
+    from .avisos import ve_avisos
+    return ve_avisos(user)
