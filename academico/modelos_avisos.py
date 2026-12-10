@@ -45,6 +45,10 @@ class ConfiguracionAvisos(DeEstablecimiento):
                              help_text="Por ejemplo: «Inspectoría General». Si se deja vacío, se usa el nombre "
                                        "del establecimiento.")
     ultima_revision = models.DateField("última revisión automática", null=True, blank=True, editable=False)
+    remitente = models.EmailField(
+        "correo remitente propio", blank=True,
+        help_text="Lo define el superadministrador. Correo institucional desde el que salen los avisos de este "
+                  "establecimiento (su dominio debe estar verificado en Brevo). Vacío: el del sostenedor o el general.")
 
     class Meta:
         verbose_name = "configuración de avisos a apoderados"
@@ -69,6 +73,13 @@ class ConfiguracionAvisos(DeEstablecimiento):
     @property
     def canales(self):
         return [c for c, usa in ((Canal.CORREO, self.correo), (Canal.WHATSAPP, self.whatsapp)) if usa]
+
+    def correo_remitente(self):
+        """Desde qué correo salen sus avisos: el propio, el de su sostenedor o el general de la plataforma."""
+        from .avisos_envio import remitente
+        est = self.establecimiento
+        sostenedor = getattr(est, "sostenedor", None) if est else None
+        return self.remitente or (sostenedor.avisos_remitente if sostenedor else "") or remitente()
 
 
 TEXTO_ALERTA = ("Estimado(a) {apoderado}:\n\n"

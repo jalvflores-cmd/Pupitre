@@ -25,6 +25,7 @@
   </div>
   <div class="small text-muted mt-3">
     {% for c in canales %}<i class="bi {{ c.icono }}"></i> {{ c.nombre }}: {% if not c.real %}simulado (sitio de demostración){% elif c.listo %}funcionando{% else %}simulado hasta que el administrador de la plataforma lo configure{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
+    {% if remitente %}<div class="mt-1">Los correos salen desde <code>{{ remitente }}</code> con el nombre del establecimiento. Para usar un correo institucional propio, pídalo al administrador de la plataforma.</div>{% endif %}
   </div>
 </div>
 

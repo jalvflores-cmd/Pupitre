@@ -61,6 +61,10 @@ class Sostenedor(models.Model):
     activo = models.BooleanField(default=True)
     es_slep = models.BooleanField("es un Servicio Local de Educación Pública (SLEP)", default=False)
     modulos = models.JSONField("módulos que pueden usar sus establecimientos", default=modulos_por_defecto, blank=True)
+    avisos_remitente = models.EmailField(
+        "correo remitente de los avisos a apoderados", blank=True,
+        help_text="Correo institucional del sostenedor desde el que salen los avisos de todos sus establecimientos "
+                  "(su dominio debe estar verificado en Brevo). Vacío: el correo general de la plataforma.")
 
     class Meta:
         verbose_name = "sostenedor"

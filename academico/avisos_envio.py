@@ -160,10 +160,10 @@ def html_correo(texto, establecimiento):
             f'Pupitre · Propiedad de Javier Álvarez Flores.</p></div>')
 
 
-def enviar_correo(destino, nombre, asunto, texto, establecimiento="", responder_a=""):
-    """Devuelve (id del proveedor, error)."""
+def enviar_correo(destino, nombre, asunto, texto, establecimiento="", responder_a="", de=""):
+    """Devuelve (id del proveedor, error). «de»: correo remitente propio del establecimiento o sostenedor."""
     proveedor = proveedor_correo()
-    de = remitente()
+    de = de or remitente()
     if not proveedor or not de:
         return "", "Falta configurar el correo en el servidor."
     nombre_remitente = (establecimiento or "Pupitre")[:70]
