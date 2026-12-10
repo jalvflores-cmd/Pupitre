@@ -15,7 +15,7 @@
 </div>
 
 {% if not real %}
-<div class="alert alert-info small py-2"><i class="bi bi-info-circle"></i> Sitio de demostración: los avisos se registran como «simulados» y no salen mensajes reales.</div>
+<div class="alert alert-info small py-2"><i class="bi bi-info-circle"></i> Sitio de demostración: los apoderados son ficticios, así que los avisos quedan «simulados». Solo salen de verdad los que van a los correos o celulares de prueba que el superadministrador autorizó{% if n_destinos_demo %} ({{ n_destinos_demo }} configurado{{ n_destinos_demo|pluralize }}){% else %} (todavía ninguno){% endif %}, y solo si el correo o WhatsApp ya tienen sus claves.</div>
 {% endif %}
 
 <div class="row g-3 mb-3">
@@ -80,7 +80,7 @@
         {% for e in recientes %}
           <tr><td class="text-nowrap">{{ e.fecha|date:"d/m H:i" }}</td><td>{{ e.estudiante|default:"" }}</td><td>{{ e.asunto|truncatechars:50 }}</td>
             <td>{% if e.canal == "WHATSAPP" %}<i class="bi bi-whatsapp text-success"></i>{% elif e.canal == "CORREO" %}<i class="bi bi-envelope"></i>{% else %}—{% endif %}</td>
-            <td>{% include "academico/_avisos_estado.html" %}</td></tr>
+            <td>{% include "academico/_avisos_estado.html" %}{% if e.estado == "OMITIDO" or e.estado == "FALLIDO" %}<div class="text-muted" style="font-size:.75rem">{{ e.detalle_estado|truncatechars:80 }}</div>{% endif %}</td></tr>
         {% empty %}<tr><td colspan="5" class="text-muted">Todavía no hay envíos.</td></tr>{% endfor %}
         </tbody></table></div>
     </div>

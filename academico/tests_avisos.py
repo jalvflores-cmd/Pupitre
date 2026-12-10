@@ -287,3 +287,40 @@ class VistasTests(BaseAvisos):
         r = self.client.get(reverse("plataforma_avisos"))
         self.assertContains(r, "WHATSAPP_TOKEN")
         self.assertContains(r, "{{1}}")
+
+
+class MatriculaYDemoTests(BaseAvisos):
+    def test_matricula_crea_apoderado_titular_con_correo_y_autorizacion(self):
+        self.client.force_login(self.utp)
+        r = self.client.post(reverse("estudiante_crear"), {
+            "rut": "22222222-2", "nombres": "Tomás", "apellido_paterno": "Álvarez", "curso": self.curso.pk,
+            "activo": "on", "email": "tomas@colegio.cl", "apoderado_nombre": "Javier Álvarez",
+            "apoderado_telefono": "+56 9 8765 4321", "apoderado_email": "javier@correo.cl",
+            "avisos_correo": "on", "avisos_whatsapp": "on"})
+        self.assertEqual(r.status_code, 302)
+        est = Estudiante.objects.get(rut="22222222-2")
+        f = Familiar.todos.get(estudiante=est, apoderado="TITULAR")
+        self.assertEqual((f.email, f.avisos_correo, f.avisos_whatsapp), ("javier@correo.cl", True, True))
+        self.assertEqual(f.avisos_autorizado, timezone.localdate())
+        pares, _ = avisos.destinatarios(est, self.config, ["CORREO", "WHATSAPP"])
+        self.assertEqual({d for _, _, d in pares}, {"javier@correo.cl", "56987654321"})
+
+    def test_matricula_exige_correo_si_autoriza(self):
+        self.client.force_login(self.utp)
+        r = self.client.post(reverse("estudiante_crear"), {
+            "rut": "22222222-2", "nombres": "Tomás", "apellido_paterno": "Álvarez", "curso": self.curso.pk,
+            "activo": "on", "apoderado_nombre": "Javier", "avisos_correo": "on"})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Falta el correo del apoderado")
+
+    @override_settings(MODO_DEMO=True)
+    def test_demo_envia_solo_a_destinos_de_prueba(self):
+        otro = Familiar.todos.create(estudiante=self.est_b, nombre="Otro", parentesco="PADRE", apoderado="TITULAR",
+                                     email="ficticio@ejemplo.cl", avisos_correo=True)
+        aviso = AvisoManual.objects.create(titulo="Prueba", mensaje="Hola", whatsapp=False)
+        with mock.patch.dict(os.environ, {**CON_CLAVES, "AVISOS_DEMO_DESTINOS": "MARIA@ejemplo.cl, +56 9 1111 1111"}), \
+                mock.patch("urllib.request.urlopen", return_value=respuesta({"messageId": "x"})) as url:
+            avisos.enviar_aviso_manual(aviso)
+        self.assertEqual(url.call_count, 1)
+        self.assertEqual(EnvioAviso.todos.get(familiar=self.apoderado).estado, "ENVIADO")
+        self.assertEqual(EnvioAviso.todos.get(familiar=otro).estado, "SIMULADO")
