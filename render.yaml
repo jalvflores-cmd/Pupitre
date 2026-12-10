@@ -32,6 +32,8 @@ services:
         sync: false
       - key: AVISOS_CLAVE_REVISION  # clave para que cron-job.org despierte el sitio y revise las alertas
         sync: false
+      - key: AVISOS_DEMO_DESTINOS   # demo: sus correos/celulares de prueba (separados por coma); solo a ellos salen mensajes reales
+        sync: false
       - key: ANTHROPIC_API_KEY # opcional: clave de Claude (console.anthropic.com); se elige en Plataforma › Inteligencia artificial
         sync: false
 

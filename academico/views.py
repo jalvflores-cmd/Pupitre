@@ -306,13 +306,15 @@ def estudiante_detalle(request, pk):
 @requiere("estudiantes_editar")
 def estudiante_form(request, pk=None):
     est = get_object_or_404(Estudiante, pk=pk) if pk else Estudiante()
-    form = EstudianteForm(request.POST or None, instance=est)
+    from .forms import MatriculaForm
+    form = MatriculaForm(request.POST or None, instance=est)
     form.fields["curso"].queryset = Curso.objects.select_related("nivel").filter(anio__gte=anio_actual() - 1)
     if request.method == "POST" and form.is_valid():
         est = form.save()
+        form.guardar_apoderado(request.user)
         if not pk:
-            messages.success(request, f"{est} quedó matriculado(a). Ahora agregue a la familia: madre, padre, "
-                                      "apoderado(a) y contactos de emergencia.")
+            messages.success(request, f"{est} quedó matriculado(a). El apoderado(a) titular ya está en la ficha "
+                                      "familiar; agregue al resto de la familia y los contactos de emergencia.")
             return redirect("familiar_crear", est_pk=est.pk)
         messages.success(request, f"Estudiante {est} guardado.")
         return redirect("estudiante_detalle", pk=est.pk)

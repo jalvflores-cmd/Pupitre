@@ -189,6 +189,76 @@ CAMPOS_SOLICITABLES = [
 ]
 
 
+class MatriculaForm(EstudianteForm):
+    """Ficha del estudiante más el correo del apoderado(a) titular y su autorización de avisos. Esos datos se
+    guardan en la ficha familiar (Familiar titular), que es de donde salen los avisos a apoderados."""
+
+    apoderado_email = forms.EmailField(label="correo del apoderado(a)", required=False,
+                                       help_text="A este correo llegan los avisos de Pupitre (no al del estudiante).")
+    avisos_correo = forms.BooleanField(label="el apoderado(a) autoriza recibir avisos por correo", required=False)
+    avisos_whatsapp = forms.BooleanField(label="el apoderado(a) autoriza recibir avisos por WhatsApp (a su teléfono)",
+                                         required=False)
+
+    ORDEN = ["apoderado_nombre", "apoderado_rut", "apoderado_telefono", "apoderado_email", "avisos_correo",
+             "avisos_whatsapp"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["email"].label = "correo del estudiante"
+        titular = self.titular()
+        if titular:
+            self.fields["apoderado_email"].initial = titular.email
+            self.fields["avisos_correo"].initial = titular.avisos_correo
+            self.fields["avisos_whatsapp"].initial = titular.avisos_whatsapp
+        # Los datos del apoderado(a) quedan juntos en el formulario
+        campos = list(self.fields)
+        resto = [c for c in campos if c not in self.ORDEN]
+        pos = resto.index("contacto_emergencia") if "contacto_emergencia" in resto else len(resto)
+        self.order_fields(resto[:pos] + self.ORDEN + resto[pos:])
+
+    def titular(self):
+        from .models import Familiar
+        if not self.instance.pk:
+            return None
+        return Familiar.todos.filter(estudiante=self.instance, apoderado="TITULAR").first()
+
+    def clean(self):
+        datos = super().clean()
+        if (datos.get("avisos_correo") or datos.get("avisos_whatsapp") or datos.get("apoderado_email")) \
+                and not datos.get("apoderado_nombre"):
+            self.add_error("apoderado_nombre", "Indique el nombre del apoderado(a).")
+        if datos.get("avisos_correo") and not datos.get("apoderado_email"):
+            self.add_error("apoderado_email", "Falta el correo del apoderado(a) para enviarle avisos.")
+        if datos.get("avisos_whatsapp") and not datos.get("apoderado_telefono"):
+            self.add_error("apoderado_telefono", "Falta el teléfono del apoderado(a) para enviarle avisos por WhatsApp.")
+        return datos
+
+    def guardar_apoderado(self, usuario=None):
+        """Crea o actualiza al apoderado(a) titular en la ficha familiar con su correo y autorización."""
+        from django.utils import timezone
+
+        from .models import Familiar
+        d = self.cleaned_data
+        est = self.instance
+        if not d.get("apoderado_nombre"):
+            return None
+        titular = self.titular()
+        if titular is None:
+            titular = Familiar(estudiante=est, parentesco=Familiar.Parentesco.OTRO, apoderado="TITULAR",
+                               vive_con_estudiante=True, contacto_emergencia=True)
+        titular.nombre = d["apoderado_nombre"]
+        titular.rut = d.get("apoderado_rut") or titular.rut
+        titular.telefono = d.get("apoderado_telefono") or titular.telefono
+        titular.email = d.get("apoderado_email") or ""
+        nuevo = (d.get("avisos_correo") and not titular.avisos_correo) or (d.get("avisos_whatsapp") and not titular.avisos_whatsapp)
+        titular.avisos_correo, titular.avisos_whatsapp = bool(d.get("avisos_correo")), bool(d.get("avisos_whatsapp"))
+        if nuevo or ((titular.avisos_correo or titular.avisos_whatsapp) and not titular.avisos_autorizado):
+            titular.avisos_autorizado = timezone.localdate()
+        titular.actualizado_por = usuario
+        titular.save()
+        return titular
+
+
 class SolicitudCambioForm(EstudianteForm):
     """Mismos datos del estudiante (sin curso ni estado) más el motivo del cambio."""
 

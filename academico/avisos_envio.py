@@ -80,13 +80,32 @@ def estado_claves():
         ("WhatsApp · webhook: clave de verificación", "WHATSAPP_VERIFY_TOKEN"),
         ("WhatsApp · webhook: clave secreta de la app", "WHATSAPP_APP_SECRET"),
         ("Revisión externa (cron-job.org)", "AVISOS_CLAVE_REVISION"),
+        ("Demo: correos y celulares que sí reciben mensajes reales", "AVISOS_DEMO_DESTINOS"),
     ]
     return [{"nombre": n, "variable": v, "puesta": bool(_env(v))} for n, v in filas]
 
 
 def envio_real_permitido():
-    """En la demo los datos son ficticios: nunca se envía a sus apoderados (solo las pruebas del superadmin)."""
+    """En la demo los datos son ficticios: no se envía a sus apoderados (salvo a los destinos de prueba)."""
     return not settings.MODO_DEMO and not getattr(settings, "AVISOS_SIMULAR", False)
+
+
+def _normalizar_destino(valor):
+    valor = (valor or "").strip().lower()
+    return valor if "@" in valor else telefono_whatsapp(valor)
+
+
+def destinos_demo():
+    """Correos y celulares que sí reciben mensajes reales desde la demo (AVISOS_DEMO_DESTINOS, separados por coma)."""
+    return {d for d in (_normalizar_destino(x) for x in re.split(r"[,;\s]+", _env("AVISOS_DEMO_DESTINOS"))) if d}
+
+
+def envio_real_a(destino):
+    """¿Este mensaje puede salir de verdad? En la demo, solo a los destinos de prueba."""
+    if envio_real_permitido():
+        return True
+    return bool(settings.MODO_DEMO and not getattr(settings, "AVISOS_SIMULAR", False)
+                and _normalizar_destino(destino) in destinos_demo())
 
 
 # ------------------------------------------------------------------ teléfonos

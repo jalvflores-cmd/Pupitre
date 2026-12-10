@@ -6,7 +6,7 @@
   <div><h3><i class="bi bi-send"></i> Avisos a apoderados: correo y WhatsApp</h3>
     <div class="sub">Conexión de toda la plataforma con el servicio de correo y con la API oficial de WhatsApp Business (Meta). Las claves nunca se escriben aquí: van como variables de entorno del servidor (en Render, «Environment»). Sin claves, los avisos quedan «simulados».</div></div>
 </div>
-{% if demo %}<div class="alert alert-info small py-2"><i class="bi bi-info-circle"></i> Este es el sitio de demostración: los avisos de los colegios de prueba nunca salen (sus apoderados son ficticios). Solo las pruebas de esta página envían mensajes reales.</div>{% endif %}
+{% if demo %}<div class="alert alert-info small py-2"><i class="bi bi-info-circle"></i> Este es el sitio de demostración: los avisos de los colegios de prueba no salen, porque sus apoderados son ficticios. Para probar de verdad desde la demo, ponga en Render la variable <code>AVISOS_DEMO_DESTINOS</code> con sus correos y celulares de prueba separados por coma (por ejemplo <code>su@correo.cl,+56912345678</code>): solo a esos destinos salen mensajes reales. La prueba de esta página siempre envía.</div>{% endif %}
 <div class="row g-3">
   <div class="col-xl-7">
     <div class="card p-3 p-lg-4 mb-3">

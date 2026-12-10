@@ -232,8 +232,10 @@ def entregar(canal, destino, asunto, texto, parametros_wa, tipo_wa, config, **ca
     registro = EnvioAviso(establecimiento=config.establecimiento, canal=canal, destino=destino, asunto=asunto[:200],
                           mensaje=texto, **campos)
     listo = envio.correo_listo() if canal == Canal.CORREO else envio.whatsapp_listo()
-    if not envio.envio_real_permitido():
-        registro.estado, registro.detalle_estado = E.SIMULADO, "Sitio de demostración: no se envían mensajes reales."
+    if not envio.envio_real_a(destino):
+        registro.estado = E.SIMULADO
+        registro.detalle_estado = ("Sitio de demostración: solo salen mensajes reales a los correos y celulares de "
+                                   "prueba que el superadministrador puso en AVISOS_DEMO_DESTINOS.")
     elif not listo:
         registro.estado = E.SIMULADO
         registro.detalle_estado = f"{'El correo' if canal == Canal.CORREO else 'WhatsApp'} aún no está configurado en el servidor."
@@ -469,7 +471,7 @@ def webhook_whatsapp(request):
 # ------------------------------------------------------------------ pantallas
 
 def _estado_canales(config):
-    real = envio.envio_real_permitido()
+    real = envio.envio_real_permitido() or bool(envio.destinos_demo())
     return [{"nombre": "Correo electrónico", "icono": "bi-envelope", "usa": config.correo,
              "listo": envio.correo_listo(), "real": real},
             {"nombre": "WhatsApp", "icono": "bi-whatsapp", "usa": config.whatsapp,
@@ -507,6 +509,7 @@ def panel(request):
         "todos": ve_todos_los_cursos(request.user), "recientes": envios[:15], "resumen": resumen,
         "n_mes": sum(resumen.values()), "programados": programados[:10], "vista_previa": vista_previa,
         "reglas": ReglaAviso.objects.all(), "real": envio.envio_real_permitido(),
+        "n_destinos_demo": len(envio.destinos_demo()),
         "autorizacion": {"titulares": autorizados.count(),
                          "correo": autorizados.filter(avisos_correo=True).exclude(email="").count(),
                          "whatsapp": autorizados.filter(avisos_whatsapp=True).count()},
@@ -619,8 +622,9 @@ def nuevo_aviso(request):
         else:
             AvisoManual.todos.filter(pk=aviso.pk).update(estado=AvisoManual.Estado.ENVIANDO)
             en_segundo_plano(enviar_aviso_manual, aviso)
-            messages.success(request, "Aviso en envío. En unos minutos verá cada mensaje en el registro"
-                                      f"{' (simulados: no salen mensajes reales)' if not envio.envio_real_permitido() else ''}.")
+            messages.success(request, "Aviso en envío. En unos minutos verá cada mensaje en «Últimos envíos» y en el "
+                                      "registro. Si un apoderado(a) aparece «Sin autorización», revise que tenga "
+                                      "correo o celular y la autorización marcada.")
         return redirect("avisos_apoderados")
     return render(request, "academico/avisos_nuevo.html", {
         "form": form, "todos": todos, "canales": _estado_canales(config)})
