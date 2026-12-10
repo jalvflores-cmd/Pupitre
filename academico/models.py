@@ -2149,6 +2149,119 @@ class RespuestaEnsayo(models.Model):
         constraints = [models.UniqueConstraint(fields=["ensayo", "estudiante"], name="respuesta_ensayo_unica")]
 
 
+class BancoManager(models.Manager):
+    """Preguntas del establecimiento actual más las del banco común de Pupitre (sin establecimiento)."""
+
+    def get_queryset(self):
+        from .tenencia import establecimiento_actual
+        qs = super().get_queryset()
+        est = establecimiento_actual()
+        if est is not None and getattr(est, "pk", None):
+            qs = qs.filter(models.Q(establecimiento=est) | models.Q(establecimiento__isnull=True))
+        return qs
+
+
+class TextoBanco(models.Model):
+    """Texto de lectura o estímulo que comparten varias preguntas del banco."""
+
+    establecimiento = models.ForeignKey(Establecimiento, on_delete=models.CASCADE, null=True, blank=True,
+                                        editable=False, related_name="+",
+                                        help_text="Vacío = banco común de Pupitre (lo carga el superadministrador).")
+    titulo = models.CharField("título", max_length=200, blank=True)
+    texto = models.TextField()
+
+    objects = BancoManager()
+    todos = models.Manager()
+
+    class Meta:
+        verbose_name = "texto del banco"
+        verbose_name_plural = "textos del banco"
+
+    def __str__(self):
+        return self.titulo or self.texto[:60]
+
+
+class PreguntaBanco(models.Model):
+    """Pregunta de selección múltiple reutilizable para armar ensayos SIMCE, DIA y PAES."""
+
+    class Fuente(models.TextChoices):
+        LIBERADA = "LIBERADA", "Prueba liberada oficial (DEMRE / Agencia)"
+        PROPIA = "PROPIA", "Creada por el establecimiento"
+        IA = "IA", "Redactada con IA"
+        TERCEROS = "TERCEROS", "Material de terceros (editorial, preuniversitario)"
+
+    class Dificultad(models.TextChoices):
+        FACIL = "F", "Fácil"
+        MEDIA = "M", "Media"
+        DIFICIL = "D", "Difícil"
+
+    class Estado(models.TextChoices):
+        BORRADOR = "BORRADOR", "Por revisar"
+        APROBADA = "APROBADA", "Aprobada"
+
+    MAX_IMAGEN = 2 * 1024 * 1024
+
+    establecimiento = models.ForeignKey(Establecimiento, on_delete=models.CASCADE, null=True, blank=True,
+                                        editable=False, related_name="+",
+                                        help_text="Vacío = banco común de Pupitre (lo carga el superadministrador).")
+    tipo = models.CharField(max_length=5, choices=Ensayo.Tipo.choices, blank=True,
+                            help_text="Vacío = sirve para cualquier tipo de ensayo.")
+    prueba = models.CharField("prueba o área", max_length=3, choices=Ensayo.Prueba.choices)
+    grado = models.PositiveSmallIntegerField("nivel", choices=GRADOS_CURRICULUM, null=True, blank=True)
+    eje = models.CharField("eje temático", max_length=80, blank=True)
+    oa = models.CharField("OA", max_length=20, blank=True)
+    habilidad = models.CharField(max_length=80, blank=True)
+    dificultad = models.CharField(max_length=1, choices=Dificultad.choices, default=Dificultad.MEDIA)
+    texto = models.ForeignKey(TextoBanco, on_delete=models.SET_NULL, null=True, blank=True, related_name="preguntas",
+                              verbose_name="texto de lectura")
+    enunciado = models.TextField()
+    alternativas = models.JSONField(default=list, help_text="Textos de las alternativas A, B, C… en orden.")
+    clave = models.CharField(max_length=1, blank=True)
+    imagen = models.BinaryField(null=True, blank=True, editable=False)
+    imagen_tipo = models.CharField(max_length=40, blank=True, editable=False)
+    fuente = models.CharField(max_length=10, choices=Fuente.choices, default=Fuente.PROPIA)
+    referencia = models.CharField("referencia de la fuente", max_length=200, blank=True,
+                                  help_text="Por ejemplo: «DEMRE, PAES M1 2024, pregunta 12».")
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.BORRADOR)
+    resultados = models.JSONField(default=dict, editable=False,
+                                  help_text="{id de ensayo: [aciertos, respuestas]} para la dificultad real.")
+    creada_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, editable=False)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    objects = BancoManager()
+    todos = models.Manager()
+
+    class Meta:
+        verbose_name = "pregunta del banco"
+        verbose_name_plural = "preguntas del banco"
+        ordering = ["prueba", "grado", "eje", "id"]
+
+    def __str__(self):
+        return self.enunciado[:80]
+
+    @property
+    def comun(self):
+        return self.establecimiento_id is None
+
+    @property
+    def veces_aplicada(self):
+        return len(self.resultados or {})
+
+    @property
+    def logro(self):
+        """% de logro real en los ensayos donde se aplicó (None si aún no tiene respuestas)."""
+        aciertos = sum(v[0] for v in (self.resultados or {}).values())
+        total = sum(v[1] for v in (self.resultados or {}).values())
+        return round(100 * aciertos / total) if total else None
+
+    @property
+    def dificultad_real(self):
+        logro = self.logro
+        if logro is None:
+            return ""
+        return "Fácil" if logro >= 75 else "Media" if logro >= 50 else "Difícil"
+
+
 class InstrumentoTerritorial(models.Model):
     """Planes del sostenedor que orientan los PME: Plan Estratégico Local (PEL) y Plan Anual Local (PAL) de un SLEP,
     o el plan equivalente de otro sostenedor."""

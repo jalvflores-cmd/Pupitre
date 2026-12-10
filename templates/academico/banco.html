@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block titulo %}Banco de preguntas{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><div class="miga"><a href="{% url 'ensayos' %}">Ensayos</a></div>
+    <h3><i class="bi bi-collection text-primary"></i> Banco de preguntas</h3>
+    <div class="sub">Preguntas reutilizables para armar ensayos SIMCE, DIA y PAES. Su establecimiento ve su banco y el banco común de Pupitre (pruebas liberadas oficiales).</div></div>
+  {% if editar %}<div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-sm btn-primary" href="{% url 'banco_importar' %}{% if g.prueba %}?prueba={{ g.prueba }}{% endif %}"><i class="bi bi-upload"></i> Subir archivo o extraer preguntas</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'banco_nueva' %}{% if g.prueba %}?prueba={{ g.prueba }}{% endif %}"><i class="bi bi-plus-lg"></i> Nueva pregunta</a>
+    <a class="btn btn-sm btn-outline-success" href="{% url 'banco_plantilla' %}"><i class="bi bi-file-excel"></i> Planilla Excel</a>
+  </div>{% endif %}
+</div>
+
+<form method="get" class="card p-2 p-lg-3 mb-3"><div class="row g-2 align-items-end small">
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Banco</label><select name="origen" class="form-select form-select-sm">
+    <option value="">Todos</option><option value="propio" {% if g.origen == "propio" %}selected{% endif %}>Del establecimiento</option><option value="comun" {% if g.origen == "comun" %}selected{% endif %}>Común de Pupitre</option></select></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Tipo</label><select name="tipo" class="form-select form-select-sm"><option value="">Todos</option>{% for v, n in tipos %}<option value="{{ v }}" {% if g.tipo == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Prueba</label><select name="prueba" class="form-select form-select-sm"><option value="">Todas</option>{% for v, n in pruebas %}<option value="{{ v }}" {% if g.prueba == v %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Nivel</label><select name="grado" class="form-select form-select-sm"><option value="">Todos</option>{% for v, n in grados %}<option value="{{ v }}" {% if g.grado == v|stringformat:"s" %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Eje</label><input name="eje" list="lista-ejes" value="{{ g.eje }}" class="form-control form-control-sm"><datalist id="lista-ejes">{% for e in ejes %}<option value="{{ e }}">{% endfor %}</datalist></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Habilidad</label><input name="habilidad" value="{{ g.habilidad }}" class="form-control form-control-sm"></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">OA</label><input name="oa" value="{{ g.oa }}" class="form-control form-control-sm" placeholder="Ej.: OA 4"></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Dificultad</label><select name="dificultad" class="form-select form-select-sm"><option value="">Todas</option>{% for v, n in dificultades %}<option value="{{ v }}" {% if g.dificultad == v %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Estado</label><select name="estado" class="form-select form-select-sm"><option value="">Todos</option>{% for v, n in estados %}<option value="{{ v }}" {% if g.estado == v %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Fuente</label><select name="fuente" class="form-select form-select-sm"><option value="">Todas</option>{% for v, n in fuentes %}<option value="{{ v }}" {% if g.fuente == v %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="col-8 col-md-2"><label class="form-label small mb-1">Buscar</label><input name="q" value="{{ g.q }}" class="form-control form-control-sm" placeholder="palabra del enunciado"></div>
+  <div class="col-4 col-md-2 d-flex gap-1"><button class="btn btn-sm btn-primary"><i class="bi bi-funnel"></i> Filtrar</button><a class="btn btn-sm btn-outline-secondary" href="?">Limpiar</a></div>
+</div></form>
+
+<form method="post" id="form-banco">{% csrf_token %}
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="d-flex flex-wrap gap-3 small mb-2 align-items-center">
+      <span><b>{{ resumen.total }}</b> pregunta(s)</span><span class="text-success"><b>{{ resumen.aprobadas }}</b> aprobada(s)</span><span class="text-primary"><b>{{ resumen.comun }}</b> del banco común</span>
+      {% if editar %}<span class="ms-auto d-flex gap-1">
+        <button class="btn btn-sm btn-outline-success" name="accion" value="aprobar"><i class="bi bi-check2-circle"></i> Aprobar marcadas</button>
+        <button class="btn btn-sm btn-outline-secondary" name="accion" value="borrador">Volver a revisión</button>
+        <button class="btn btn-sm btn-outline-danger" name="accion" value="eliminar" onclick="return confirm('¿Eliminar las preguntas marcadas?');"><i class="bi bi-trash"></i></button></span>{% endif %}
+    </div>
+    <div class="card p-2 p-lg-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr>{% if editar %}<th><input type="checkbox" class="form-check-input" aria-label="Marcar todas" onclick="document.querySelectorAll('.sel').forEach(c=>c.checked=this.checked)"></th>{% endif %}<th>Pregunta</th><th>Etiquetas</th><th class="text-center">Dificultad</th><th>Fuente · estado</th></tr></thead>
+      {% for p in preguntas %}
+      <tr>{% if editar %}<td><input type="checkbox" name="sel" value="{{ p.pk }}" class="form-check-input sel" aria-label="Marcar"></td>{% endif %}
+        <td style="min-width:18rem"><a href="{% url 'banco_pregunta' p.pk %}" class="text-decoration-none">{{ p.enunciado|truncatechars:140 }}</a>
+          {% if p.texto_id %}<div class="small text-muted"><i class="bi bi-file-text"></i> {{ p.texto|truncatechars:70 }}</div>{% endif %}
+          <div class="small text-muted">{% for a in p.alternativas %}<span class="me-2">{{ letras|slice:forloop.counter|last }}) {{ a|truncatechars:28 }}</span>{% endfor %}{% if p.clave %} · <span class="text-success">Clave {{ p.clave }}</span>{% else %} · <span class="text-danger">Sin clave</span>{% endif %}{% if p.imagen_tipo %} · <i class="bi bi-image"></i>{% endif %}</div></td>
+        <td class="small" style="min-width:10rem">{{ p.tipo|default:"Todo tipo" }} · {{ p.get_prueba_display }}{% if p.grado %} · {{ p.get_grado_display }}{% endif %}
+          <div class="text-muted">{% if p.eje %}{{ p.eje }}{% endif %}{% if p.oa %} · {{ p.oa }}{% endif %}{% if p.habilidad %} · {{ p.habilidad }}{% endif %}</div></td>
+        <td class="text-center small text-nowrap">{{ p.get_dificultad_display }}{% if p.logro is not None %}<div class="text-muted" title="Logro real en {{ p.veces_aplicada }} ensayo(s)">real: {{ p.dificultad_real }} ({{ p.logro }} %)</div>{% endif %}</td>
+        <td class="small">{% if p.comun %}<span class="badge bg-primary-subtle text-primary-emphasis">Común</span> {% endif %}{% if p.fuente == "TERCEROS" %}<span class="badge bg-warning-subtle text-warning-emphasis" title="Material con derechos de terceros">Derechos de terceros</span>{% elif p.fuente == "LIBERADA" %}<span class="badge bg-info-subtle text-info-emphasis">Liberada oficial</span>{% else %}<span class="text-muted">{{ p.get_fuente_display }}</span>{% endif %}
+          <div>{% if p.estado == "APROBADA" %}<span class="text-success"><i class="bi bi-check-circle-fill"></i> Aprobada</span>{% else %}<span class="text-warning-emphasis"><i class="bi bi-hourglass-split"></i> Por revisar</span>{% endif %}</div>
+          {% if p.referencia %}<div class="text-muted">{{ p.referencia|truncatechars:40 }}</div>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="5" class="text-muted small">No hay preguntas con estos filtros.{% if editar %} Súbalas desde un archivo (PDF, Word o Excel), extráigalas del material de apoyo, envíelas desde un ensayo o escríbalas a mano.{% endif %}</td></tr>{% endfor %}
+    </table></div>{% if total > preguntas|length %}<div class="small text-muted mt-2">Se muestran las primeras {{ preguntas|length }} de {{ total }}. Use los filtros para acotar.</div>{% endif %}</div>
+    <div class="small text-muted mt-2"><i class="bi bi-info-circle"></i> {{ aviso }} La dificultad «real» se calcula con el logro de los cursos donde la pregunta se aplicó (75 % o más: fácil; menos de 50 %: difícil).</div>
+  </div>
+  {% if editar %}
+  <div class="col-xl-4"><div class="card p-3">
+    <h5 class="mb-1">Armar ensayo</h5>
+    <div class="small text-muted mb-2">Marque preguntas en la tabla o deje que Pupitre elija con los filtros actuales (solo aprobadas, equilibradas por eje y de fácil a difícil). Las preguntas de un mismo texto quedan juntas.</div>
+    {% for f in armar %}{% if f.name == "modo" %}<div class="mb-2">{% for r in f %}<div class="form-check">{{ r.tag }}<label class="form-check-label small" for="{{ r.id_for_label }}">{{ r.choice_label }}</label></div>{% endfor %}</div>
+    {% elif f.name == "barajar" %}<div class="form-check mb-2">{{ f }}<label class="form-check-label small" for="{{ f.id_for_label }}">{{ f.label }}</label></div>
+    {% else %}<div class="mb-2"><label class="form-label small mb-1" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endif %}{% endfor %}
+    {% for e in armar.non_field_errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    <button class="btn btn-primary btn-sm" name="accion" value="armar"><i class="bi bi-magic"></i> Armar ensayo</button>
+    <div class="form-text">El ensayo queda listo con cuadernillo y pauta: luego se imprime, se aplica y se analiza como cualquier ensayo. Con dos formas se crean dos ensayos del mismo curso.</div>
+  </div></div>
+  {% endif %}
+</div>
+</form>
+{% endblock %}

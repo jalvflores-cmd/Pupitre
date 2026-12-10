@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}{% if p.pk %}Pregunta del banco{% else %}Nueva pregunta{% endif %}{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><div class="miga"><a href="{% url 'ensayos' %}">Ensayos</a> › <a href="{% url 'banco' %}">Banco de preguntas</a></div>
+    <h3>{% if p.pk %}Pregunta del banco{% else %}Nueva pregunta{% endif %}{% if p.pk and p.comun %} <span class="badge bg-primary-subtle text-primary-emphasis fs-6">Banco común</span>{% endif %}</h3>
+    {% if p.pk %}<div class="sub">{{ p.get_estado_display }}{% if p.logro is not None %} · aplicada en {{ p.veces_aplicada }} ensayo(s), logro real {{ p.logro }} % ({{ p.dificultad_real }}){% endif %}{% if p.creada_por %} · cargada por {{ p.creada_por.get_full_name|default:p.creada_por.username }}{% endif %}</div>{% endif %}</div>
+  {% if p.pk and editar %}<form method="post" onsubmit="return confirm('¿Eliminar esta pregunta del banco?');">{% csrf_token %}<input type="hidden" name="accion" value="eliminar"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Eliminar</button></form>{% endif %}
+</div>
+{% if p.pk and p.comun and not editar %}<div class="alert alert-info small">Esta pregunta es del banco común de Pupitre: puede usarla para armar ensayos, pero solo el superadministrador la modifica.</div>{% endif %}
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+<fieldset {% if not editar %}disabled{% endif %}>
+<div class="row g-4">
+  <div class="col-xl-8"><div class="card p-3">
+    <div class="mb-2"><label class="form-label small mb-1" for="{{ form.texto_lectura.id_for_label }}">{{ form.texto_lectura.label }}</label>{{ form.texto_lectura }}<div class="form-text">{{ form.texto_lectura.help_text }}{% if hermanas %} Este texto lo comparten {{ hermanas|length }} pregunta(s) más.{% endif %}</div></div>
+    <div class="mb-2"><label class="form-label small mb-1" for="{{ form.enunciado.id_for_label }}">Enunciado</label>{{ form.enunciado }}{% for e in form.enunciado.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% for f in form %}{% if f.name|slice:":4" == "alt_" %}<div class="input-group input-group-sm mb-1"><span class="input-group-text">{{ f.label }}</span>{{ f }}</div>{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}{% endif %}{% endfor %}
+    <div class="form-text mb-2">Deje vacías las últimas alternativas si son menos de cinco.</div>
+    {% for e in form.non_field_errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    {% if p.imagen_tipo %}<div class="mb-2"><img src="{% url 'banco_imagen' p.pk %}" alt="Imagen de la pregunta" style="max-width:100%;max-height:260px" class="border rounded"></div>{% endif %}
+    <div class="mb-2"><label class="form-label small mb-1" for="{{ form.imagen_subida.id_for_label }}">{{ form.imagen_subida.label }}</label>{{ form.imagen_subida }}<div class="form-text">{{ form.imagen_subida.help_text }}</div>{% for e in form.imagen_subida.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% if form.quitar_imagen %}<div class="form-check">{{ form.quitar_imagen }}<label class="form-check-label small" for="{{ form.quitar_imagen.id_for_label }}">{{ form.quitar_imagen.label }}</label></div>{% endif %}
+  </div></div>
+  <div class="col-xl-4"><div class="card p-3">
+    {% for f in form %}{% if f.name in "clave tipo prueba grado eje oa habilidad dificultad fuente referencia estado" and f.name|slice:":4" != "alt_" %}
+      <div class="mb-2"><label class="form-label small mb-1" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    {% endif %}{% endfor %}
+    {% if form.comun %}<div class="form-check mb-2">{{ form.comun }}<label class="form-check-label small" for="{{ form.comun.id_for_label }}">{{ form.comun.label }}</label></div>{% endif %}
+    <div class="small text-muted mb-2">Ejes sugeridos: {% for k, v in ejes.items %}<span class="d-block"><b>{{ k }}</b>: {{ v|join:", " }}</span>{% endfor %}</div>
+    {% if editar %}<div class="d-flex gap-2"><button class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i> Guardar</button>
+      <button class="btn btn-outline-primary btn-sm" name="otra" value="1">Guardar y agregar otra</button></div>{% endif %}
+    <div class="form-text mt-2">{{ aviso }}</div>
+  </div></div>
+</div>
+</fieldset>
+</form>
+{% endblock %}

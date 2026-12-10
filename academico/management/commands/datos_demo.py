@@ -96,6 +96,7 @@ class Command(BaseCommand):
         self.demo_pei(escuela)
         self.demo_planes_territoriales(escuela)
         self.demo_ensayos(escuela)
+        self.demo_banco(escuela)
         self.demo_familias()
         self.demo_avisos()
         self.stdout.write(self.style.SUCCESS(
@@ -1021,6 +1022,21 @@ class Command(BaseCommand):
                                  for p in pauta)
                 RespuestaEnsayo.objects.create(ensayo=ensayo, estudiante=est, respuestas=letras)
 
+    def demo_banco(self, escuela):
+        """Preguntas originales de ejemplo en el banco del establecimiento (solo si aún no tiene)."""
+        from academico import banco
+        from academico.ensayos import leer_cuadernillo
+        from academico.models import PreguntaBanco
+
+        with en_establecimiento(escuela):
+            if PreguntaBanco.objects.filter(establecimiento=escuela).exists():
+                return
+            for comunes, texto in BANCO_DEMO:
+                bloques, pauta = leer_cuadernillo(texto)
+                creadas = banco.guardar_bloques(bloques, pauta, dict(comunes, fuente="PROPIA",
+                                                                      referencia="Ejemplo de Pupitre"), None)
+                PreguntaBanco.objects.filter(pk__in=[p.pk for p in creadas[:-1]]).update(estado="APROBADA")
+
     def demo_calendario(self):
         """Eventos del calendario alrededor de hoy (solo en establecimientos que aún no tienen ninguno)."""
         from academico.models import EventoCalendario
@@ -1271,3 +1287,116 @@ LICEOS[2]["personal"] = _personal_liceo("poli", [
     ("profe.gastronomia.poli", "Juan Pablo", "Méndez Rivera", Perfil.Rol.PROFESOR, "DOCENTE",
      "Chef Profesional / Técnico(a) en Gastronomía", "Especialidad Gastronomía", 44)]
 LICEOS[2]["asignaciones"] = _ASIG_COMUNES("poli") + [("profe.gastronomia.poli", [], "Gastronomía")]
+
+
+# Preguntas originales de ejemplo para el banco de preguntas de la demo (no son ítems oficiales).
+BANCO_DEMO = [
+    ({"tipo": "SIMCE", "prueba": "LEC", "grado": 4}, """TEXTO 1: El huemul
+El huemul es un ciervo que vive en los bosques y montañas del sur de Chile y Argentina. Tiene un pelaje café
+que lo ayuda a esconderse entre los árboles. Se alimenta de hojas, brotes y arbustos.
+Hoy quedan pocos huemules, por eso es una especie protegida. Junto al cóndor, aparece en el escudo de Chile.
+
+1. ¿Dónde vive el huemul?
+A) En el desierto del norte.
+B) En bosques y montañas del sur.
+C) En las playas del centro.
+D) En las islas del Pacífico.
+Clave: B | Habilidad: Localizar | OA: OA 4 | Eje: Texto no literario | Dificultad: fácil
+
+2. ¿Para qué le sirve al huemul su pelaje café?
+A) Para abrigarse en la nieve.
+B) Para correr más rápido.
+C) Para esconderse entre los árboles.
+D) Para atraer a otros huemules.
+Clave: C | Habilidad: Localizar | OA: OA 4 | Eje: Texto no literario | Dificultad: fácil
+
+3. ¿Por qué el huemul es una especie protegida?
+A) Porque es muy grande.
+B) Porque come hojas.
+C) Porque aparece en el escudo.
+D) Porque quedan pocos ejemplares.
+Clave: D | Habilidad: Interpretar y relacionar | OA: OA 6 | Eje: Texto no literario | Dificultad: media
+
+4. ¿Cuál es el propósito principal del texto?
+A) Contar una aventura.
+B) Informar sobre un animal.
+C) Convencer de visitar el sur.
+D) Explicar cómo dibujar un ciervo.
+Clave: B | Habilidad: Reflexionar y evaluar | OA: OA 6 | Eje: Texto no literario | Dificultad: media
+
+TEXTO 2: La semilla
+Martina plantó una semilla en un tarro con tierra. Cada mañana la regaba antes de ir a la escuela.
+Pasaron muchos días y nada aparecía. Un sábado, al despertar, vio una pequeña hoja verde. Martina sonrió:
+su paciencia había dado frutos.
+
+5. ¿Qué hacía Martina cada mañana?
+A) Regaba la semilla.
+B) Compraba tierra.
+C) Dibujaba una hoja.
+D) Visitaba a su abuela.
+Clave: A | Habilidad: Localizar | OA: OA 3 | Eje: Texto literario | Dificultad: fácil
+
+6. ¿Qué significa «su paciencia había dado frutos»?
+A) Que el árbol tenía frutas.
+B) Que Martina estaba cansada.
+C) Que esperar valió la pena.
+D) Que la planta murió.
+Clave: C | Habilidad: Interpretar y relacionar | OA: OA 3 | Eje: Texto literario | Dificultad: difícil
+"""),
+    ({"tipo": "SIMCE", "prueba": "MAT", "grado": 8}, """1. ¿Cuál es el resultado de (-3) · 4 + 10?
+A) -22
+B) -2
+C) 2
+D) 22
+Clave: B | Habilidad: Aplicar | OA: OA 1 | Eje: Números | Dificultad: fácil
+
+2. Una polera cuesta $12.000 y tiene un 25 % de descuento. ¿Cuánto se paga?
+A) $3.000
+B) $8.000
+C) $9.000
+D) $11.750
+Clave: C | Habilidad: Resolver problemas | OA: OA 4 | Eje: Números | Dificultad: media
+
+3. Si 3x + 5 = 20, ¿cuál es el valor de x?
+A) 3
+B) 5
+C) 8
+D) 15
+Clave: B | Habilidad: Aplicar | OA: OA 8 | Eje: Álgebra y funciones | Dificultad: fácil
+
+4. Un rectángulo mide 8 cm de largo y 5 cm de ancho. ¿Cuál es su área?
+A) 13 cm²
+B) 26 cm²
+C) 40 cm²
+D) 80 cm²
+Clave: C | Habilidad: Aplicar | OA: OA 11 | Eje: Geometría | Dificultad: fácil
+
+5. Un triángulo rectángulo tiene catetos de 6 cm y 8 cm. ¿Cuánto mide su hipotenusa?
+A) 10 cm
+B) 12 cm
+C) 14 cm
+D) 48 cm
+Clave: A | Habilidad: Resolver problemas | OA: OA 12 | Eje: Geometría | Dificultad: media
+
+6. Las notas de Pedro son 5,0; 6,0; 4,0 y 7,0. ¿Cuál es su promedio?
+A) 5,0
+B) 5,5
+C) 6,0
+D) 22,0
+Clave: B | Habilidad: Aplicar | OA: OA 15 | Eje: Probabilidad y estadística | Dificultad: fácil
+
+7. Se lanza un dado común. ¿Cuál es la probabilidad de obtener un número par?
+A) 1/6
+B) 1/3
+C) 1/2
+D) 2/3
+Clave: C | Habilidad: Razonar | OA: OA 17 | Eje: Probabilidad y estadística | Dificultad: media
+
+8. La función f(x) = 2x - 1, ¿qué valor toma en x = -2?
+A) -5
+B) -3
+C) 3
+D) 5
+Clave: A | Habilidad: Representar | OA: OA 10 | Eje: Álgebra y funciones | Dificultad: difícil
+"""),
+]

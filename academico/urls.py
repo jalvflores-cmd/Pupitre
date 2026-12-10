@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (avisos, cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, informe_personalidad, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
+from . import (avisos, banco, cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, informe_personalidad, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
                resultados, views)
 
 urlpatterns = [
@@ -67,6 +67,12 @@ urlpatterns = [
     path("ensayos/", ensayos.lista, name="ensayos"),
     path("ensayos/<int:pk>/", ensayos.detalle, name="ensayo_detalle"),
     path("ensayos/material/", ensayos.material, name="ensayos_material"),
+    path("ensayos/banco/", banco.lista, name="banco"),
+    path("ensayos/banco/nueva/", banco.pregunta, name="banco_nueva"),
+    path("ensayos/banco/importar/", banco.importar, name="banco_importar"),
+    path("ensayos/banco/plantilla.xlsx", banco.plantilla, name="banco_plantilla"),
+    path("ensayos/banco/<int:pk>/", banco.pregunta, name="banco_pregunta"),
+    path("ensayos/banco/<int:pk>/imagen/", banco.imagen, name="banco_imagen"),
     path("ensayos/material/<int:pk>/", ensayos.material_descargar, name="ensayos_material_descargar"),
     path("ensayos/material/<int:pk>/eliminar/", ensayos.material_eliminar, name="ensayos_material_eliminar"),
     path("ensayos/<int:pk>/eliminar/", ensayos.eliminar, name="ensayo_eliminar"),

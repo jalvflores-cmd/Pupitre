@@ -16,7 +16,7 @@ from django.utils.http import content_disposition_header
 from django.db.models import Q as models_q
 from django.views.decorators.http import require_POST
 
-from . import graficos
+from . import banco, graficos
 from .curriculo import grado_de_curso
 from .forms import BootstrapMixin
 from .models import AsignaturaCurso, Ensayo, Estudiante, RespuestaEnsayo, ResultadoSimce, anio_actual
@@ -77,7 +77,7 @@ class EnsayoForm(BootstrapMixin, forms.ModelForm):
 
 _PREGUNTA = re.compile(r"^\s*(\d{1,2})\s*[.)-]\s+(.+)$")
 _ALTERNATIVA = re.compile(r"^\s*([A-Ea-e])\s*[).]\s*(.+)$")
-_DATOS = re.compile(r"^\s*clave\s*:\s*([A-Ea-e])\b(.*)$", re.I)
+_DATOS = re.compile(r"^\s*clave\s*:\s*([A-Ea-e?\-])(?![\w])(.*)$", re.I)
 
 
 def leer_cuadernillo(texto):
@@ -94,7 +94,8 @@ def leer_cuadernillo(texto):
             continue
         if m := _DATOS.match(linea):
             if actual:
-                datos = {"clave": m.group(1).upper()}
+                letra = m.group(1).upper()
+                datos = {"clave": letra if letra in LETRAS else ""}
                 for parte in m.group(2).split("|"):
                     k, _, v = parte.partition(":")
                     k = k.strip().lower()
@@ -102,6 +103,10 @@ def leer_cuadernillo(texto):
                         datos["habilidad"] = v.strip()[:80]
                     elif k.startswith("oa"):
                         datos["oa"] = v.strip().upper()[:20]
+                    elif k.startswith("eje"):
+                        datos["eje"] = v.strip()[:80]
+                    elif k.startswith("dificultad"):
+                        datos["dificultad"] = v.strip()[:10]
                 pauta[actual["n"]] = datos
             continue
         if m := _PREGUNTA.match(linea):
@@ -127,7 +132,7 @@ def _ajustar_pauta(ensayo, pauta):
     preguntas = list(ensayo.preguntas) + [{"clave": "", "habilidad": "", "oa": ""}] * (n - len(ensayo.preguntas))
     for numero, datos in pauta.items():
         actual = dict(preguntas[numero - 1])
-        actual.update({k: v for k, v in datos.items() if v})
+        actual.update({k: v for k, v in datos.items() if v and k in ("clave", "habilidad", "oa")})
         preguntas[numero - 1] = actual
     ensayo.preguntas = preguntas
 
@@ -298,11 +303,13 @@ def detalle(request, pk):
         exigir(editar)
         accion = request.POST.get("accion")
         if accion == "pauta":
-            ensayo.preguntas = [{"clave": (request.POST.get(f"clave_{i}") or "").upper()[:1],
+            ensayo.preguntas = [{**{k: v for k, v in p.items() if k == "banco"},
+                                 "clave": (request.POST.get(f"clave_{i}") or "").upper()[:1],
                                  "habilidad": (request.POST.get(f"hab_{i}") or "")[:80],
                                  "oa": (request.POST.get(f"oa_{i}") or "").strip().upper()[:20]}
-                                for i in range(len(ensayo.preguntas))]
+                                for i, p in enumerate(ensayo.preguntas)]
             ensayo.save(update_fields=["preguntas"])
+            banco.registrar_resultados(ensayo)
             messages.success(request, "Pauta guardada.")
             return redirect(f"{request.path}#pauta")
         if accion == "respuestas":
@@ -314,6 +321,7 @@ def detalle(request, pk):
                     n += 1
                 else:
                     RespuestaEnsayo.objects.filter(ensayo=ensayo, estudiante=est).delete()
+            banco.registrar_resultados(ensayo)
             messages.success(request, f"Respuestas guardadas de {n} estudiante(s).")
             return redirect(f"{request.path}#analisis")
         if accion == "cuadernillo":
@@ -345,9 +353,18 @@ def detalle(request, pk):
                 cuadernillo="", creado_por=request.user)
             messages.success(request, "Se creó una nueva versión vacía. Genérela con IA o escriba su cuadernillo.")
             return redirect("ensayo_detalle", pk=copia.pk)
+        if accion == "al_banco":
+            n = banco.desde_ensayo(ensayo, request.user)
+            if n:
+                messages.success(request, f"Se enviaron {n} pregunta(s) al banco del establecimiento. Quedan «por revisar» "
+                                          "hasta que UTP las apruebe.")
+            else:
+                messages.info(request, "No hay preguntas nuevas para enviar al banco (ya están o el cuadernillo está vacío).")
+            return redirect(f"{request.path}#cuadernillo")
         if accion == "excel" and request.FILES.get("archivo"):
             try:
                 n = importar_excel(ensayo, request.FILES["archivo"], estudiantes)
+                banco.registrar_resultados(ensayo)
                 messages.success(request, f"Se importaron las respuestas de {n} estudiante(s).")
             except ValueError as e:
                 messages.error(request, str(e))
@@ -359,6 +376,7 @@ def detalle(request, pk):
         "habilidades": HABILIDADES.get(ensayo.prueba, []), "letras": LETRAS,
         "pauta": list(enumerate(ensayo.preguntas)),
         "n_cuadernillo": sum(1 for b in leer_cuadernillo(ensayo.cuadernillo)[0] if b["tipo"] == "pregunta"),
+        "en_banco": bool(ensayo.preguntas) and all(p.get("banco") for p in ensayo.preguntas),
         "ia": editar and _ia(ensayo), "materiales": materiales_para(ensayo) if editar else [],
         "filas_resp": [(e, previas.get(e.pk, "")) for e in estudiantes],
         "g_habilidad": graficos.barras([(h, v) for h, v, _ in a["habilidades"]], maximo=100, sufijo=" %", dec=0,
@@ -379,6 +397,7 @@ def _ia(ensayo):
 def eliminar(request, pk):
     ensayo = get_object_or_404(Ensayo, pk=pk)
     exigir(puede_crear(request.user, ensayo.curso))
+    banco.olvidar_ensayo(ensayo)
     ensayo.delete()
     messages.success(request, "Ensayo eliminado.")
     return redirect("ensayos")
@@ -511,7 +530,9 @@ def imprimir(request, pk):
                     h.append(Paragraph(escape(linea) or "&nbsp;", negrita if linea.isupper() else lectura))
                 h.append(Spacer(1, 6))
             else:
-                partes = [Paragraph(f"<b>{b['n']}.</b> " + escape(b["enunciado"]).replace("\n", "<br/>"), E_NORMAL)]
+                enunciado, imagenes = _imagenes(b["enunciado"])
+                partes = [Paragraph(f"<b>{b['n']}.</b> " + escape(enunciado).replace("\n", "<br/>"), E_NORMAL)]
+                partes += imagenes
                 partes += [Paragraph(f"{l}) {escape(t)}", alt) for l, t in b["alternativas"]]
                 h.append(KeepTogether(partes + [Spacer(1, 8)]))
         h.append(PageBreak())
@@ -550,6 +571,32 @@ def imprimir(request, pk):
     nombre = {"cuadernillo": "cuadernillo", "hojas": "hojas_respuesta"}.get(parte, "ensayo")
     r["Content-Disposition"] = f'inline; filename="{nombre}_{ensayo.pk}.pdf"'
     return r
+
+
+_IMAGEN = re.compile(r"\[\[imagen:(\d+)\]\]")
+
+
+def _imagenes(enunciado):
+    """Quita del enunciado las marcas [[imagen:N]] (preguntas del banco con imagen) y devuelve sus imágenes."""
+    from reportlab.lib.units import cm
+    from reportlab.lib.utils import ImageReader
+    from reportlab.platypus import Image, Spacer
+
+    from .models import PreguntaBanco
+
+    ids = [int(x) for x in _IMAGEN.findall(enunciado)]
+    if not ids:
+        return enunciado, []
+    salida = []
+    for p in PreguntaBanco.objects.filter(pk__in=ids).exclude(imagen=None):
+        try:
+            datos = bytes(p.imagen)
+            ancho, alto = ImageReader(BytesIO(datos)).getSize()
+        except Exception:
+            continue
+        escala = min(12 * cm / ancho, 7 * cm / alto, 1.0)
+        salida += [Spacer(1, 4), Image(BytesIO(datos), width=ancho * escala, height=alto * escala, hAlign="LEFT")]
+    return _IMAGEN.sub("", enunciado).strip(), salida
 
 
 # --------------------------------------------------------------------------- material de apoyo
