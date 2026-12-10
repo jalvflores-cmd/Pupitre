@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titulo %}Configurar avisos a apoderados{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-gear"></i> Configurar avisos a apoderados</h3>
+    <div class="sub">Canales, hora de la revisión diaria, alertas automáticas y el texto que recibe cada apoderado(a).</div></div>
+  <a class="btn btn-sm btn-outline-secondary" href="{% url 'avisos_apoderados' %}"><i class="bi bi-arrow-left"></i> Volver</a>
+</div>
+<form method="post">{% csrf_token %}
+<fieldset{% if not editable %} disabled{% endif %}>
+<div class="card p-3 p-lg-4 mb-3">
+  <h6 class="mb-3">General</h6>
+  {{ form.non_field_errors }}
+  <div class="row g-3">
+    {% for f in form %}
+      <div class="col-md-4">
+        {% if f.field.widget.input_type == "checkbox" %}
+          <div class="form-check mt-2">{{ f }} <label class="form-check-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label></div>
+        {% else %}<label class="form-label small" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% endif %}
+        {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}
+        {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+  <div class="small text-muted mt-3">
+    {% for c in canales %}<i class="bi {{ c.icono }}"></i> {{ c.nombre }}: {% if not c.real %}simulado (sitio de demostración){% elif c.listo %}funcionando{% else %}simulado hasta que el administrador de la plataforma lo configure{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
+  </div>
+</div>
+
+<div class="card p-3 p-lg-4 mb-3">
+  <h6 class="mb-1">Alertas automáticas</h6>
+  <p class="small text-muted">Variables que puede usar en el asunto y el texto:
+    {% for v in variables %}<code>{{ "{" }}{{ v }}{{ "}" }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}.
+    <code>{detalle}</code> es la frase que arma Pupitre (por ejemplo, «registra 3 días seguidos de inasistencia (desde el 05/12)»).
+    Por WhatsApp se envía la plantilla aprobada por Meta con el nombre del apoderado(a), el estudiante y el detalle.</p>
+  {% for r in reglas %}
+  <div class="border rounded p-3 mb-3">
+    <div class="d-flex align-items-center gap-2 mb-1">
+      <div class="form-check form-switch mb-0">{{ r.activa }}</div>
+      <b>{{ r.instance.get_tipo_display }}</b>
+    </div>
+    <div class="small text-muted mb-2">{{ r.instance.explicacion }}</div>
+    <div class="row g-2 align-items-end">
+      {% if r.instance.unidad %}<div class="col-6 col-md-2"><label class="form-label small mb-1">Umbral ({{ r.instance.unidad }})</label>{{ r.umbral }}{% for e in r.umbral.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+      {% else %}<input type="hidden" name="{{ r.umbral.html_name }}" value="{{ r.umbral.value|default:0 }}">{% endif %}
+      {% if r.instance.tipo == "ANOTACION_NEGATIVA" %}<div class="col-6 col-md-3"><label class="form-label small mb-1">{{ r.gravedad.label|capfirst }}</label>{{ r.gravedad }}</div>
+      {% else %}<input type="hidden" name="{{ r.gravedad.html_name }}" value="{{ r.gravedad.value }}">{% endif %}
+      {% if r.instance.tipo == "AUSENCIAS_SEGUIDAS" or r.instance.tipo == "ASISTENCIA_BAJA" or r.instance.tipo == "PROMEDIO_BAJO" %}<div class="col-6 col-md-2"><label class="form-label small mb-1" title="{{ r.repetir_dias.help_text }}">Repetir tras (días)</label>{{ r.repetir_dias }}</div>
+      {% else %}<input type="hidden" name="{{ r.repetir_dias.html_name }}" value="{{ r.repetir_dias.value|default:0 }}">{% endif %}
+      <div class="col-6 col-md-3"><div class="form-check">{{ r.correo }} <label class="form-check-label small" for="{{ r.correo.id_for_label }}">Correo</label></div>
+        <div class="form-check">{{ r.whatsapp }} <label class="form-check-label small" for="{{ r.whatsapp.id_for_label }}">WhatsApp</label></div></div>
+    </div>
+    <details class="mt-2"><summary class="small">Texto del aviso</summary>
+      <div class="mt-2"><label class="form-label small mb-1">Asunto del correo</label>{{ r.asunto }}</div>
+      <div class="mt-2"><label class="form-label small mb-1">Texto</label>{{ r.texto }}{% for e in r.texto.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+    </details>
+    {% if r.instance.tipo == "ANOTACION_NEGATIVA" or r.instance.tipo == "ANOTACION_POSITIVA" %}<div class="form-text">Se avisan las anotaciones de los últimos {{ 3 }} días: al activar la regla no se envían anotaciones antiguas.</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% if editable %}<button class="btn btn-primary"><i class="bi bi-check2"></i> Guardar</button>{% endif %}
+</fieldset>
+</form>
+{% endblock %}

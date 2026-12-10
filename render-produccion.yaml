@@ -33,6 +33,20 @@ services:
         sync: false
       - key: GEMINI_API_KEY       # opcional: clave de Gemini CON facturación activada (el nivel gratuito puede usar los datos)
         sync: false
+      - key: BREVO_API_KEY          # opcional: avisos a apoderados por correo (brevo.com, API key); nunca en el código
+        sync: false
+      - key: AVISOS_CORREO_REMITENTE  # correo verificado en Brevo que envía los avisos (p. ej. avisos@pupitre.cl)
+        sync: false
+      - key: WHATSAPP_TOKEN         # opcional: token permanente de la API oficial de WhatsApp Business (Meta)
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID  # identificador del número de WhatsApp que envía
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN  # clave inventada para verificar el webhook de estados de WhatsApp
+        sync: false
+      - key: WHATSAPP_APP_SECRET    # clave secreta de la app de Meta (comprueba que los estados vengan de Meta)
+        sync: false
+      - key: AVISOS_CLAVE_REVISION  # clave para que cron-job.org despierte el sitio y revise las alertas
+        sync: false
       - key: WEB_CONCURRENCY
         value: "2"
 

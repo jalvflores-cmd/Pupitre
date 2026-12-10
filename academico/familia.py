@@ -10,6 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import BootstrapMixin
@@ -25,9 +26,10 @@ class FamiliarForm(BootstrapMixin, forms.ModelForm):
         model = Familiar
         fields = ["nombre", "rut", "parentesco", "apoderado", "telefono", "telefono_2", "email", "direccion",
                   "vive_con_estudiante", "contacto_emergencia", "autorizado_retirar", "restriccion",
-                  "restriccion_detalle", "observaciones"]
+                  "restriccion_detalle", "observaciones", "avisos_correo", "avisos_whatsapp", "avisos_autorizado"]
         widgets = {"restriccion_detalle": forms.Textarea(attrs={"rows": 2}),
-                   "observaciones": forms.Textarea(attrs={"rows": 2})}
+                   "observaciones": forms.Textarea(attrs={"rows": 2}),
+                   "avisos_autorizado": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
 
     def __init__(self, *args, confidencial=False, **kwargs):
         super().__init__(*args, **kwargs)
@@ -59,6 +61,8 @@ def familiar_form(request, est_pk, pk=None):
         familiar.estudiante, familiar.actualizado_por = est, request.user
         familiar.save()
         messages.success(request, f"Ficha familiar actualizada: {familiar}.")
+        if (familiar.avisos_correo or familiar.avisos_whatsapp) and not familiar.avisos_autorizado:
+            Familiar.objects.filter(pk=familiar.pk).update(avisos_autorizado=timezone.localdate())
         if request.POST.get("otro"):
             return redirect("familiar_crear", est_pk=est.pk)
         return redirect(f"{reverse('estudiante_detalle', args=[est.pk])}#familia")

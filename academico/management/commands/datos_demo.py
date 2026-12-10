@@ -97,6 +97,7 @@ class Command(BaseCommand):
         self.demo_planes_territoriales(escuela)
         self.demo_ensayos(escuela)
         self.demo_familias()
+        self.demo_avisos()
         self.stdout.write(self.style.SUCCESS(
             "Datos de demostración listos (contraseña de todos los usuarios: demo1234)."))
 
@@ -117,6 +118,36 @@ class Command(BaseCommand):
                                   vive_con_estudiante=i % 5 != 0,
                                   restriccion=i % 23 == 7,
                                   restriccion_detalle="Medida de protección vigente (dato ficticio)" if i % 23 == 7 else "")
+
+    def demo_avisos(self):
+        """Avisos a apoderados: autorizaciones ficticias y una primera revisión simulada (en la demo nada sale)."""
+        from django.conf import settings
+        from django.db.models import Q
+
+        from academico.avisos import revisar_establecimiento
+        from academico.models import ConfiguracionAvisos, EnvioAviso, Familiar, ReglaAviso
+
+        sin_autorizacion = Familiar.todos.filter(apoderado="TITULAR", avisos_autorizado__isnull=True,
+                                                 avisos_correo=False, avisos_whatsapp=False)
+        for i, f in enumerate(sin_autorizacion.iterator()):
+            if i % 6 == 5:
+                continue  # algunos apoderados aún no autorizan: así se ve el caso «sin destinatario autorizado»
+            usuario = "".join(c for c in f.nombre.split()[0].lower() if c.isalpha() and c.isascii()) or "apoderado"
+            Familiar.todos.filter(pk=f.pk).update(
+                email=f.email or f"{usuario}.{f.pk}@ejemplo.cl", avisos_correo=True,
+                avisos_whatsapp=i % 4 != 3, avisos_autorizado=date.today())
+        if not settings.MODO_DEMO:
+            return
+        for est in Establecimiento.objects.filter(activo=True):
+            ConfiguracionAvisos.de(est)
+            if EnvioAviso.todos.filter(establecimiento=est).exists():
+                continue
+            ReglaAviso.todos.filter(establecimiento=est).filter(
+                ~Q(tipo="ANOTACION_POSITIVA")).update(activa=True)
+            try:
+                revisar_establecimiento(est)
+            except Exception as e:  # noqa: BLE001  (la demo sigue aunque falle esta parte)
+                self.stdout.write(f"Avisos de {est}: {e}")
 
     def demo_escuela(self, anio):
         def usuario(username, nombre, apellido, rol):

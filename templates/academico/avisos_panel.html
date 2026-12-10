@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block titulo %}Avisos a apoderados{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-send"></i> Avisos a apoderados</h3>
+    <div class="sub">Alertas automáticas y recordatorios por correo electrónico y WhatsApp. Solo reciben los apoderados que autorizaron el canal en su ficha familiar.
+      {% if not todos %}Usted puede escribir a los apoderados de su curso.{% endif %}</div></div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if not solo_lectura %}<a class="btn btn-sm btn-primary" href="{% url 'avisos_nuevo' %}"><i class="bi bi-pencil-square"></i> Nuevo aviso o recordatorio</a>{% endif %}
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'avisos_autorizaciones' %}"><i class="bi bi-person-check"></i> Autorizaciones</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'avisos_registro' %}"><i class="bi bi-list-check"></i> Registro de envíos</a>
+    {% if configurar %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'avisos_configuracion' %}"><i class="bi bi-gear"></i> Configurar</a>{% endif %}
+  </div>
+</div>
+
+{% if not real %}
+<div class="alert alert-info small py-2"><i class="bi bi-info-circle"></i> Sitio de demostración: los avisos se registran como «simulados» y no salen mensajes reales.</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  {% for c in canales %}
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+    <div class="fw-semibold"><i class="bi {{ c.icono }}"></i> {{ c.nombre }}</div>
+    <div class="small mt-1">
+      {% if not c.usa %}<span class="badge bg-secondary">No se usa</span>
+      {% elif not c.real %}<span class="badge bg-info text-dark">Simulado (demo)</span>
+      {% elif c.listo %}<span class="badge bg-success">Funcionando</span>
+      {% else %}<span class="badge bg-warning text-dark">Simulado: falta configurar</span>{% endif %}
+    </div>
+  </div></div>
+  {% endfor %}
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ n_mes }}</div><div class="small text-muted">registros en los últimos 30 días{% if resumen.FALLIDO %} · <span class="text-danger">{{ resumen.FALLIDO }} fallido{{ resumen.FALLIDO|pluralize }}</span>{% endif %}{% if resumen.OMITIDO %} · {{ resumen.OMITIDO }} sin destinatario autorizado{% endif %}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-3 fw-semibold">{{ autorizacion.whatsapp }} <small class="fs-6 text-muted">/ {{ autorizacion.titulares }}</small></div><div class="small text-muted">apoderados titulares autorizan WhatsApp · {{ autorizacion.correo }} autorizan correo</div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-7">
+    <div class="card p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="mb-0">Alertas automáticas</h6>
+        <span class="small">{% if config.activo %}<span class="badge bg-success">Revisión diaria a las {{ config.hora_revision|time:"H:i" }}{% if config.solo_dias_habiles %}, de lunes a viernes{% endif %}</span>{% else %}<span class="badge bg-secondary">Revisión automática apagada</span>{% endif %}</span>
+      </div>
+      <ul class="list-unstyled small mb-2">
+        {% for r in reglas %}
+          <li class="mb-1">{% if r.activa %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-circle text-muted"></i>{% endif %}
+            {{ r.get_tipo_display }}{% if r.unidad %}: {% if r.tipo == "PROMEDIO_BAJO" %}{{ r.umbral|floatformat:1 }}{% else %}{{ r.umbral|floatformat:"-1" }}{% endif %} {{ r.unidad }}{% endif %}
+            {% if r.activa %}<span class="text-muted">· {% if r.correo %}correo{% endif %}{% if r.correo and r.whatsapp %} y {% endif %}{% if r.whatsapp %}WhatsApp{% endif %}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% if configurar and not solo_lectura %}
+      <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-sm btn-outline-primary" href="?vista_previa=1#vista-previa"><i class="bi bi-eye"></i> Ver qué se enviaría hoy</a>
+        <form method="post" onsubmit="return confirm('¿Revisar ahora las reglas activas y avisar a los apoderados?');">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-secondary" name="accion" value="revisar"><i class="bi bi-arrow-repeat"></i> Revisar y enviar ahora</button></form>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if vista_previa is not None %}
+    <div class="card p-3 mb-3" id="vista-previa">
+      <h6>Vista previa: avisos pendientes hoy ({{ vista_previa|length }})</h6>
+      <p class="small text-muted">No se ha enviado nada. Se omiten los que ya se avisaron dentro del plazo de cada regla.</p>
+      <div class="table-responsive"><table class="table table-sm small align-middle mb-0">
+        <thead><tr><th>Estudiante</th><th>Regla</th><th>Aviso</th><th>Canales</th></tr></thead>
+        <tbody>
+        {% for v in vista_previa %}
+          <tr><td>{{ v.est }}<div class="text-muted">{{ v.est.curso.nombre_corto }}</div></td><td>{{ v.regla }}</td><td>{{ v.detalle }}</td>
+            <td>{% if v.canales %}{{ v.canales|join:", " }}{% else %}<span class="text-warning-emphasis">No se avisará: {{ v.motivo }}</span>{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-muted">No hay avisos pendientes hoy.</td></tr>{% endfor %}
+        </tbody></table></div>
+    </div>
+    {% endif %}
+
+    <div class="card p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2"><h6 class="mb-0">Últimos envíos</h6><a class="small" href="{% url 'avisos_registro' %}">Ver todo el registro</a></div>
+      <div class="table-responsive"><table class="table table-sm small align-middle mb-0">
+        <thead><tr><th>Fecha</th><th>Estudiante</th><th>Motivo</th><th>Canal</th><th>Estado</th></tr></thead>
+        <tbody>
+        {% for e in recientes %}
+          <tr><td class="text-nowrap">{{ e.fecha|date:"d/m H:i" }}</td><td>{{ e.estudiante|default:"" }}</td><td>{{ e.asunto|truncatechars:50 }}</td>
+            <td>{% if e.canal == "WHATSAPP" %}<i class="bi bi-whatsapp text-success"></i>{% elif e.canal == "CORREO" %}<i class="bi bi-envelope"></i>{% else %}—{% endif %}</td>
+            <td>{% include "academico/_avisos_estado.html" %}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-muted">Todavía no hay envíos.</td></tr>{% endfor %}
+        </tbody></table></div>
+    </div>
+  </div>
+
+  <div class="col-xl-5">
+    <div class="card p-3 mb-3">
+      <h6>Avisos y recordatorios programados</h6>
+      {% for a in programados %}
+        <div class="d-flex justify-content-between align-items-start border-bottom py-2 small">
+          <div><b>{{ a.titulo }}</b><div class="text-muted">{{ a.programado_para|date:"d/m/Y H:i" }} · {% for c in a.cursos.all %}{{ c.nombre_corto }}{% if not forloop.last %}, {% endif %}{% empty %}todo el establecimiento{% endfor %}</div></div>
+          {% if not solo_lectura %}<form method="post" action="{% url 'avisos_cancelar' a.pk %}" onsubmit="return confirm('¿Cancelar este aviso?');">{% csrf_token %}<button class="btn btn-sm btn-link text-danger p-0">Cancelar</button></form>{% endif %}
+        </div>
+      {% empty %}<p class="small text-muted mb-0">No hay avisos programados.</p>{% endfor %}
+    </div>
+    <div class="card p-3 mb-3 small">
+      <h6><i class="bi bi-shield-lock"></i> Protección de datos</h6>
+      <p class="mb-1">Solo reciben avisos los apoderados que autorizaron cada canal (se registra en su ficha familiar o en «Autorizaciones»). Los avisos de anotaciones no incluyen la descripción: invitan a comunicarse con el establecimiento.</p>
+      <p class="mb-0 text-muted">Si un apoderado(a) pide no recibir más avisos, desmarque su autorización.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

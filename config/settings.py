@@ -94,6 +94,7 @@ MIDDLEWARE = [
     "academico.primera_vez.PrimeraConfiguracionMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "academico.propiedad.PropiedadMiddleware",
+    "academico.avisos.AvisosMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -203,3 +204,10 @@ if not DEBUG:
             SECURE_REDIRECT_EXEMPT = [r"^ingresar/$"]  # chequeo de salud del alojamiento
     SECURE_REFERRER_POLICY = "same-origin"
     SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+
+# Avisos a apoderados (correo y WhatsApp): revisión diaria automática con el uso del sitio y envío en segundo plano.
+# Las claves de correo y WhatsApp van en variables de entorno (ver academico/avisos_envio.py).
+_PRUEBAS = len(sys.argv) > 1 and sys.argv[1] == "test"
+AVISOS_AUTOMATICOS = env_bool("AVISOS_AUTOMATICOS", True) and not _PRUEBAS
+AVISOS_SEGUNDO_PLANO = not _PRUEBAS
+AVISOS_SIMULAR = env_bool("AVISOS_SIMULAR", False)
