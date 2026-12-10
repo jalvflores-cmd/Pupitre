@@ -324,3 +324,42 @@ class MatriculaYDemoTests(BaseAvisos):
         self.assertEqual(url.call_count, 1)
         self.assertEqual(EnvioAviso.todos.get(familiar=self.apoderado).estado, "ENVIADO")
         self.assertEqual(EnvioAviso.todos.get(familiar=otro).estado, "SIMULADO")
+
+
+class RemitenteInstitucionalTests(BaseAvisos):
+    def test_prioridad_establecimiento_sostenedor_general(self):
+        from .models import Sostenedor
+        with mock.patch.dict(os.environ, {"AVISOS_CORREO_REMITENTE": "general@pupitre.cl"}):
+            self.assertEqual(self.config.correo_remitente(), "general@pupitre.cl")
+            slep = Sostenedor.objects.create(nombre="SLEP Prueba", es_slep=True, avisos_remitente="avisos@slep.cl")
+            Establecimiento.objects.filter(pk=self.est_obj.pk).update(sostenedor=slep)
+            config = ConfiguracionAvisos.todos.get(pk=self.config.pk)
+            self.assertEqual(config.correo_remitente(), "avisos@slep.cl")
+            config.remitente = "escuela@slep.cl"
+            self.assertEqual(config.correo_remitente(), "escuela@slep.cl")
+
+    @override_settings(MODO_DEMO=False)
+    def test_envio_sale_desde_el_remitente_del_establecimiento(self):
+        ConfiguracionAvisos.todos.filter(pk=self.config.pk).update(remitente="inspectoria@escuela.cl")
+        aviso = AvisoManual.objects.create(titulo="Prueba", mensaje="Hola", whatsapp=False)
+        llamadas = []
+
+        def falso(pedido, timeout=None):
+            llamadas.append(json.loads(pedido.data))
+            return respuesta({"messageId": "x"})
+        with mock.patch.dict(os.environ, CON_CLAVES), mock.patch("urllib.request.urlopen", side_effect=falso):
+            avisos.enviar_aviso_manual(aviso)
+        self.assertEqual(llamadas[0]["sender"]["email"], "inspectoria@escuela.cl")
+
+    def test_superadmin_guarda_remitentes(self):
+        from .models import Sostenedor
+        slep = Sostenedor.objects.create(nombre="SLEP Prueba")
+        admin = User.objects.create_user("super2", password="x")
+        Perfil.objects.create(usuario=admin, rol=Perfil.Rol.SUPERADMIN)
+        self.client.force_login(admin)
+        r = self.client.post(reverse("plataforma_avisos"), {"accion": "remitentes", f"sost_{slep.pk}": "Avisos@SLEP.cl",
+                                                             f"est_{self.est_obj.pk}": "no-es-correo"})
+        self.assertRedirects(r, reverse("plataforma_avisos"))
+        slep.refresh_from_db()
+        self.assertEqual(slep.avisos_remitente, "avisos@slep.cl")
+        self.assertEqual(ConfiguracionAvisos.todos.get(pk=self.config.pk).remitente, "")

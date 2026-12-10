@@ -231,7 +231,8 @@ def entregar(canal, destino, asunto, texto, parametros_wa, tipo_wa, config, **ca
     """Envía (o simula) un mensaje y lo deja en el registro."""
     registro = EnvioAviso(establecimiento=config.establecimiento, canal=canal, destino=destino, asunto=asunto[:200],
                           mensaje=texto, **campos)
-    listo = envio.correo_listo() if canal == Canal.CORREO else envio.whatsapp_listo()
+    listo = (bool(envio.proveedor_correo() and config.correo_remitente()) if canal == Canal.CORREO
+             else envio.whatsapp_listo())
     if not envio.envio_real_a(destino):
         registro.estado = E.SIMULADO
         registro.detalle_estado = ("Sitio de demostración: solo salen mensajes reales a los correos y celulares de "
@@ -242,7 +243,8 @@ def entregar(canal, destino, asunto, texto, parametros_wa, tipo_wa, config, **ca
     else:
         if canal == Canal.CORREO:
             ident, error = envio.enviar_correo(destino, registro.destinatario, asunto, texto,
-                                               config.establecimiento.nombre, config.responder_a)
+                                               config.establecimiento.nombre, config.responder_a,
+                                               config.correo_remitente())
         else:
             ident, error = envio.enviar_whatsapp(destino, envio.plantilla_whatsapp(tipo_wa), parametros_wa)
         registro.estado = E.FALLIDO if error else E.ENVIADO
@@ -473,7 +475,7 @@ def webhook_whatsapp(request):
 def _estado_canales(config):
     real = envio.envio_real_permitido() or bool(envio.destinos_demo())
     return [{"nombre": "Correo electrónico", "icono": "bi-envelope", "usa": config.correo,
-             "listo": envio.correo_listo(), "real": real},
+             "listo": bool(envio.proveedor_correo() and config.correo_remitente()), "real": real},
             {"nombre": "WhatsApp", "icono": "bi-whatsapp", "usa": config.whatsapp,
              "listo": envio.whatsapp_listo(), "real": real}]
 
@@ -561,6 +563,7 @@ def configuracion(request):
         return redirect("avisos_apoderados")
     return render(request, "academico/avisos_configuracion.html", {
         "form": form, "reglas": formularios, "editable": editable, "canales": _estado_canales(config),
+        "remitente": config.correo_remitente(),
         "variables": ["apoderado", "estudiante", "curso", "establecimiento", "detalle", "firma", "fecha"],
     })
 
@@ -723,18 +726,51 @@ def autorizaciones(request):
 def plataforma_avisos(request):
     from .permisos import es_superadmin
     exigir(es_superadmin(request.user) or request.user.is_superuser)
+    from .models import Sostenedor
     prueba = None
+    sostenedores = list(Sostenedor.objects.order_by("nombre"))
+    configs = {c.establecimiento_id: c for c in ConfiguracionAvisos.todos.all()}
+    establecimientos = list(Establecimiento.objects.filter(activo=True).select_related("sostenedor").order_by("nombre"))
+    if request.method == "POST" and request.POST.get("accion") == "remitentes":
+        validar, errores, cambios = forms.EmailField(required=False), [], 0
+        for s in sostenedores:
+            valor = request.POST.get(f"sost_{s.pk}", "").strip().lower()
+            try:
+                valor = validar.clean(valor)
+            except forms.ValidationError:
+                errores.append(f"{s}: «{valor}» no es un correo válido.")
+                continue
+            if valor != s.avisos_remitente:
+                Sostenedor.objects.filter(pk=s.pk).update(avisos_remitente=valor)
+                cambios += 1
+        for e in establecimientos:
+            valor = request.POST.get(f"est_{e.pk}", "").strip().lower()
+            try:
+                valor = validar.clean(valor)
+            except forms.ValidationError:
+                errores.append(f"{e}: «{valor}» no es un correo válido.")
+                continue
+            config = configs.get(e.pk) or ConfiguracionAvisos.de(e)
+            if valor != config.remitente:
+                ConfiguracionAvisos.todos.filter(pk=config.pk).update(remitente=valor)
+                cambios += 1
+        for error in errores:
+            messages.error(request, error)
+        messages.success(request, f"Correos remitentes guardados ({cambios} cambio{'s' if cambios != 1 else ''}). "
+                                  "Recuerde verificar cada dominio en Brevo y probarlo con «Enviar una prueba».")
+        return redirect("plataforma_avisos")
     if request.method == "POST":
         canal, destino = request.POST.get("canal"), request.POST.get("destino", "").strip()
+        desde = request.POST.get("desde", "").strip()
         if canal == Canal.CORREO:
             ident, error = envio.enviar_correo(destino, "", "Prueba de Pupitre",
                                                "Este es un correo de prueba de los avisos a apoderados de Pupitre.",
-                                               "Pupitre")
+                                               "Pupitre", de=desde)
         else:
             ident, error = envio.enviar_whatsapp(destino, envio.plantilla_whatsapp("aviso"), [
                 "Javier", "Pupitre", "Mensaje de prueba de los avisos a apoderados."])
         prueba = {"canal": Canal(canal).label if canal in Canal.values else canal, "destino": destino,
-                  "error": error, "id": ident}
+                  "error": error, "id": ident, "desde": (desde or envio.remitente()) if canal == Canal.CORREO else ""}
     desde = timezone.now() - datetime.timedelta(days=30)
     uso = (EnvioAviso.todos.filter(fecha__gte=desde, estado__in=[E.ENVIADO, E.ENTREGADO, E.LEIDO])
            .values("establecimiento__nombre", "canal").annotate(n=Count("id")).order_by("establecimiento__nombre"))
@@ -745,6 +781,11 @@ def plataforma_avisos(request):
         "plantilla_aviso": envio.plantilla_whatsapp("aviso"),
         "url_webhook": request.build_absolute_uri("/avisos-servicio/whatsapp/"),
         "url_revision": request.build_absolute_uri("/avisos-servicio/revisar/"),
+        "sostenedores": sostenedores,
+        "remitentes": [{"est": e, "propio": configs[e.pk].remitente if e.pk in configs else "",
+                        "efectivo": (configs[e.pk].correo_remitente() if e.pk in configs else
+                                     (e.sostenedor.avisos_remitente if e.sostenedor_id and e.sostenedor.avisos_remitente
+                                      else envio.remitente()))} for e in establecimientos],
         "con_avisos": Establecimiento.objects.filter(pk__in=ConfiguracionAvisos.todos.filter(activo=True)
                                                      .values("establecimiento")).order_by("nombre"),
     })

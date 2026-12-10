@@ -22,11 +22,30 @@
     <form method="post" class="card p-3 p-lg-4 mb-3">{% csrf_token %}
       <h6>Enviar una prueba</h6>
       <div class="row g-2 align-items-end">
-        <div class="col-md-3"><select name="canal" class="form-select form-select-sm"><option value="CORREO">Correo</option><option value="WHATSAPP">WhatsApp</option></select></div>
-        <div class="col-md-6"><input name="destino" class="form-control form-control-sm" placeholder="su correo o su celular (+56 9 …)" required></div>
-        <div class="col-md-3"><button class="btn btn-sm btn-primary w-100"><i class="bi bi-send"></i> Enviar prueba</button></div>
+        <div class="col-md-2"><select name="canal" class="form-select form-select-sm"><option value="CORREO">Correo</option><option value="WHATSAPP">WhatsApp</option></select></div>
+        <div class="col-md-4"><input name="destino" class="form-control form-control-sm" placeholder="su correo o su celular (+56 9 …)" required></div>
+        <div class="col-md-4"><input name="desde" type="email" class="form-control form-control-sm" placeholder="desde (opcional): avisos@daem.cl" title="Para probar el correo remitente de un sostenedor o establecimiento"></div>
+        <div class="col-md-2"><button class="btn btn-sm btn-primary w-100"><i class="bi bi-send"></i> Probar</button></div>
       </div>
-      {% if prueba %}<div class="alert {% if prueba.error %}alert-danger{% else %}alert-success{% endif %} small mt-3 mb-0">{{ prueba.canal }} a {{ prueba.destino }}: {% if prueba.error %}{{ prueba.error }}{% else %}enviado{% if prueba.id %} (código {{ prueba.id|truncatechars:40 }}){% endif %}.{% endif %}</div>{% endif %}
+      {% if prueba %}<div class="alert {% if prueba.error %}alert-danger{% else %}alert-success{% endif %} small mt-3 mb-0">{{ prueba.canal }} a {{ prueba.destino }}{% if prueba.desde %}, desde {{ prueba.desde }}{% endif %}: {% if prueba.error %}{{ prueba.error }}{% else %}enviado{% if prueba.id %} (código {{ prueba.id|truncatechars:40 }}){% endif %}.{% endif %}</div>{% endif %}
+    </form>
+    <form method="post" class="card p-3 p-lg-4 mb-3">{% csrf_token %}<input type="hidden" name="accion" value="remitentes">
+      <h6>Correo remitente institucional</h6>
+      <p class="small text-muted">Desde qué correo salen los avisos. Se usa el del establecimiento; si está vacío, el de su sostenedor (DAEM, SLEP, corporación); si también está vacío, el general (<code>{{ remitente|default:"AVISOS_CORREO_REMITENTE sin poner" }}</code>). Antes de ponerlo, verifique el dominio en Brevo (Senders, domains › Domains): el informático del sostenedor agrega los registros DNS que Brevo indica. Si no, Brevo rechaza el envío. El nombre que ve el apoderado(a) es siempre el del establecimiento.</p>
+      {% if sostenedores %}
+      <div class="small fw-semibold mb-1">Sostenedores</div>
+      <table class="table table-sm small align-middle mb-3"><tbody>
+        {% for s in sostenedores %}<tr><td>{{ s.nombre }}{% if s.es_slep %} <span class="badge bg-light text-dark">SLEP</span>{% endif %}</td>
+          <td style="width:55%"><input type="email" name="sost_{{ s.pk }}" value="{{ s.avisos_remitente }}" class="form-control form-control-sm" placeholder="avisos@dominio-del-sostenedor.cl"></td></tr>{% endfor %}
+      </tbody></table>
+      {% endif %}
+      <div class="small fw-semibold mb-1">Establecimientos</div>
+      <table class="table table-sm small align-middle mb-2"><thead><tr><th>Establecimiento</th><th>Correo propio (opcional)</th><th>Sale desde</th></tr></thead><tbody>
+        {% for r in remitentes %}<tr><td>{{ r.est.nombre }}{% if r.est.sostenedor %}<div class="text-muted">{{ r.est.sostenedor.nombre }}</div>{% endif %}</td>
+          <td><input type="email" name="est_{{ r.est.pk }}" value="{{ r.propio }}" class="form-control form-control-sm" placeholder="vacío = el del sostenedor"></td>
+          <td>{% if r.efectivo %}<code>{{ r.efectivo }}</code>{% else %}<span class="text-danger">sin remitente</span>{% endif %}</td></tr>{% endfor %}
+      </tbody></table>
+      <div><button class="btn btn-sm btn-primary"><i class="bi bi-check2"></i> Guardar remitentes</button></div>
     </form>
     <div class="card p-3 p-lg-4 mb-3">
       <h6>Mensajes enviados en los últimos 30 días</h6>
