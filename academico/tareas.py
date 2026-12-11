@@ -16,6 +16,8 @@ CARGOS = [(D, "Director(a)"), (U, "UTP"), (I, "Inspector(a)"), (C, "Convivencia"
           (PS, "Dupla psicosocial"), (PIE, "PIE"), (SEP, "Encargado SEP"), (CI, "Coord. de ciclo"),
           (SE, "Secretaría"), (A, "Administrador"), (P, "Profesor(a)"), (E, "Educador(a) párvulos")]
 
+DIRECTIVA = ("funcionarios", "asistencia_personal", "sep", "revision_pme", "asistente")  # módulos de Gestión directiva
+
 # área → [(código, descripción, cargos por defecto, módulo requerido: código, tupla (basta uno) o None = base común)]
 AREAS = OrderedDict([
     ("Pedagógica", [
@@ -59,6 +61,7 @@ AREAS = OrderedDict([
         ("pme_sep", "PME / SEP: acciones, gastos y rendición", [D, U, SEP, S], "sep"),
         ("pme_revision", "Revisión del PME (PEI, Marco para la Buena Dirección)", [D, U, SEP, S, AS], "revision_pme"),
         ("asistencia_personal", "Asistencia del personal", [D, I, SE, S], "asistencia_personal"),
+        ("documentos_oficiales", "Documentos oficiales con número correlativo: oficios, memorándums, actas, actas de reunión y entrevistas", [D, U, I, SE], DIRECTIVA),
         ("funcionarios", "Fichas de funcionarios", [D, SE, S, AS], "funcionarios"),
         ("personal", "Gestión de personal (dotación y horas)", [D, S, AS], "funcionarios"),
         ("uso_plataforma", "Uso de la plataforma: quiénes ingresan y qué herramientas usan (cada cargo ve su nivel y los inferiores)", [D, U, A, AS], None),
@@ -85,6 +88,7 @@ RUTAS = {
     "/configuracion/": "configuracion", "/comentarios/": "comentarios", "/comentarios/enviar/": None,
     "/respaldos/": "respaldos", "/actividades-lectivas/": "actividades_lectivas",
     "/proteccion-datos/": "proteccion_datos", "/proteccion-datos/auditoria/": "auditoria",
+    "/documentos/": "documentos_oficiales",
 }
 RUTAS_DOCENTE = {"/cursos/": "notas_ver_todas", "/notas/": "notas_ver_todas", "/libro/": "notas_ver_todas",
                  "/clases/": "notas_ver_todas", "/evaluaciones/": "notas_ver_todas", "/horarios/": "notas_ver_todas",

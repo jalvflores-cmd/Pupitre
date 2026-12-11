@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titulo %}{% if doc %}{{ doc.codigo }}{% else %}Nuevo {{ nombre_tipo|lower }}{% endif %}{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="row justify-content-center"><div class="col-xl-9">
+<div class="p-encabezado">
+  <div><h3><i class="bi {{ icono }} text-primary"></i> {{ nombre_tipo }} N° {{ proximo|stringformat:"03d" }}/{{ anio }}
+    {% if doc.anulado %}<span class="badge bg-danger">Anulado</span>{% elif not doc %}<span class="badge bg-light text-body border fw-normal fs-6">se asigna al guardar</span>{% endif %}</h3>
+    <div class="sub">{% if doc %}Registrado por {{ doc.creado_por.get_full_name|default:"—" }} el {{ doc.creado_en|date:"d-m-Y H:i" }}{% if doc.modificado_en|date:"U" != doc.creado_en|date:"U" %} · última modificación {{ doc.modificado_en|date:"d-m-Y H:i" }}{% endif %}{% else %}{{ ayuda }}{% endif %}</div></div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if doc %}<a class="btn btn-sm btn-primary" href="{% url 'documento_pdf' doc.pk %}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> PDF con membrete</a>{% endif %}
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'documentos' %}"><i class="bi bi-archive"></i> Archivo</a>
+  </div>
+</div>
+{% if doc.anulado %}<div class="alert alert-danger py-2 small"><b>Anulado</b> el {{ doc.anulado_en|date:"d-m-Y H:i" }} por {{ doc.anulado_por.get_full_name|default:"—" }}. Motivo: {{ doc.motivo_anulacion }}. El número no se reutiliza.</div>{% endif %}
+<div class="card p-4">
+  <form method="post">{% csrf_token %}
+    {{ form.non_field_errors }}
+    <fieldset{% if not editable %} disabled{% endif %}><div class="row">
+    {% for f in form %}
+      <div class="{% if f.name in campos_ancho %}col-12{% else %}col-md-6{% endif %} mb-3">
+        {% if f.field.widget.input_type == "checkbox" %}
+          <div class="form-check mt-2">{{ f }} <label class="form-check-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label></div>
+        {% else %}
+          <label class="form-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}{% if f.field.required %} *{% endif %}</label>{{ f }}
+        {% endif %}
+        {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}
+        {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    </div></fieldset>
+    {% if editable %}<button class="btn btn-primary"><i class="bi bi-check-lg"></i> {% if doc %}Guardar cambios{% else %}Emitir {{ nombre_tipo|lower }}{% endif %}</button>{% endif %}
+    <a class="btn btn-link" href="{% url 'documentos' %}">Volver al archivo</a>
+  </form>
+</div>
+{% if doc and editable %}
+<details class="card p-3 mt-3"><summary class="text-danger small"><i class="bi bi-x-octagon"></i> Anular este documento</summary>
+  <form method="post" action="{% url 'documento_anular' doc.pk %}" class="mt-2" onsubmit="return confirm('¿Anular {{ doc.codigo }}? El número no se vuelve a usar.');">{% csrf_token %}
+    <div class="small text-muted mb-2">Los documentos con número no se borran: se anulan y quedan en el archivo, para que la numeración no tenga saltos.</div>
+    <div class="input-group input-group-sm"><input name="motivo" class="form-control" maxlength="250" required placeholder="Motivo de la anulación (ej.: error en el destinatario, se reemplaza por el N° siguiente)">
+      <button class="btn btn-outline-danger">Anular</button></div>
+  </form>
+</details>
+{% endif %}
+</div></div>
+{% endblock %}

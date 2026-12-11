@@ -98,8 +98,64 @@ class Command(BaseCommand):
         self.demo_ensayos(escuela)
         self.demo_familias()
         self.demo_avisos()
+        self.demo_documentos()
         self.stdout.write(self.style.SUCCESS(
             "Datos de demostración listos (contraseña de todos los usuarios: demo1234)."))
+
+    def demo_documentos(self):
+        """Oficios, memorándums, actas y entrevistas de Secretaría (solo donde aún no hay documentos)."""
+        from academico.documentos import emitir
+        from academico.models import DocumentoOficial
+
+        hoy = timezone.localdate()
+        d = lambda dias: max(hoy.replace(month=1, day=2), hoy - timedelta(days=dias))  # noqa: E731
+        for est in Establecimiento.objects.all():
+            with en_establecimiento(est):
+                if DocumentoOficial.objects.exists():
+                    continue
+                autor = (User.objects.filter(perfil__establecimiento=est, perfil__rol="SECRETARIA").first()
+                         or User.objects.filter(perfil__establecimiento=est, perfil__rol="DIRECTOR").first())
+                director = est.director or "Director(a)"
+                comunes = {"remitente_nombre": director, "remitente_cargo": "Director(a)", "creado_por": autor}
+                documentos = [
+                    dict(tipo="OFICIO", fecha=d(60), materia="Informa calendario de recuperación de clases",
+                         antecedentes="Ord. N° 245 de la Deprov, de marzo de este año.",
+                         destinatario_nombre="Jefe(a) Departamento Provincial de Educación",
+                         destinatario_cargo="Jefe(a) Deprov", destinatario_institucion=f"Deprov {est.region or ''}".strip(),
+                         cuerpo="Junto con saludar, informo a usted el calendario de recuperación de clases del "
+                                "establecimiento, aprobado por el Consejo Escolar.\n\nSe adjunta el detalle por curso, "
+                                "con las fechas y actividades programadas.",
+                         distribucion="Destinatario\nArchivo"),
+                    dict(tipo="OFICIO", fecha=d(20), materia="Solicita visita de la red de salud escolar",
+                         destinatario_nombre="Director(a) CESFAM", destinatario_cargo="Director(a)",
+                         destinatario_institucion="CESFAM de la comuna",
+                         cuerpo="Por medio del presente solicito coordinar una visita del equipo de salud escolar "
+                                "para el control de los cursos de primer ciclo.",
+                         distribucion="Destinatario\nArchivo"),
+                    dict(tipo="MEMO", fecha=d(15), materia="Entrega de planificaciones del segundo semestre",
+                         destinatario_nombre="Profesores(as) de aula", destinatario_cargo="Cuerpo docente",
+                         cuerpo="Se recuerda que las planificaciones de la próxima unidad deben quedar registradas en "
+                                "el libro de clases antes del viernes.", distribucion="Docentes\nUTP\nArchivo"),
+                    dict(tipo="REUNION", fecha=d(10), materia="Consejo de profesores", lugar="Sala de profesores",
+                         hora_inicio=time(15, 30), hora_termino=time(17, 0),
+                         asistentes="Equipo directivo\nProfesores(as) de aula\nEducadoras diferenciales",
+                         tabla="Cierre del semestre\nCasos de asistencia\nActividades de fin de año",
+                         cuerpo="Se revisa el avance del cierre de notas y los cursos con asistencia bajo 85 %.",
+                         acuerdos="UTP envía el calendario de cierre (responsable: UTP).\n"
+                                  "Inspectoría contacta a los apoderados de estudiantes con baja asistencia."),
+                    dict(tipo="ACTA", fecha=d(5), materia="Entrega de textos escolares", lugar="Biblioteca CRA",
+                         hora_inicio=time(9, 0), hora_termino=time(10, 0), asistentes="Encargado(a) CRA\nSecretaría",
+                         cuerpo="Se reciben las cajas de textos escolares del Mineduc para todos los cursos.",
+                         acuerdos="Distribuir los textos por curso durante la semana."),
+                    dict(tipo="ENTREVISTA", fecha=d(3), hora_inicio=time(11, 0), lugar="Oficina de Secretaría",
+                         materia="Solicitud de certificado y cambio de domicilio", entrevistado="María Fuentes Rojas",
+                         calidad="Apoderada", remitente_nombre=autor.get_full_name() if autor else "Secretaría",
+                         remitente_cargo="Secretaría", confidencial=True,
+                         cuerpo="La apoderada solicita certificado de alumno regular e informa nuevo domicilio.",
+                         acuerdos="Se entrega el certificado y se actualiza la ficha de matrícula."),
+                ]
+                for datos in documentos:
+                    emitir(DocumentoOficial(**{**comunes, **datos}), inicial=12 if datos["tipo"] == "OFICIO" else None)
 
     def demo_familias(self):
         """Ficha familiar ficticia: el apoderado(a) como titular y un segundo contacto. Solo estudiantes sin ficha."""

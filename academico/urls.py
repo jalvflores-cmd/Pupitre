@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (avisos, cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, informe_personalidad, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
+from . import (avisos, documentos, cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, informe_personalidad, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
                resultados, views)
 
 urlpatterns = [
@@ -45,6 +45,13 @@ urlpatterns = [
     path("red/planes/", red.planes, name="red_planes"),
     path("personal/", personal.personal, name="personal"),
     path("horarios/", horarios.horarios, name="horarios"),
+    path("documentos/", documentos.lista, name="documentos"),
+    path("documentos/registro.xlsx", documentos.registro_excel, name="documentos_excel"),
+    path("documentos/nuevo/<str:tipo>/", documentos.formulario, name="documento_nuevo"),
+    path("documentos/formato/<str:tipo>.pdf", documentos.formato_pdf, name="documento_formato"),
+    path("documentos/<int:pk>/", documentos.formulario, name="documento_editar"),
+    path("documentos/<int:pk>/documento.pdf", documentos.pdf, name="documento_pdf"),
+    path("documentos/<int:pk>/anular/", documentos.anular, name="documento_anular"),
     path("asistencia-personal/", asistencia_personal.diaria, name="asistencia_personal"),
     path("asistencia-personal/mes/", asistencia_personal.mensual, name="asistencia_personal_mes"),
     path("actividades-lectivas/", actividades_lectivas.panel, name="actividades_lectivas"),

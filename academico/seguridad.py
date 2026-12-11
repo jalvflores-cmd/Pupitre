@@ -65,6 +65,7 @@ CATEGORIAS = {
     "/verificacion/": "Verificación en dos pasos", "/solicitudes/": "Solicitudes de cambio",
     "/plataforma/": "Plataforma", "/personal/": "Gestión de personal", "/ensayos/": "Ensayos",
     "/horarios/": "Horarios", "/alertas/": "Alertas",
+    "/documentos/": "Documentos oficiales",
 }
 NO_REGISTRAR = ("/static/", "/logo.png", "/portada.jpg", "/ingresar/", "/salir/", "/sesion/", "/asistente/", "/verificacion/",
                 "/comentarios/enviar/", "/privacidad/")
