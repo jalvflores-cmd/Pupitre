@@ -217,6 +217,8 @@ MANUALES = [
         ("11-encargado-sep", "Encargado(a) SEP", ""),
         ("12-coordinador-ciclo", "Coordinador(a) de ciclo", ""),
         ("13-secretaria", "Secretaría / administrativo(a)", ""),
+        ("21-encargado-inventario", "Encargado(a) de inventario",
+         "Materiales y stock mínimo, entregas y préstamos, solicitudes de compra y compras del PME."),
     ]),
     ("Docentes", [
         ("14-educadora-parvulos", "Educador(a) de párvulos", ""),

@@ -1,0 +1,184 @@
+{
+ "sostenedor": [
+  "Inicio",
+  "[Mi día] Pendientes del día · Calendario",
+  "[Aula] Cursos · Informes",
+  "[Currículum] Currículum (OA) · Horarios · Resultados",
+  "[Estudiantes] Estudiantes · Convivencia",
+  "[Gestión] Equipo · PME y SEP · Inventario",
+  "[Administración] Protección de datos",
+  "ROL: Sostenedor(a)"
+ ],
+ "admin.red": [
+  "[Corporación Educacional Ñuble (demo)] Mis establecimientos · Gestión de personal · Planes territoriales · Asistente",
+  "ROL: Administrador(a) de plataforma del sostenedor"
+ ],
+ "sostenedor.red": [
+  "[Corporación Educacional Ñuble (demo)] Mis establecimientos · Gestión de personal · Planes territoriales · Asistente",
+  "ROL: Sostenedor(a)"
+ ],
+ "admin.escuela": [
+  "Inicio",
+  "[Mi día] Pendientes del día · Calendario",
+  "[Aula] EPJA (jóvenes y adultos)",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa)",
+  "[Gestión] Cuentas y uso",
+  "[Administración] Configuración y permisos · Protección de datos · Respaldos · Comentarios",
+  "ROL: Administrador(a) de plataforma del establecimiento"
+ ],
+ "director": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Aula] Cursos · Seguimiento del libro (Gráficos de cobertura, Leccionario como libro) · Evaluaciones atrasadas · Informes · Acompañamiento al aula (Observaciones y retroalimentación, Pautas)",
+  "[Currículum] Currículum (OA) · Horarios · Resultados",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa, Seguimiento de estudiantes) · Inclusión (PIE y PACI) (Programa de Integración, PACI)",
+  "[Gestión] Equipo (Fichas y horas, Carrera y asignaciones, Asistencia del personal, Actividades lectivas, Cuentas y uso) · PME y SEP (PME / SEP, Revisión del PME, Prioritarios y preferentes) · Inventario (Materiales y stock, Entregas y préstamos, Solicitudes y compras, Compras del PME) · Avisos a apoderados · Documentos oficiales · Solicitudes",
+  "[Administración] Configuración y permisos · Protección de datos · Comentarios",
+  "ROL: Director(a)"
+ ],
+ "utp": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Aula] Cursos · Seguimiento del libro (Gráficos de cobertura, Leccionario como libro) · Evaluaciones atrasadas · Informes · Acompañamiento al aula (Observaciones y retroalimentación, Pautas)",
+  "[Currículum] Currículum (OA) · Horarios · Ensayos y resultados (Ensayos, Resultados)",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa, Seguimiento de estudiantes) · Inclusión (PIE y PACI) (Programa de Integración, PACI)",
+  "[Gestión] Equipo (Actividades lectivas, Cuentas y uso) · PME y SEP (PME / SEP, Revisión del PME) · Inventario (Materiales y stock, Entregas y préstamos, Solicitudes y compras, Compras del PME) · Avisos a apoderados · Documentos oficiales · Solicitudes",
+  "[Administración] Importar Excel",
+  "ROL: Jefe(a) de UTP"
+ ],
+ "inspector": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Aula] Cursos · Informes",
+  "[Currículum] Currículum (OA) · Horarios",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa)",
+  "[Gestión] Equipo (Asistencia del personal, Actividades lectivas) · Inventario (Materiales y stock, Entregas y préstamos, Solicitudes y compras, Compras del PME) · Avisos a apoderados · Documentos oficiales · Solicitudes",
+  "ROL: Inspector(a) general"
+ ],
+ "convivencia": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa, Seguimiento de estudiantes)",
+  "[Gestión] Avisos a apoderados · Solicitudes",
+  "ROL: Encargado(a) de convivencia"
+ ],
+ "orientador": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Aula] Cursos · Informes",
+  "[Currículum] Currículum (OA) · Horarios",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa, Seguimiento de estudiantes)",
+  "[Gestión] Solicitudes",
+  "ROL: Orientador(a)"
+ ],
+ "dupla": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa, Seguimiento de estudiantes)",
+  "[Gestión] Solicitudes",
+  "ROL: Equipo psicosocial (psicólogo/a o trabajador/a social)"
+ ],
+ "coord.pie": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Aula] Cursos · Informes",
+  "[Currículum] Currículum (OA) · Horarios",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa, Seguimiento de estudiantes) · Inclusión (PIE y PACI) (Programa de Integración, PACI)",
+  "ROL: Coordinador(a) PIE"
+ ],
+ "encargado.sep": [
+  "Inicio",
+  "[Mi día] Pendientes del día · Calendario",
+  "[Estudiantes] Estudiantes · Anotaciones y entrevistas",
+  "[Gestión] PME y SEP (PME / SEP, Revisión del PME, Prioritarios y preferentes) · Inventario (Materiales y stock, Entregas y préstamos, Solicitudes y compras, Compras del PME)",
+  "ROL: Encargado(a) SEP"
+ ],
+ "coord.ciclo": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Aula] Cursos · Informes · Acompañamiento al aula (Observaciones y retroalimentación, Pautas)",
+  "[Currículum] Currículum (OA) · Horarios · Resultados",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa)",
+  "ROL: Coordinador(a) de ciclo"
+ ],
+ "secretaria": [
+  "Inicio",
+  "[Mi día] Pendientes del día · Calendario",
+  "[Aula] Informes",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa)",
+  "[Gestión] Equipo (Fichas y horas, Asistencia del personal) · Inventario (Materiales y stock, Entregas y préstamos, Solicitudes y compras, Compras del PME) · Documentos oficiales · Solicitudes",
+  "ROL: Secretaría / administrativo(a)"
+ ],
+ "inventario": [
+  "Inicio",
+  "[Mi día] Pendientes del día · Calendario",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa)",
+  "[Gestión] Inventario (Materiales y stock, Entregas y préstamos, Solicitudes y compras, Compras del PME)",
+  "ROL: Encargado(a) de inventario"
+ ],
+ "profe.parvularia": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Aula] Mis cursos · Evaluaciones atrasadas · Informes · Mis observaciones de clase",
+  "[Currículum] Currículum (OA) · Horarios",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa)",
+  "[Gestión] Avisos a apoderados · Solicitudes",
+  "ROL: Educador(a) de párvulos"
+ ],
+ "profe.lenguaje": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Aula] Mis cursos · Evaluaciones atrasadas · Informes · Mis observaciones de clase",
+  "[Currículum] Currículum (OA) · Horarios",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa) · PACI",
+  "[Gestión] Avisos a apoderados · Solicitudes",
+  "ROL: Profesor(a)"
+ ],
+ "profe.hc": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Aula] Mis cursos · Evaluaciones atrasadas · Informes · Mis observaciones de clase",
+  "[Currículum] Currículum (OA) · Horarios",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa)",
+  "[Gestión] Avisos a apoderados · Solicitudes",
+  "ROL: Profesor(a)"
+ ],
+ "profe.tp": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Aula] Mis cursos · Evaluaciones atrasadas · Informes · Mis observaciones de clase",
+  "[Currículum] Currículum (OA) · Horarios",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa)",
+  "[Gestión] Avisos a apoderados · Solicitudes",
+  "ROL: Profesor(a)"
+ ],
+ "profe.poli": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Aula] Mis cursos · Evaluaciones atrasadas · Informes · Mis observaciones de clase",
+  "[Currículum] Currículum (OA) · Horarios",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa)",
+  "[Gestión] Avisos a apoderados · Solicitudes",
+  "ROL: Profesor(a)"
+ ],
+ "unidocente.encargada": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Aula] Cursos · Seguimiento del libro (Gráficos de cobertura, Leccionario como libro) · Evaluaciones atrasadas · Informes · Acompañamiento al aula (Observaciones y retroalimentación, Pautas, Mis observaciones de clase)",
+  "[Currículum] Currículum (OA) · Horarios · Resultados",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa, Seguimiento de estudiantes) · Inclusión (PIE y PACI) (Programa de Integración, PACI)",
+  "[Gestión] Equipo (Fichas y horas, Carrera y asignaciones, Asistencia del personal, Actividades lectivas, Cuentas y uso) · PME y SEP (PME / SEP, Revisión del PME, Prioritarios y preferentes) · Inventario (Materiales y stock, Entregas y préstamos, Solicitudes y compras, Compras del PME) · Avisos a apoderados · Documentos oficiales · Solicitudes",
+  "[Administración] Configuración y permisos · Protección de datos · Comentarios",
+  "ROL: Director(a)"
+ ],
+ "rural.encargado": [
+  "Inicio",
+  "[Mi día] Asistente y alertas (Pendientes del día, Alertas de notas y asistencia) · Calendario",
+  "[Aula] Cursos · Seguimiento del libro (Gráficos de cobertura, Leccionario como libro) · Evaluaciones atrasadas · Informes · Acompañamiento al aula (Observaciones y retroalimentación, Pautas, Mis observaciones de clase)",
+  "[Currículum] Currículum (OA) · Horarios · Resultados",
+  "[Estudiantes] Estudiantes · Convivencia (Anotaciones y entrevistas, Protocolos y normativa, Seguimiento de estudiantes) · Inclusión (PIE y PACI) (Programa de Integración, PACI)",
+  "[Gestión] Equipo (Fichas y horas, Carrera y asignaciones, Asistencia del personal, Actividades lectivas, Cuentas y uso) · PME y SEP (PME / SEP, Revisión del PME, Prioritarios y preferentes) · Inventario (Materiales y stock, Entregas y préstamos, Solicitudes y compras, Compras del PME) · Avisos a apoderados · Documentos oficiales · Solicitudes",
+  "[Administración] Configuración y permisos · Protección de datos · Comentarios",
+  "ROL: Director(a)"
+ ]
+}
