@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Pautas de acompañamiento al aula{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-list-check text-primary"></i> Pautas de acompañamiento al aula</h3>
+    <div class="sub">Pauta de observación por momento de la clase y modelo de retroalimentación, alineados con el Marco para la Buena Enseñanza y la rúbrica de la Evaluación Docente.</div></div>
+  <div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="{% url 'acompanamiento_pauta_pdf' %}" target="_blank"><i class="bi bi-printer"></i> Imprimir pauta en blanco</a></div>
+</div>
+<div class="row g-3">
+<div class="col-xl-8">
+{% for m in momentos %}
+  <div class="card mb-3"><div class="card-header"><b>{{ m.titulo }}</b> <span class="small text-muted">· {{ m.descripcion }}</span></div>
+  <ul class="list-group list-group-flush">{% for f in m.filas %}<li class="list-group-item"><b>{{ f.codigo }}.</b> {{ f.texto }}<div class="small text-muted">MBE {{ f.estandar }}{% if f.m2 %} · Portafolio M2: {{ f.m2 }}{% endif %}</div></li>{% endfor %}</ul></div>
+{% endfor %}
+</div>
+<div class="col-xl-4">
+  <div class="card p-3 mb-3"><h6>Niveles de desempeño</h6>
+    <ul class="list-unstyled small mb-0">{% for k, n in niveles %}<li class="mb-1"><b>{{ n.0 }}</b>{% if k %} ({{ k }}){% endif %}: {{ n.1 }}</li>{% endfor %}</ul></div>
+  <div class="card p-3 mb-3"><h6>Retroalimentación en cinco pasos</h6>
+    <ol class="small ps-3 mb-2">{% for c, t, a in pasos %}<li class="mb-1"><b>{{ t|slice:"3:" }}</b>: {{ a }}</li>{% endfor %}</ol>
+    <div class="small"><b>Preguntas para la reflexión</b><ul class="ps-3 mb-0">{% for p in preguntas %}<li>{{ p }}</li>{% endfor %}</ul></div></div>
+  <div class="card p-3 mb-3"><h6>Fuentes</h6>
+    <ul class="small ps-3 mb-1">{% for f in fuentes %}<li><b>{{ f.titulo }}</b>: {{ f.detalle }}</li>{% endfor %}</ul>
+    <div class="small text-muted">La redacción de cada indicador y su reparto por momento de la clase son criterio de Pupitre, no texto oficial.</div></div>
+</div>
+</div>
+{% endblock %}

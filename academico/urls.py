@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (avisos, documentos, inventario, cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, informe_personalidad, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
+from . import (acompanamiento, avisos, documentos, inventario, cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, informe_personalidad, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
                resultados, views)
 
 urlpatterns = [
@@ -45,6 +45,20 @@ urlpatterns = [
     path("red/planes/", red.planes, name="red_planes"),
     path("personal/", personal.personal, name="personal"),
     path("horarios/", horarios.horarios, name="horarios"),
+    path("acompanamiento/", acompanamiento.panel, name="acompanamiento"),
+    path("acompanamiento/nueva/", acompanamiento.observacion, name="acompanamiento_nueva"),
+    path("acompanamiento/pautas/", acompanamiento.pautas, name="acompanamiento_pautas"),
+    path("acompanamiento/pautas/pauta-observacion.pdf", acompanamiento.pauta_pdf, name="acompanamiento_pauta_pdf"),
+    path("acompanamiento/<int:pk>/", acompanamiento.observacion, name="acompanamiento_observacion"),
+    path("acompanamiento/<int:pk>/eliminar/", acompanamiento.eliminar, name="acompanamiento_eliminar"),
+    path("acompanamiento/<int:pk>/retroalimentacion/", acompanamiento.retroalimentacion, name="acompanamiento_retro"),
+    path("acompanamiento/<int:pk>/observacion.pdf", acompanamiento.observacion_pdf, name="acompanamiento_pdf"),
+    path("acompanamiento/docente/<int:docente_id>/", acompanamiento.historial, name="acompanamiento_historial"),
+    path("acompanamiento/docente/<int:docente_id>/historial.pdf", acompanamiento.historial_pdf,
+         name="acompanamiento_historial_pdf"),
+    path("acompanamiento/mias/", acompanamiento.mias, name="acompanamiento_mias"),
+    path("acompanamiento/mias/<int:pk>/", acompanamiento.mia, name="acompanamiento_mia"),
+    path("acompanamiento/mias/<int:pk>/observacion.pdf", acompanamiento.mia_pdf, name="acompanamiento_mia_pdf"),
     path("documentos/", documentos.lista, name="documentos"),
     path("documentos/registro.xlsx", documentos.registro_excel, name="documentos_excel"),
     path("documentos/nuevo/<str:tipo>/", documentos.formulario, name="documento_nuevo"),

@@ -1,0 +1,47 @@
+{# Pauta de observación por momento. Con `editable` muestra los botones de nivel; si no, lo marcado. Propiedad de Javier Álvarez Flores. #}
+<style>
+.p-niveles{flex:0 0 auto;max-width:100%}@media(min-width:992px){.p-niveles{width:30rem}}
+.p-niveles .btn{min-width:5.2rem}
+.p-niveles .btn-check:checked+.btn{color:#fff!important;opacity:1;font-weight:600;box-shadow:0 0 0 2px rgba(0,0,0,.15)}
+.p-niveles .btn-check:checked+.btn-outline-success{background:#198754;border-color:#198754}
+.p-niveles .btn-check:checked+.btn-outline-primary{background:#0d6efd;border-color:#0d6efd}
+.p-niveles .btn-check:checked+.btn-outline-warning{background:#e0a800;border-color:#e0a800}
+.p-niveles .btn-check:checked+.btn-outline-danger{background:#dc3545;border-color:#dc3545}
+.p-niveles .btn-check:checked+.btn-outline-secondary{background:#6c757d;border-color:#6c757d}
+</style>
+{% for m in pauta %}
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div><b>{{ m.titulo }}</b> <span class="small text-muted">· {{ m.descripcion }}</span></div>
+    {% if m.promedio %}<span class="badge bg-primary-subtle text-primary-emphasis">Promedio {{ m.promedio|floatformat:1 }} · {{ m.nivel }}</span>{% endif %}
+  </div>
+  <div class="list-group list-group-flush">
+  {% for f in m.filas %}
+    <div class="list-group-item">
+      <div class="d-flex flex-column flex-lg-row gap-2 justify-content-between">
+        <div class="flex-grow-1"><b>{{ f.codigo }}.</b> {{ f.texto }}
+          <div class="small text-muted">MBE {{ f.estandar }}{% if f.m2 %} · Portafolio M2: {{ f.m2 }}{% endif %}</div></div>
+        {% if editable %}
+        <div class="d-flex flex-wrap gap-1 justify-content-lg-end align-self-start p-niveles" role="radiogroup" aria-label="Nivel {{ f.codigo }}">
+          {% for k, n in niveles %}
+          <input type="radio" class="btn-check" name="v_{{ f.codigo }}" id="v_{{ f.codigo }}_{{ k }}" value="{{ k }}" autocomplete="off"{% if f.valor == k %} checked{% endif %}>
+          <label class="btn btn-sm btn-outline-{% if k == 4 %}success{% elif k == 3 %}primary{% elif k == 2 %}warning{% elif k == 1 %}danger{% else %}secondary{% endif %}" for="v_{{ f.codigo }}_{{ k }}" title="{{ n.1 }}">{{ n.0 }}</label>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="align-self-start">{% if f.nivel %}<span class="badge {% if f.valor == 4 %}bg-success{% elif f.valor == 3 %}bg-primary{% elif f.valor == 2 %}bg-warning text-dark{% elif f.valor == 1 %}bg-danger{% else %}bg-secondary{% endif %}">{{ f.nivel }}</span>{% else %}<span class="text-muted small">Sin marcar</span>{% endif %}</div>
+        {% endif %}
+      </div>
+      {% if editable %}<input name="e_{{ f.codigo }}" value="{{ f.evidencia }}" maxlength="500" class="form-control form-control-sm mt-2" placeholder="Evidencia observada (opcional): qué hizo o dijo el docente o los estudiantes">
+      {% elif f.evidencia %}<div class="small mt-1"><i class="bi bi-quote"></i> {{ f.evidencia }}</div>{% endif %}
+    </div>
+  {% endfor %}
+  </div>
+  {% if editable %}<div class="card-body pt-2">{% with campo=m.clave %}
+    {% if campo == "inicio" %}{% with f=form.notas_inicio %}<label class="form-label small" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% endwith %}
+    {% elif campo == "desarrollo" %}{% with f=form.notas_desarrollo %}<label class="form-label small" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% endwith %}
+    {% else %}{% with f=form.notas_cierre %}<label class="form-label small" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% endwith %}{% endif %}
+  {% endwith %}</div>
+  {% elif m.notas %}<div class="card-body pt-2 small"><b>Registro:</b> {{ m.notas|linebreaksbr }}</div>{% endif %}
+</div>
+{% endfor %}

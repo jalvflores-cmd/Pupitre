@@ -62,6 +62,7 @@ AREAS = OrderedDict([
         ("pme_sep", "PME / SEP: acciones, gastos y rendición", [D, U, SEP, S], "sep"),
         ("pme_revision", "Revisión del PME (PEI, Marco para la Buena Dirección)", [D, U, SEP, S, AS], "revision_pme"),
         ("asistencia_personal", "Asistencia del personal", [D, I, SE, S], "asistencia_personal"),
+        ("acompanamiento_aula", "Acompañamiento al aula: observar clases con pautas (inicio, desarrollo y cierre), retroalimentar a los docentes y ver su historial (Director/a y UTP ven todas)", [D, U, CI], ("utp", "funcionarios", "asistencia_personal", "sep", "revision_pme", "asistente")),
         ("inventario", "Inventario: materiales y stock mínimo, entregas y préstamos, solicitudes y compras (también las del PME)", [D, INV], "inventario"),
         ("inventario_aprobar", "Inventario: aprobar o rechazar solicitudes de compra de materiales", [D], "inventario"),
         ("inventario_ver", "Inventario: consultar materiales, préstamos y compras (sin registrar)", [U, I, SEP, SE, S, AS], "inventario"),
@@ -93,6 +94,7 @@ RUTAS = {
     "/respaldos/": "respaldos", "/actividades-lectivas/": "actividades_lectivas",
     "/proteccion-datos/": "proteccion_datos", "/proteccion-datos/auditoria/": "auditoria",
     "/documentos/": "documentos_oficiales",
+    "/acompanamiento/": "acompanamiento_aula", "/acompanamiento/mias/": None,
 }
 RUTAS_DOCENTE = {"/cursos/": "notas_ver_todas", "/notas/": "notas_ver_todas", "/libro/": "notas_ver_todas",
                  "/clases/": "notas_ver_todas", "/evaluaciones/": "notas_ver_todas", "/horarios/": "notas_ver_todas",

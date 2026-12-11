@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Retroalimentación de clase{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="row justify-content-center"><div class="col-xl-9">
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-chat-square-heart text-primary"></i> Retroalimentación · {{ obs.docente.get_full_name|default:obs.docente.username }}</h3>
+    <div class="sub">Clase observada el {{ obs.fecha|date:"d-m-Y" }}{% if resumen.total %} · promedio {{ resumen.total|floatformat:1 }}{% endif %}. Conversación en cinco pasos: reconocer, reflexionar, focalizar, acordar y hacer seguimiento.</div></div>
+  <div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="{% url 'acompanamiento_observacion' obs.pk %}"><i class="bi bi-clipboard2-pulse"></i> Ver observación</a></div>
+</div>
+{% if retro.comentario_docente or retro.conforme_docente_en %}<div class="alert alert-info small py-2">{% if retro.conforme_docente_en %}<i class="bi bi-check2-all"></i> El docente manifestó su conformidad el {{ retro.conforme_docente_en|date:"d-m-Y H:i" }}.{% endif %}{% if retro.comentario_docente %}<div><b>Comentario del docente:</b> {{ retro.comentario_docente|linebreaksbr }}</div>{% endif %}</div>{% endif %}
+<div class="card p-4">
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}
+<fieldset{% if not editable %} disabled{% endif %}><div class="row">
+  {% for f in form %}
+  <div class="{% if f.field.widget.input_type == 'date' or f.name == 'modalidad' or f.name == 'seguimiento_hecho' %}col-md-4{% else %}col-12{% endif %} mb-3">
+    {% if f.field.widget.input_type == "checkbox" %}<div class="form-check mt-4">{{ f }} <label class="form-check-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label></div>
+    {% else %}<label class="form-label" for="{{ f.id_for_label }}">{{ f.label|capfirst }}{% if f.field.required %} *{% endif %}</label>{{ f }}{% endif %}
+    {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}
+    {% if f.name == "preguntas_reflexion" %}<details class="form-text"><summary>Preguntas sugeridas</summary><ul class="mb-0">{% for p in preguntas %}<li>{{ p }}</li>{% endfor %}</ul></details>{% endif %}
+    {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+  </div>{% endfor %}
+</div></fieldset>
+{% if editable %}<button class="btn btn-primary"><i class="bi bi-check-lg"></i> {% if retro %}Guardar cambios{% else %}Registrar retroalimentación{% endif %}</button>{% endif %}
+<a class="btn btn-link" href="{% url 'acompanamiento_observacion' obs.pk %}">Volver</a>
+</form></div>
+</div></div>
+{% endblock %}

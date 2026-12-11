@@ -93,6 +93,7 @@ class Command(BaseCommand):
         self.demo_administrativo(anio)
         self.demo_calendario()
         self.demo_actividades_lectivas(escuela)
+        self.demo_acompanamiento(escuela)
         self.demo_pei(escuela)
         self.demo_planes_territoriales(escuela)
         self.demo_ensayos(escuela)
@@ -1208,6 +1209,56 @@ class Command(BaseCommand):
             if not AnioLectivo.objects.filter(anio=2027).exists():
                 autor = User.objects.filter(perfil__establecimiento=escuela, perfil__rol="UTP").first()
                 crear_desde_calendario("nuble-2027", jec=True, usuario=autor)
+
+    def demo_acompanamiento(self, escuela):
+        """Observaciones de clase de ejemplo: una retroalimentada con seguimiento, otra por retroalimentar."""
+        from academico.models import AsignaturaCurso, ObservacionClase, RetroalimentacionClase, anio_actual
+
+        with en_establecimiento(escuela):
+            if ObservacionClase.objects.exists():
+                return
+            utp = User.objects.filter(perfil__establecimiento=escuela, perfil__rol="UTP").first()
+            director = User.objects.filter(perfil__establecimiento=escuela, perfil__rol="DIRECTOR").first()
+            acs = list(AsignaturaCurso.objects.filter(curso__anio=anio_actual(), profesor__isnull=False)
+                       .exclude(profesor__in=[utp, director]).select_related("profesor")
+                       .order_by("curso__nivel__orden", "asignatura__orden")[:40])
+            if not acs or not utp:
+                return
+            hoy = timezone.localdate()
+            base = {"I1": 3, "I2": 2, "I3": 3, "I4": 3, "I5": 1, "D1": 3, "D2": 3, "D3": 2, "D4": 3, "D5": 2,
+                    "D6": 2, "D7": 2, "D8": 4, "D9": 3, "D10": 3, "D11": 3, "C1": 2, "C2": 1, "C3": 0, "C4": 2,
+                    "C5": 2}
+            vistos = set()
+            elegidas = [ac for ac in acs if not (ac.profesor_id in vistos or vistos.add(ac.profesor_id))][:3]
+            for i, ac in enumerate(elegidas):
+                for n, dias in enumerate((70, 21) if i == 0 else (12,)):
+                    val = {k: min(4, v + (1 if n and v and k in ("I5", "C1", "C2", "C3") else 0)) for k, v in base.items()}
+                    obs = ObservacionClase.objects.create(
+                        docente=ac.profesor, observador=utp if i != 1 else director, asignatura_curso=ac,
+                        fecha=hoy - timedelta(days=dias), hora_inicio=time(8, 0), hora_termino=time(9, 30),
+                        estudiantes_presentes=31, foco="Cierre de la clase y verificación del logro" if n else "",
+                        objetivo_clase=f"Explicar {ac.asignatura.nombre.lower()} a partir de ejemplos cotidianos, "
+                                       "respetando las opiniones de los compañeros.",
+                        valoraciones=val, evidencias={"D8": "Normas visibles; trato cordial y por el nombre.",
+                                                      "C2": "La clase terminó con el timbre, sin verificar el logro."},
+                        notas_inicio="Saluda, pasa lista y escribe el objetivo en la pizarra.",
+                        notas_desarrollo="Explicación con ejemplos; trabajo en parejas; recorre la sala.",
+                        notas_cierre="Cierre apresurado; tarea para la casa.",
+                        fortalezas="Clima de respeto y buena organización del trabajo en parejas.",
+                        aspectos_mejora="Reservar 10 minutos para el cierre y verificar el logro del objetivo.",
+                        estado=ObservacionClase.Estado.COMPARTIDA, compartida_en=timezone.now())
+                    if i == 0:
+                        RetroalimentacionClase.objects.create(
+                            observacion=obs, fecha=obs.fecha + timedelta(days=2), creado_por=utp,
+                            reconocimiento="El clima de respeto y el trabajo en parejas funcionaron muy bien.",
+                            preguntas_reflexion="¿Cómo sabes si lograron el objetivo?",
+                            reflexion_docente="Reconoce que el cierre se le acorta por el tiempo.",
+                            indicador_foco="C2", foco_mejora="Verificar el logro del objetivo al cierre.",
+                            acciones="Usar un ticket de salida de 2 preguntas en las próximas clases.",
+                            apoyos="UTP comparte modelos de ticket de salida.",
+                            fecha_seguimiento=obs.fecha + timedelta(days=30), seguimiento_hecho=n == 0)
+                        obs.estado = ObservacionClase.Estado.RETROALIMENTADA
+                        obs.save(update_fields=["estado"])
 
     def demo_superadmin(self):
         u, creado = User.objects.get_or_create(username="superadmin", defaults={

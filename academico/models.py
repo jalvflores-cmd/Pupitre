@@ -2506,3 +2506,4 @@ from .modelos_avisos import (  # noqa: E402,F401  (avisos a apoderados por corre
 from .modelos_documentos import DocumentoOficial  # noqa: E402,F401  (oficios, memorándums, actas, entrevistas)
 from .modelos_inventario import (  # noqa: E402,F401  (inventario de materiales, préstamos y compras)
     Material, MovimientoInventario, SolicitudCompra)
+from .modelos_acompanamiento import ObservacionClase, RetroalimentacionClase  # noqa: E402,F401  (acompañamiento al aula)

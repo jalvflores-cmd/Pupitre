@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block titulo %}Acompañamiento al aula{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-clipboard2-pulse text-primary"></i> Acompañamiento al aula</h3>
+    <div class="sub">Observación de clases con pauta de inicio, desarrollo y cierre, retroalimentación al docente y seguimiento de compromisos.{% if not ve_todas %} Usted ve las observaciones que realizó.{% endif %}</div></div>
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    <form><select name="anio" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Año">{% for a in anios %}<option{% if a == anio %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></form>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'acompanamiento_pauta_pdf' %}" target="_blank"><i class="bi bi-printer"></i> Pauta en blanco</a>
+    {% if editable %}<a class="btn btn-sm btn-primary" href="{% url 'acompanamiento_nueva' %}"><i class="bi bi-plus-lg"></i> Nueva observación</a>{% endif %}
+  </div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="small text-muted">Docentes observados en {{ anio }}</div><div class="fs-4 fw-semibold">{{ n_observados }} <span class="fs-6 text-muted">de {{ total_docentes }}</span></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="small text-muted">Observaciones compartidas</div><div class="fs-4 fw-semibold">{{ n_obs }}</div>{% if n_borradores %}<div class="small text-muted">{{ n_borradores }} borrador{{ n_borradores|pluralize:"es" }}</div>{% endif %}</div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="small text-muted">Por retroalimentar</div><div class="fs-4 fw-semibold {% if n_por_retro %}text-warning-emphasis{% endif %}">{{ n_por_retro }}</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="small text-muted">Seguimientos pendientes</div><div class="fs-4 fw-semibold">{{ seguimientos|length }}</div></div></div>
+</div>
+<div class="row g-3">
+<div class="col-xl-7">
+  <div class="card p-2 p-lg-3 mb-3">
+    <h6 class="mb-2">Docentes</h6>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Docente</th><th class="text-center">Obs. {{ anio }}</th><th>Última</th><th>Nivel última</th><th></th></tr></thead>
+      <tbody>{% for f in filas %}<tr>
+        <td><a href="{% url 'acompanamiento_historial' f.docente.pk %}">{{ f.docente.get_full_name|default:f.docente.username }}</a>{% if f.pendiente %} <span class="badge bg-warning-subtle text-warning-emphasis">por retroalimentar</span>{% endif %}</td>
+        <td class="text-center">{{ f.n|default:"—" }}</td>
+        <td class="small">{{ f.ultima.fecha|date:"d-m-Y"|default:"—" }}</td>
+        <td class="small">{{ f.nivel|default:"—" }}</td>
+        <td class="text-end">{% if editable %}<a class="btn btn-sm btn-outline-primary text-nowrap" href="{% url 'acompanamiento_nueva' %}?docente={{ f.docente.pk }}" aria-label="Observar"><i class="bi bi-plus-lg"></i> Observar</a>{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="5" class="text-muted">No hay docentes con carga académica este año.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</div>
+<div class="col-xl-5">
+  {% if seguimientos %}<div class="card p-3 mb-3"><h6>Seguimientos de compromisos</h6>
+    <ul class="list-unstyled mb-0 small">{% for o in seguimientos %}<li class="mb-1">
+      <span class="{% if o.retroalimentacion.fecha_seguimiento < hoy %}text-danger fw-semibold{% endif %}">{{ o.retroalimentacion.fecha_seguimiento|date:"d-m-Y" }}</span> ·
+      <a href="{% url 'acompanamiento_observacion' o.pk %}">{{ o.docente.get_full_name|default:o.docente.username }}</a>: {{ o.retroalimentacion.foco_mejora|truncatechars:80 }}</li>{% endfor %}</ul></div>{% endif %}
+  <div class="card p-3 mb-3"><h6>Indicadores con menor nivel en {{ anio }}</h6>
+    {% for d in debiles %}<div class="mb-2"><div class="small"><b>{{ d.codigo }}.</b> {{ d.texto|truncatechars:90 }}</div>
+      <div class="d-flex align-items-center gap-2"><div class="progress flex-grow-1" style="height:8px" role="progressbar" aria-valuenow="{{ d.pct }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:{{ d.pct }}%"></div></div><span class="small text-muted text-nowrap">{{ d.promedio|floatformat:1 }} · {{ d.n }} obs.</span></div></div>
+    {% empty %}<div class="small text-muted">Aparecen cuando haya observaciones compartidas. Sirven para decidir el foco de la formación en servicio.</div>{% endfor %}
+  </div>
+</div>
+</div>
+<div class="card p-2 p-lg-3">
+  <h6 class="mb-2">Observaciones de {{ anio }}</h6>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Fecha</th><th>Docente</th><th>Curso</th><th>Tipo</th><th>Observó</th><th>Estado</th><th></th></tr></thead>
+    <tbody>{% for o in obs reversed %}<tr>
+      <td class="text-nowrap"><a href="{% url 'acompanamiento_observacion' o.pk %}">{{ o.fecha|date:"d-m-Y" }}</a></td>
+      <td>{{ o.docente.get_full_name|default:o.docente.username }}</td>
+      <td class="small">{% if o.asignatura_curso %}{{ o.asignatura_curso.curso.nombre_corto }} · {{ o.asignatura_curso.asignatura.nombre }}{% else %}—{% endif %}</td>
+      <td class="small">{{ o.get_tipo_display }}</td>
+      <td class="small">{{ o.observador.get_full_name|default:o.observador.username|default:"—" }}</td>
+      <td><span class="badge {% if o.estado == 'BORRADOR' %}bg-secondary-subtle text-secondary-emphasis{% elif o.estado == 'COMPARTIDA' %}bg-warning-subtle text-warning-emphasis{% else %}bg-success-subtle text-success-emphasis{% endif %}">{% if o.estado == 'BORRADOR' %}Borrador{% elif o.estado == 'COMPARTIDA' %}Por retroalimentar{% else %}Retroalimentada{% endif %}</span></td>
+      <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'acompanamiento_pdf' o.pk %}" target="_blank" aria-label="PDF"><i class="bi bi-file-earmark-pdf"></i></a></td>
+    </tr>{% empty %}<tr><td colspan="7" class="text-muted">Aún no hay observaciones este año.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

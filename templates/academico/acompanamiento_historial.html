@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}{% if propio %}Mis observaciones de clase{% else %}Historial de acompañamiento{% endif %}{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-person-video3 text-primary"></i> {% if propio %}Mis observaciones de clase{% else %}{{ docente.get_full_name|default:docente.username }}{% endif %}</h3>
+    <div class="sub">{% if propio %}Observaciones que el equipo directivo compartió con usted, su retroalimentación y su evolución por indicador.{% else %}Historial de acompañamiento al aula: evolución por indicador y compromisos.{% endif %}</div></div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if not propio %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'acompanamiento_historial_pdf' docente.pk %}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> Historial en PDF</a>
+    {% if editable %}<a class="btn btn-sm btn-primary" href="{% url 'acompanamiento_nueva' %}?docente={{ docente.pk }}"><i class="bi bi-plus-lg"></i> Nueva observación</a>{% endif %}
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'acompanamiento' %}">Volver</a>{% endif %}
+  </div>
+</div>
+{% if borradores %}<div class="alert alert-secondary small py-2">Tiene {{ borradores|length }} borrador{{ borradores|pluralize:"es" }} sin compartir: {% for b in borradores %}<a href="{% url 'acompanamiento_observacion' b.pk %}">{{ b.fecha|date:"d-m-Y" }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</div>{% endif %}
+<div class="row g-3 mb-3">
+{% for o in obs reversed %}
+  <div class="col-md-6 col-xl-4"><div class="card p-3 h-100">
+    <div class="d-flex justify-content-between"><b>{{ o.fecha|date:"d-m-Y" }}</b>
+      {% if o.estado == "RETROALIMENTADA" %}<span class="badge bg-success-subtle text-success-emphasis">Retroalimentada</span>{% else %}<span class="badge bg-warning-subtle text-warning-emphasis">{% if propio %}Retroalimentación pendiente{% else %}Por retroalimentar{% endif %}</span>{% endif %}</div>
+    <div class="small text-muted">{% if o.asignatura_curso %}{{ o.asignatura_curso.curso.nombre_corto }} · {{ o.asignatura_curso.asignatura.nombre }} · {% endif %}{{ o.get_tipo_display }}</div>
+    <div class="small">Observó: {{ o.observador.get_full_name|default:o.observador.username|default:"—" }}</div>
+    {% with r=o.resumen %}<div class="d-flex gap-3 small my-2">
+      <div>Inicio <b>{{ r.inicio|floatformat:1|default:"—" }}</b></div><div>Desarrollo <b>{{ r.desarrollo|floatformat:1|default:"—" }}</b></div><div>Cierre <b>{{ r.cierre|floatformat:1|default:"—" }}</b></div></div>{% endwith %}
+    {% if o.retroalimentacion %}<div class="small"><b>Foco acordado:</b> {{ o.retroalimentacion.foco_mejora|truncatechars:120 }}</div>{% endif %}
+    {% if propio and not o.vista_por_docente_en %}<span class="badge bg-primary mt-1 align-self-start">Nueva</span>{% endif %}
+    <div class="mt-auto pt-2"><a class="btn btn-sm btn-outline-primary" href="{% if propio %}{% url 'acompanamiento_mia' o.pk %}{% else %}{% url 'acompanamiento_observacion' o.pk %}{% endif %}">Ver detalle</a></div>
+  </div></div>
+{% empty %}<div class="col-12"><div class="card p-3 text-muted">{% if propio %}Aún no tiene observaciones de clase compartidas.{% else %}Aún no hay observaciones compartidas de este docente.{% endif %}</div></div>
+{% endfor %}
+</div>
+{% if obs|length > 1 %}
+<div class="card p-2 p-lg-3">
+  <h6>Evolución por indicador</h6>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Indicador</th>{% for o in obs %}<th class="text-center small">{{ o.fecha|date:"d-m-y" }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for f in tabla %}{% if f.momento %}<tr class="table-light"><td colspan="{{ obs|length|add:1 }}"><b>{{ f.momento }}</b></td></tr>
+    {% else %}<tr><td class="small"><b>{{ f.codigo }}.</b> {{ f.texto }}</td>{% for c, v in f.celdas %}<td class="text-center">{% if c %}<span class="badge {% if v == 4 %}bg-success{% elif v == 3 %}bg-primary{% elif v == 2 %}bg-warning text-dark{% elif v == 1 %}bg-danger{% else %}bg-light text-muted{% endif %}">{{ c }}</span>{% endif %}</td>{% endfor %}</tr>{% endif %}{% endfor %}</tbody>
+  </table></div>
+  <div class="small text-muted mt-2">D Destacado · C Competente · B Básico · I Insatisfactorio · NO No observado</div>
+</div>
+{% endif %}
+{% endblock %}
