@@ -24,6 +24,10 @@ def _en(*trozos):
     return lambda p: any(x in p for x in trozos)
 
 
+def _ve_inventario(c):
+    return _t(c, "inventario") or _t(c, "inventario_ver") or _t(c, "inventario_aprobar")
+
+
 # Secciones con pestañas: clave -> (título, icono, [entradas])
 SECCIONES = {
     "asistente": ("Asistente y alertas", "bi-stars", [
@@ -69,6 +73,16 @@ SECCIONES = {
          _en("/pme/revision/")),
         ("prioritarios", "Prioritarios y preferentes", "estudiantes_sep", "bi-star", lambda c: _t(c, "prioritarios"),
          _en("/prioritarios/")),
+    ]),
+    "inventario": ("Inventario", "bi-box-seam", [
+        ("inventario", "Materiales y stock", "inventario", "bi-box-seam", _ve_inventario,
+         lambda p: p == "/inventario/" or "/inventario/material" in p or "/inventario/importar" in p),
+        ("inventario_prestamos", "Entregas y préstamos", "inventario_prestamos", "bi-arrow-left-right",
+         _ve_inventario, _en("/inventario/prestamos/")),
+        ("inventario_solicitudes", "Solicitudes y compras", "inventario_solicitudes", "bi-cart-check",
+         _ve_inventario, _en("/inventario/solicitudes/")),
+        ("inventario_pme", "Compras del PME", "inventario_pme", "bi-clipboard-data",
+         lambda c: _ve_inventario(c) and c.get("mod_sep"), _en("/inventario/pme/")),
     ]),
 }
 
@@ -123,6 +137,7 @@ MENU = [
     ("Gestión", [
         ("seccion", "equipo"),
         ("seccion", "pme"),
+        ("seccion", "inventario"),
         ("avisos", "Avisos a apoderados", "avisos_apoderados", "bi-send", lambda c: c.get("ve_avisos_apoderados"),
          _en("/apoderados/")),
         ("documentos", "Documentos oficiales", "documentos", "bi-archive", lambda c: _t(c, "documentos_oficiales"),

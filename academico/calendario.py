@@ -33,7 +33,8 @@ JERARQUIA = [
                            (Perfil.Rol.PIE, "PIE"), (Perfil.Rol.SEP, "SEP"),
                            (Perfil.Rol.CICLO, "Coordinación de ciclo")]),
     (1, "Funcionarios", [(Perfil.Rol.PROFESOR, "Profesores"), (Perfil.Rol.EDUCADORA, "Educadoras de párvulos"),
-                         (Perfil.Rol.DUPLA, "Equipo psicosocial"), (Perfil.Rol.SECRETARIA, "Secretaría")]),
+                         (Perfil.Rol.DUPLA, "Equipo psicosocial"), (Perfil.Rol.SECRETARIA, "Secretaría"),
+                         (Perfil.Rol.INVENTARIO, "Inventario")]),
 ]
 ROLES_DESTINO = [par for _, _, cargos in JERARQUIA for par in cargos]
 NIVEL_CARGO = {cargo: nivel for nivel, _, cargos in JERARQUIA for cargo, _ in cargos}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load academico_extras %}
+{% block titulo %}Compras del PME {{ anio }}{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-clipboard-data text-primary"></i> Materiales y compras del PME {{ anio }}</h3>
+    <div class="sub">Qué se ha solicitado, comprado y recibido para llevar a cabo cada acción del Plan de Mejoramiento.</div></div>
+  <div class="d-flex gap-2 flex-wrap">
+    <form method="get"><select name="anio" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Año">{% for a in anios %}<option value="{{ a }}"{% if a == anio %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></form>
+    {% if t.pme_sep %}<a class="btn btn-sm btn-outline-primary" href="{% url 'pme' %}?anio={{ anio }}"><i class="bi bi-clipboard-data"></i> Ver el PME</a>{% endif %}
+  </div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-4 fw-semibold">{{ total_comprado|pesos }}</div><div class="small text-muted">comprado para el PME</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-4 fw-semibold">{{ total_pendiente|pesos }}</div><div class="small text-muted">solicitado y aún sin comprar (estimado)</div></div></div>
+</div>
+{% for f in filas %}
+<div class="card p-3 mb-3">
+  <div class="d-flex justify-content-between flex-wrap gap-2"><h6 class="mb-1">{{ f.accion.nombre }}</h6>
+    <div class="small text-muted">{{ f.accion.get_dimension_display }} · comprado {{ f.comprado|pesos }}{% if f.pendiente %} · pendiente ~{{ f.pendiente|pesos }}{% endif %} · SEP planificado {{ f.accion.monto_sep|pesos }}</div></div>
+  {% if f.solicitudes %}<div class="table-responsive"><table class="table table-sm mb-2"><thead><tr><th>Fecha</th><th>Material</th><th class="text-end">Cant.</th><th>Estado</th><th>Documento</th><th class="text-end">Monto</th></tr></thead><tbody>
+    {% for s in f.solicitudes %}<tr><td class="small">{{ s.solicitado_en|date:"d/m/Y" }}</td><td>{{ s.descripcion }}</td><td class="text-end">{{ s.cantidad }}</td><td class="small">{{ s.get_estado_display }}{% if s.gasto %} · <i class="bi bi-receipt" title="Gasto SEP registrado"></i>{% endif %}</td><td class="small">{{ s.proveedor }} {{ s.documento }}</td><td class="text-end small">{% if s.monto %}{{ s.monto|pesos }}{% else %}~{{ s.monto_estimado|pesos }}{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+  {% if f.materiales %}<div class="small"><b>En inventario:</b> {% for m in f.materiales %}<a href="{% url 'inventario_material' m.pk %}">{{ m.nombre }}</a> ({{ m.stock }} {{ m.unidad }}){% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+</div>
+{% empty %}<div class="card p-4 text-muted">No hay compras ni materiales ligados a acciones del PME {{ anio }}. Al crear una solicitud de compra, elija la acción del PME a la que corresponde.</div>{% endfor %}
+{% if sin_compras %}<div class="small text-muted">Acciones del PME {{ anio }} sin compras de materiales: {% for a in sin_compras %}{{ a.nombre }}{% if not forloop.last %} · {% endif %}{% endfor %}.</div>{% endif %}
+{% endblock %}
