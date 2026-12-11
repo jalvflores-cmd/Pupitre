@@ -114,26 +114,47 @@ class InventarioTests(BaseDatos):
         self.assertEqual(self.client.get(reverse("inventario")).status_code, 200)
         self.assertEqual(self.client.get(reverse("inventario_material_nuevo")).status_code, 403)
 
-    def test_excel_pdf_e_importacion(self):
-        from openpyxl import Workbook, load_workbook
+    def test_planilla_tipo_vista_previa_y_carga(self):
+        from openpyxl import load_workbook
         from pypdf import PdfReader
 
+        plan = PlanMejoramiento.objects.create(anio=anio_actual())
+        AccionPME.objects.create(plan=plan, dimension="RECURSOS", nombre="Equipamiento de aula")
         self.client.force_login(self.enc)
-        libro = Workbook()
-        hoja = libro.active
-        hoja.append(["Nombre", "Código", "Categoría", "Tipo", "Unidad", "Stock", "Stock mínimo", "Ubicación"])
-        hoja.append(["Balón N°5", "DEP-1", "Deportes", "Devolutivo", "unidad", 6, 2, "Gimnasio"])
-        hoja.append(["Tóner", "", "oficina", "consumible", "unidad", "x", 1, ""])
+        self._material(nombre="Tóner", stock_inicial="2", stock_minimo="1")
+        r = self.client.get(reverse("inventario_importar") + "?plantilla=1")
+        libro = load_workbook(BytesIO(r.content))
+        self.assertEqual(libro.sheetnames, ["Materiales", "Instrucciones", "Listas"])
+        hoja = libro["Materiales"]
+        self.assertEqual(hoja["A1"].value, "Nombre *")
+        self.assertEqual(len(hoja.data_validations.dataValidation), 4)  # categoría, tipo, PME y números
+        self.assertIn("PME", libro["Listas"]["C1"].value)
+        filas = [["Balón N°5", "DEP-1", "Deportes", "Devolutivo", "unidad", 6, 2, "Gimnasio",
+                  f"PME {anio_actual()} · Equipamiento de aula", ""],
+                 ["Tóner", "", "Oficina y papelería", "Consumible", "unidad", 5, 1, "", "", ""],
+                 ["Mesa", "", "Muebles", "Consumible", "unidad", "x", 0, "", "", ""]]
+        for i, f in enumerate(filas, 3):
+            for j, v in enumerate(f, 1):
+                hoja.cell(i, j, v)
         buf = BytesIO()
         libro.save(buf)
         buf.seek(0)
         buf.name = "inv.xlsx"
         r = self.client.post(reverse("inventario_importar"), {"archivo": buf})
-        self.assertContains(r, "Fila 3")
+        self.assertContains(r, "no está en la lista")
+        self.assertContains(r, "stock 2 → 5")
+        self.assertFalse(Material.objects.filter(codigo="DEP-1").exists())  # aún no se guarda
+        self.client.post(reverse("inventario_importar"), {"confirmar": "1"})
         m = Material.objects.get(codigo="DEP-1")
-        self.assertEqual((m.stock, m.categoria, m.tipo), (6, "DEPORTES", "DEVOLUTIVO"))
+        self.assertEqual((m.stock, m.categoria, m.tipo, m.accion_pme.nombre), (6, "DEPORTES", "DEVOLUTIVO",
+                                                                              "Equipamiento de aula"))
+        self.assertEqual(Material.objects.get(nombre="Tóner").stock, 5)
+        self.assertFalse(Material.objects.filter(nombre="Mesa").exists())
+        # La planilla con el inventario actual trae los materiales
+        actual = load_workbook(BytesIO(self.client.get(reverse("inventario_importar") + "?plantilla=actual").content))
+        self.assertIn("Balón N°5", [c.value for c in actual["Materiales"]["A"]])
         x = load_workbook(BytesIO(self.client.get(reverse("inventario") + "?exportar=excel").content))
-        self.assertEqual(x.active["B6"].value, "Balón N°5")
+        self.assertIn("Balón N°5", [c.value for c in x.active["B"]])
         pdf = self.client.get(reverse("inventario") + "?exportar=pdf")
         texto = "".join(p.extract_text() for p in PdfReader(BytesIO(pdf.content)).pages)
         self.assertIn("INVENTARIO DE MATERIALES", texto)

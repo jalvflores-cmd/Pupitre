@@ -566,94 +566,293 @@ def pme(request):
     })
 
 
-# --------------------------------------------------------------------------- importar desde Excel
+# --------------------------------------------------------------------------- planilla tipo e importación
 
-COLUMNAS = ["Nombre", "Código", "Categoría", "Tipo", "Unidad", "Stock", "Stock mínimo", "Ubicación"]
+# (encabezado, obligatoria, ancho, explicación)
+COLUMNAS = [
+    ("Nombre", True, 34, "Nombre del material, como lo reconocen todos (p. ej. «Resma papel carta»)."),
+    ("Código", False, 12, "Código de inventario, si el establecimiento usa uno. Si se repite, se actualiza ese material."),
+    ("Categoría", True, 24, "Elija de la lista desplegable."),
+    ("Tipo", True, 20, "Consumible: se entrega y no vuelve (resmas, plumones). Devolutivo: se presta y se devuelve (notebooks, balones)."),
+    ("Unidad", False, 12, "Unidad, resma, caja, paquete, litro… (si se deja vacía: unidad)."),
+    ("Stock actual", True, 12, "Cantidad que hay hoy en bodega (número entero, 0 o más)."),
+    ("Stock mínimo", False, 13, "Al llegar a esta cantidad la plataforma avisa que hay que solicitar más."),
+    ("Ubicación", False, 20, "Bodega, sala de enlaces, laboratorio…"),
+    ("Acción PME", False, 40, "Solo si el material se compró para una acción del PME: elíjala de la lista."),
+    ("Observaciones", False, 34, "Estado, marca, número de serie u otro antecedente."),
+]
+NOMBRES_COL = [c[0] for c in COLUMNAS]
+TIPOS_CORTOS = [("CONSUMIBLE", "Consumible"), ("DEVOLUTIVO", "Devolutivo")]
+FILAS_PLANILLA = 500
 
 
 def _buscar(opciones, texto):
-    texto = (texto or "").strip().lower()
+    texto = str(texto or "").strip().lower()
     for valor, nombre in opciones:
-        if texto and (texto == valor.lower() or nombre.lower().startswith(texto)):
+        if texto and (texto == valor.lower() or texto == nombre.lower() or nombre.lower().startswith(texto)):
             return valor
     return None
+
+
+def _nombre_accion(a):
+    return f"PME {a.plan.anio} · {a.nombre}"[:250]
+
+
+def planilla_tipo(con_datos=False):
+    """Planilla para completar: hoja «Materiales» con listas desplegables y validaciones, hoja «Instrucciones» y
+    una hoja oculta con las listas. Con datos, trae el inventario actual para corregirlo y volver a subirlo."""
+    from openpyxl import Workbook
+    from openpyxl.comments import Comment
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    from .propiedad import marcar_xlsx
+
+    est = Establecimiento.actual()
+    libro = Workbook()
+    hoja = libro.active
+    hoja.title = "Materiales"
+    listas = libro.create_sheet("Listas")
+    acciones = list(_acciones_pme().select_related("plan"))
+    for i, (_, n) in enumerate(Material.Categoria.choices, 1):
+        listas.cell(i, 1, n)
+    for i, (_, n) in enumerate(TIPOS_CORTOS, 1):
+        listas.cell(i, 2, n)
+    for i, a in enumerate(acciones, 1):
+        listas.cell(i, 3, _nombre_accion(a))
+    listas.sheet_state = "hidden"
+
+    azul = PatternFill("solid", fgColor="1F3864")
+    gris = PatternFill("solid", fgColor="D9E1F2")
+    for col, (titulo, obligatoria, ancho, ayuda) in enumerate(COLUMNAS, 1):
+        c = hoja.cell(1, col, titulo + (" *" if obligatoria else ""))
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = azul
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        c.comment = Comment(ayuda, "Pupitre")
+        hoja.column_dimensions[c.column_letter].width = ancho
+        g = hoja.cell(2, col, ayuda)
+        g.font = Font(italic=True, size=8, color="44546A")
+        g.fill = gris
+        g.alignment = Alignment(wrap_text=True, vertical="top")
+    hoja.row_dimensions[1].height = 22
+    hoja.row_dimensions[2].height = 54
+    hoja.freeze_panes = "B3"
+    fin = FILAS_PLANILLA + 2
+
+    def lista(columna, rango, mensaje):
+        dv = DataValidation(type="list", formula1=f"=Listas!{rango}", allow_blank=True, showErrorMessage=True,
+                            errorTitle="Valor no válido", error=mensaje)
+        dv.add(f"{columna}3:{columna}{fin}")
+        hoja.add_data_validation(dv)
+
+    lista("C", f"$A$1:$A${len(Material.Categoria.choices)}", "Elija una categoría de la lista.")
+    lista("D", "$B$1:$B$2", "Elija Consumible o Devolutivo.")
+    if acciones:
+        lista("I", f"$C$1:$C${len(acciones)}", "Elija una acción del PME de la lista o deje la celda vacía.")
+    numeros = DataValidation(type="whole", operator="greaterThanOrEqual", formula1="0", allow_blank=True,
+                             showErrorMessage=True, errorTitle="Número no válido",
+                             error="Escriba un número entero, 0 o mayor.")
+    numeros.add(f"F3:G{fin}")
+    hoja.add_data_validation(numeros)
+
+    if con_datos:
+        for fila, m in enumerate(Material.objects.filter(activo=True).select_related("accion_pme__plan"), 3):
+            valores = [m.nombre, m.codigo, m.get_categoria_display(), dict(TIPOS_CORTOS)[m.tipo], m.unidad, m.stock,
+                       m.stock_minimo, m.ubicacion, _nombre_accion(m.accion_pme) if m.accion_pme else "",
+                       m.observaciones]
+            for col, v in enumerate(valores, 1):
+                hoja.cell(fila, col, v)
+
+    ins = libro.create_sheet("Instrucciones", 1)
+    ins.column_dimensions["A"].width = 26
+    ins.column_dimensions["B"].width = 90
+    ins["A1"] = f"Planilla de inventario · {est.nombre}"
+    ins["A1"].font = Font(bold=True, size=13)
+    pasos = [
+        "1. Complete la hoja «Materiales» desde la fila 3: una fila por material. Las columnas con * son obligatorias.",
+        "2. Categoría, Tipo y Acción PME se eligen de la lista desplegable de la celda.",
+        "3. Guarde el archivo en formato Excel (.xlsx) y súbalo en Pupitre › Inventario › Importar Excel.",
+        "4. Antes de cargar verá una vista previa: materiales nuevos, materiales que se actualizan y filas con errores.",
+        "5. Si el material ya existe (mismo código o mismo nombre) se actualizan sus datos y el stock se ajusta a la "
+        "cantidad de la planilla; el ajuste queda en el historial del material.",
+        "Para corregir el inventario completo, descargue la planilla «con mi inventario actual», edítela y súbala.",
+    ]
+    for i, p in enumerate(pasos, 3):
+        ins.cell(i, 1, p).alignment = Alignment(wrap_text=False)
+    ins.cell(10, 1, "Columna").font = Font(bold=True)
+    ins.cell(10, 2, "Qué escribir").font = Font(bold=True)
+    for i, (titulo, obligatoria, _, ayuda) in enumerate(COLUMNAS, 11):
+        ins.cell(i, 1, titulo + (" (obligatoria)" if obligatoria else ""))
+        ins.cell(i, 2, ayuda).alignment = Alignment(wrap_text=True)
+    f = 11 + len(COLUMNAS) + 1
+    ins.cell(f, 1, "Ejemplos").font = Font(bold=True)
+    ejemplos = [["Resma papel carta", "OF-001", "Oficina y papelería", "Consumible", "resma", 40, 10, "Bodega", "", ""],
+                ["Notebook para estudiantes", "TEC-014", "Tecnología", "Devolutivo", "unidad", 24, 4,
+                 "Sala de enlaces", "", "Marca X, serie 1 a 24"]]
+    for j, t in enumerate(NOMBRES_COL, 1):
+        ins.cell(f + 1, j, t).font = Font(bold=True, size=9)
+    for k, ej in enumerate(ejemplos, f + 2):
+        for j, v in enumerate(ej, 1):
+            ins.cell(k, j, v).font = Font(size=9, color="555555")
+    libro.active = 0
+    marcar_xlsx(libro)
+    return libro
+
+
+def leer_planilla(archivo):
+    """Revisa la planilla sin guardar nada: [{fila, datos, estado (nuevo/actualiza/igual/error), cambios, errores}]."""
+    from openpyxl import load_workbook
+
+    libro = load_workbook(archivo, read_only=True, data_only=True)
+    hoja = libro["Materiales"] if "Materiales" in libro.sheetnames else libro.active
+    filas = list(hoja.iter_rows(values_only=True))
+    if not filas:
+        raise ValueError("La planilla está vacía.")
+    enc = [str(c or "").replace("*", "").strip().lower() for c in filas[0]]
+    alias = {"stock": "stock actual"}
+    enc = [alias.get(e, e) for e in enc]
+    idx = {n: enc.index(n.lower()) if n.lower() in enc else None for n in NOMBRES_COL}
+    if idx["Nombre"] is None:
+        raise ValueError("Falta la columna «Nombre». Descargue la planilla tipo y complétela.")
+    acciones = {_nombre_accion(a).lower(): a.pk for a in _acciones_pme().select_related("plan")}
+    por_codigo = {m.codigo.lower(): m for m in Material.objects.exclude(codigo="")}
+    por_nombre = {m.nombre.lower(): m for m in Material.objects.all()}
+    salida, vistos = [], set()
+    inicio = 2
+    if len(filas) > 1 and idx["Nombre"] < len(filas[1]) and str(filas[1][idx["Nombre"]] or "").startswith("Nombre del material"):
+        inicio = 3  # fila de ayuda de la planilla tipo
+
+    def val(fila, col):
+        i = idx[col]
+        v = fila[i] if i is not None and i < len(fila) else None
+        return "" if v is None else str(v).strip() if not isinstance(v, (int, float)) else v
+
+    for n, fila in enumerate(filas[inicio - 1:], start=inicio):
+        nombre = str(val(fila, "Nombre") or "").strip()
+        if not nombre:
+            continue
+        errores = []
+        datos = {"nombre": nombre[:150], "codigo": str(val(fila, "Código") or "")[:40],
+                 "unidad": str(val(fila, "Unidad") or "")[:30] or "unidad",
+                 "ubicacion": str(val(fila, "Ubicación") or "")[:120],
+                 "observaciones": str(val(fila, "Observaciones") or "")}
+        datos["categoria"] = _buscar(Material.Categoria.choices, val(fila, "Categoría"))
+        if not datos["categoria"]:
+            errores.append("categoría vacía o no válida" if val(fila, "Categoría") == "" else
+                           f"categoría «{val(fila, 'Categoría')}» no está en la lista")
+        datos["tipo"] = _buscar(TIPOS_CORTOS, val(fila, "Tipo")) or _buscar(Material.Tipo.choices, val(fila, "Tipo"))
+        if not datos["tipo"]:
+            errores.append("tipo: escriba Consumible o Devolutivo")
+        for col, clave in (("Stock actual", "stock"), ("Stock mínimo", "stock_minimo")):
+            v = val(fila, col)
+            try:
+                num = int(float(v)) if v != "" else 0
+                if num < 0 or (isinstance(v, float) and v != int(v)):
+                    raise ValueError
+                datos[clave] = num
+            except (TypeError, ValueError):
+                datos[clave] = 0
+                errores.append(f"{col.lower()} «{v}» no es un número entero positivo")
+        accion = str(val(fila, "Acción PME") or "")
+        datos["accion_pme"] = acciones.get(accion.lower()) if accion else None
+        datos["accion_txt"] = accion
+        if accion and datos["accion_pme"] is None:
+            errores.append("la acción del PME no está en la lista")
+        clave = (datos["codigo"] or datos["nombre"]).lower()
+        if clave in vistos:
+            errores.append("material repetido en la planilla")
+        vistos.add(clave)
+        existente = (por_codigo.get(datos["codigo"].lower()) if datos["codigo"] else None) \
+            or por_nombre.get(datos["nombre"].lower())
+        cambios = []
+        if existente and not errores:
+            for campo, titulo in (("categoria", "categoría"), ("tipo", "tipo"), ("unidad", "unidad"),
+                                  ("stock_minimo", "stock mínimo"), ("ubicacion", "ubicación"),
+                                  ("observaciones", "observaciones")):
+                if getattr(existente, campo) != datos[campo]:
+                    cambios.append(titulo)
+            if existente.accion_pme_id != datos["accion_pme"]:
+                cambios.append("acción PME")
+            if existente.stock != datos["stock"]:
+                cambios.append(f"stock {existente.stock} → {datos['stock']}")
+            if not existente.activo:
+                cambios.append("se reactiva")
+        estado = "error" if errores else ("nuevo" if not existente else ("actualiza" if cambios else "igual"))
+        salida.append({"fila": n, "datos": datos, "estado": estado, "cambios": cambios, "errores": errores,
+                       "id": existente.pk if existente else None,
+                       "categoria_txt": dict(Material.Categoria.choices).get(datos["categoria"], val(fila, "Categoría")),
+                       "tipo_txt": dict(TIPOS_CORTOS).get(datos["tipo"], val(fila, "Tipo"))})
+    return salida
+
+
+def cargar_planilla(filas, usuario):
+    """Guarda las filas revisadas (sin errores). Devuelve (creados, actualizados)."""
+    creados = actualizados = 0
+    campos = ("nombre", "codigo", "categoria", "tipo", "unidad", "stock_minimo", "ubicacion", "observaciones")
+    with transaction.atomic():
+        for f in filas:
+            if f["estado"] not in ("nuevo", "actualiza"):
+                continue
+            d = f["datos"]
+            m = Material.objects.filter(pk=f["id"]).first() if f["id"] else None
+            nuevo = m is None
+            m = m or Material()
+            for c in campos:
+                if c == "codigo" and not d[c] and not nuevo:
+                    continue
+                setattr(m, c, d[c])
+            m.accion_pme_id = d["accion_pme"]
+            m.activo = True
+            m.save()
+            diferencia = d["stock"] - m.stock
+            if diferencia:
+                tipo = T.ENTRADA if diferencia > 0 else T.BAJA
+                motivo = "Stock inicial (planilla Excel)" if nuevo else "Ajuste por planilla Excel"
+                registrar_movimiento(m, tipo, abs(diferencia), usuario, motivo=motivo)
+            creados += nuevo
+            actualizados += not nuevo
+    return creados, actualizados
 
 
 @login_required
 def importar(request):
     exigir(puede_registrar(request.user))
     if request.GET.get("plantilla"):
-        from openpyxl import Workbook
-
-        from .propiedad import marcar_xlsx
-
-        libro = Workbook()
-        hoja = libro.active
-        hoja.title = "Materiales"
-        hoja.append(COLUMNAS)
-        hoja.append(["Resma papel carta", "OF-001", "Oficina y papelería", "Consumible", "resma", 40, 10, "Bodega"])
-        hoja.append(["Notebook", "TEC-014", "Tecnología", "Devolutivo", "unidad", 12, 2, "Sala de enlaces"])
-        for col, ancho in zip("ABCDEFGH", (34, 12, 22, 14, 12, 8, 12, 20)):
-            hoja.column_dimensions[col].width = ancho
-        marcar_xlsx(libro)
-        return _xlsx(libro, "plantilla-inventario.xlsx")
-    resultado = None
+        con_datos = request.GET.get("plantilla") == "actual"
+        nombre = "inventario-actual-para-editar.xlsx" if con_datos else "planilla-tipo-inventario.xlsx"
+        return _xlsx(planilla_tipo(con_datos), nombre)
+    if request.method == "POST" and request.POST.get("confirmar"):
+        filas = request.session.pop("inventario_planilla", None)
+        if not filas:
+            messages.error(request, "La revisión expiró. Vuelva a subir la planilla.")
+            return redirect(request.path)
+        creados, actualizados = cargar_planilla(filas, request.user)
+        omitidas = sum(1 for f in filas if f["estado"] == "error")
+        messages.success(request, f"Inventario cargado: {creados} material{'es' if creados != 1 else ''} "
+                                  f"nuevo{'s' if creados != 1 else ''} y {actualizados} actualizado{'s' if actualizados != 1 else ''}"
+                                  + (f". Se omitieron {omitidas} fila{'s' if omitidas != 1 else ''} con errores." if omitidas else "."))
+        return redirect("inventario")
+    if request.method == "POST" and request.POST.get("cancelar"):
+        request.session.pop("inventario_planilla", None)
+        return redirect(request.path)
+    filas = None
     if request.method == "POST" and request.FILES.get("archivo"):
-        from openpyxl import load_workbook
-
         try:
-            hoja = load_workbook(request.FILES["archivo"], read_only=True, data_only=True).active
-            filas = list(hoja.iter_rows(values_only=True))
+            filas = leer_planilla(request.FILES["archivo"])
+        except ValueError as e:
+            messages.error(request, str(e))
+            return redirect(request.path)
         except Exception:
-            messages.error(request, "No se pudo leer el archivo. Use la plantilla en formato .xlsx.")
+            messages.error(request, "No se pudo leer el archivo. Use la planilla tipo en formato Excel (.xlsx).")
             return redirect(request.path)
-        creados = actualizados = 0
-        errores = []
-        enc = [str(c or "").strip().lower() for c in (filas[0] if filas else [])]
-        idx = {c: enc.index(c.lower()) if c.lower() in enc else None for c in COLUMNAS}
-        if idx["Nombre"] is None:
-            messages.error(request, "Falta la columna «Nombre». Use la plantilla.")
-            return redirect(request.path)
-
-        def val(fila, col):
-            i = idx[col]
-            return fila[i] if i is not None and i < len(fila) else None
-
-        for n, fila in enumerate(filas[1:], start=2):
-            nombre = str(val(fila, "Nombre") or "").strip()
-            if not nombre:
-                continue
-            try:
-                stock = int(val(fila, "Stock") or 0)
-                minimo = int(val(fila, "Stock mínimo") or 0)
-                if stock < 0 or minimo < 0:
-                    raise ValueError
-            except (TypeError, ValueError):
-                errores.append(f"Fila {n}: stock o stock mínimo no es un número entero positivo.")
-                continue
-            codigo = str(val(fila, "Código") or "").strip()[:40]
-            existente = (Material.objects.filter(codigo=codigo).first() if codigo else None) \
-                or Material.objects.filter(nombre__iexact=nombre).first()
-            m = existente or Material(nombre=nombre[:150])
-            m.codigo = codigo or m.codigo
-            m.categoria = _buscar(Material.Categoria.choices, val(fila, "Categoría")) or m.categoria
-            m.tipo = _buscar(Material.Tipo.choices, val(fila, "Tipo")) or m.tipo
-            m.unidad = str(val(fila, "Unidad") or m.unidad).strip()[:30]
-            m.stock_minimo = minimo
-            m.ubicacion = str(val(fila, "Ubicación") or m.ubicacion).strip()[:120]
-            m.save()
-            if existente:
-                actualizados += 1
-                diferencia = stock - m.stock
-                if diferencia:
-                    tipo = T.ENTRADA if diferencia > 0 else T.BAJA
-                    registrar_movimiento(m, tipo, abs(diferencia), request.user, motivo="Ajuste por planilla Excel")
-            else:
-                creados += 1
-                if stock:
-                    registrar_movimiento(m, T.ENTRADA, stock, request.user, motivo="Stock inicial (planilla Excel)")
-        resultado = {"creados": creados, "actualizados": actualizados, "errores": errores}
-    return render(request, "academico/inventario_importar.html", {"resultado": resultado, "columnas": COLUMNAS})
+        request.session["inventario_planilla"] = filas
+    resumen = None
+    if filas is not None:
+        resumen = {e: sum(1 for f in filas if f["estado"] == e) for e in ("nuevo", "actualiza", "igual", "error")}
+    return render(request, "academico/inventario_importar.html", {
+        "filas": filas, "resumen": resumen, "columnas": COLUMNAS,
+        "n_materiales": Material.objects.filter(activo=True).count()})
 
 
 # --------------------------------------------------------------------------- Excel y PDF
