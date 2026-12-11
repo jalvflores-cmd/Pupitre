@@ -427,8 +427,8 @@ class Command(BaseCommand):
             derivada=True, estado_derivacion="PENDIENTE")
         RedApoyo.objects.create(
             estudiante=c, institucion="MEJOR_NINEZ", programa="PPF Chillán (ejemplo)",
-            profesional="Dupla psicosocial del programa", fecha_inicio=date(anio, 4, 1), registrada_por=conv,
-            observaciones="Ejemplo de demostración: seguimiento mensual con la dupla del programa.")
+            profesional="Equipo psicosocial del programa", fecha_inicio=date(anio, 4, 1), registrada_por=conv,
+            observaciones="Ejemplo de demostración: seguimiento mensual con el equipo psicosocial del programa.")
         Entrevista.objects.create(
             estudiante=a, tipo=Entrevista.Tipo.PROTOCOLO, fecha=date(anio, 9, 9), anotacion=grave,
             protocolo="MALTRATO_ESTUDIANTES", entrevistado=a.apoderado_nombre, parentesco="Apoderado(a)",
@@ -438,7 +438,7 @@ class Command(BaseCommand):
             acuerdos="Seguimiento quincenal con Convivencia Escolar.",
             compromisos_apoderado="Asistir a las citaciones y reforzar en el hogar el buen trato.",
             compromisos_estudiante="Respetar a sus compañeros y pedir ayuda a un adulto ante un conflicto.",
-            compromisos_establecimiento="Acompañamiento de la dupla psicosocial y monitoreo en recreos.",
+            compromisos_establecimiento="Acompañamiento del equipo psicosocial y monitoreo en recreos.",
             fecha_seguimiento=date(anio, 9, 23), entrevistador=conv)
 
     def corregir_director(self):

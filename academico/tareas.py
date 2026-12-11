@@ -13,7 +13,7 @@ S, AS = "SOSTENEDOR", "ADMIN_SOSTENEDOR"  # cargos del sostenedor (el sostenedor
 
 # Columnas de la matriz de permisos (cargos de un establecimiento), con su nombre corto
 CARGOS = [(D, "Director(a)"), (U, "UTP"), (I, "Inspector(a)"), (C, "Convivencia"), (O, "Orientación"),
-          (PS, "Dupla psicosocial"), (PIE, "PIE"), (SEP, "Encargado SEP"), (CI, "Coord. de ciclo"),
+          (PS, "Equipo psicosocial"), (PIE, "PIE"), (SEP, "Encargado SEP"), (CI, "Coord. de ciclo"),
           (SE, "Secretaría"), (A, "Administrador"), (P, "Profesor(a)"), (E, "Educador(a) párvulos")]
 
 # área → [(código, descripción, cargos por defecto, módulo requerido: código, tupla (basta uno) o None = base común)]
@@ -48,7 +48,7 @@ AREAS = OrderedDict([
         ("protocolos_ver", "Consultar protocolos, reglamentos y formatos de convivencia", [D, U, I, C, O, PS, PIE, CI, SE, A, P, E, S, AS], "protocolos"),
         ("convivencia", "Convivencia: casos, protocolos, derivaciones y formatos", [D, I, C, O, PS], "convivencia"),
         ("anotaciones_eliminar", "Eliminar anotaciones registradas por otras personas", [D, I, C], "convivencia"),
-        ("seguimiento", "Seguimiento de estudiantes en riesgo (orientación y dupla psicosocial)", [D, U, C, O, PS, PIE], ("convivencia", "pie")),
+        ("seguimiento", "Seguimiento de estudiantes en riesgo (orientación y equipo psicosocial)", [D, U, C, O, PS, PIE], ("convivencia", "pie")),
         ("alertas_todas", "Alertas académicas y de asistencia de todos los cursos", [D, U, I, C, O, PS, PIE, CI], ("notas", "libro")),
     ]),
     ("Gestión directiva", [
