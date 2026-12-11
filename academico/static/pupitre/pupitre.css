@@ -267,3 +267,38 @@ main.p-main { padding: .5rem 2rem 3rem; max-width: 1500px; }
 .p-vitrina-cuerpo { max-width: 1140px; margin: 0 auto; padding: 2rem 1rem 3rem; }
 .demo-tarjeta { border-radius: 14px; }
 @media (max-width: 575.98px) { .p-vitrina-cab { flex-direction: column; text-align: center; } }
+
+/* Página única del curso: cifras rápidas y pestañas (curso_pestanas.py) */
+.p-cifras { display: flex; flex-wrap: wrap; gap: .5rem; margin: -.6rem 0 1.1rem; }
+.p-cifra { display: inline-flex; align-items: center; gap: .4rem; background: #fff; border: 1px solid var(--p-borde);
+  border-radius: 10px; padding: .35rem .75rem; font-size: .85rem; color: var(--p-texto); }
+.p-cifra b { font-size: .98rem; }
+.p-cifra-danger i { color: var(--bs-danger); }
+.p-cifra-success i { color: var(--bs-success); }
+.p-pestanas { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: .15rem; border-bottom: 1px solid var(--p-borde);
+  margin: 0 0 1.4rem; scrollbar-width: thin; }
+.p-pestanas a { display: inline-flex; align-items: center; gap: .45rem; padding: .65rem .95rem; white-space: nowrap;
+  color: var(--p-suave); font-weight: 500; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.p-pestanas a:hover { color: var(--p-texto); text-decoration: none; background: rgba(0,0,0,.025); }
+.p-pestanas a.activa { color: var(--p-texto); font-weight: 600; border-bottom-color: var(--p-acento); }
+.p-pestanas .n { background: rgba(0,0,0,.06); border-radius: 99px; font-size: .72rem; padding: .05rem .5rem; }
+.p-pestanas a.activa .n { background: var(--p-azul); color: #fff; }
+.p-mi-asig { background: #fff; border: 1px solid var(--p-borde); border-radius: var(--p-radio); padding: .85rem 1rem; height: 100%;
+  box-shadow: 0 1px 2px rgba(16,24,40,.04); transition: border-color .15s, box-shadow .15s; }
+.p-mi-asig:hover { border-color: var(--p-azul-2); box-shadow: 0 4px 14px rgba(16,24,40,.08); }
+.p-pestanas-seccion { margin-bottom: .4rem; align-items: center; }
+.p-seccion-nombre { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--p-suave); font-weight: 600;
+  padding: 0 .9rem 0 .1rem; margin-right: .2rem; border-right: 1px solid var(--p-borde); white-space: nowrap; }
+
+/* Inicio: «Mi día» (mi_dia.py) */
+.p-midia-card { background: #fff; border: 1px solid var(--p-borde); border-radius: var(--p-radio); padding: 1rem 1.1rem; height: 100%;
+  display: flex; flex-direction: column; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+.p-midia-card h6 { font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--p-suave); margin-bottom: .6rem;
+  display: flex; gap: .4rem; align-items: center; }
+.p-midia-card .valor { font-size: 1.9rem; font-weight: 700; line-height: 1; margin-bottom: .4rem; }
+.p-midia-card .it { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .4rem 0;
+  border-top: 1px solid #f0f2f5; font-size: .88rem; }
+.p-midia-card .it:first-of-type { border-top: 0; }
+.p-midia-card .it .btn { white-space: nowrap; padding: .1rem .5rem; font-size: .78rem; }
+.p-midia-card a.it-aviso { justify-content: flex-start; color: var(--p-texto); text-decoration: none; }
+.p-midia-card a.it-aviso:hover { color: var(--p-azul); }

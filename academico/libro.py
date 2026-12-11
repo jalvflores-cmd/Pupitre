@@ -31,7 +31,7 @@ from .models import (
 )
 from .permisos import (
     asignaturas_curso_visibles, es_gestion, es_solo_lectura, exigir, puede_editar_notas, puede_ver_asignatura_curso,
-    puede_ver_informe_curso,
+    puede_ver_informe_curso, puede_ver_libro_curso,
 )
 
 ESTADOS = AsistenciaClase.Estado
@@ -129,31 +129,34 @@ def _sincronizar_evaluacion(request, clase, datos):
 
 # --------------------------------------------------------------------------- vistas
 
-@login_required
-def libro(request):
-    """Entrada del menú: las asignaturas del usuario y los libros de curso que puede ver."""
-    acs = asignaturas_curso_visibles(request.user).filter(curso__anio=anio_actual())
+def mis_clases(user, con_libro=True, con_notas=True):
+    """Asignaturas propias del año con su avance, clases por firmar y salas multigrado (página «Cursos»)."""
+    acs = AsignaturaCurso.objects.filter(profesor=user, curso__anio=anio_actual()).select_related(
+        "curso__nivel", "asignatura", "profesor")
     if not Establecimiento.actual().epja:  # módulo opcional EPJA desactivado: sus cursos no se muestran
         acs = acs.exclude(curso__nivel__ensenanza__in=EPJA)
-    acs = (acs
-           .annotate(n_clases=Count("clases", distinct=True),
-                     n_firmadas=Count("clases", filter=Q(clases__firmada_en__isnull=False), distinct=True))
-           .order_by("curso__nivel__orden", "curso__letra", "asignatura__orden", "asignatura__nombre"))
-    propias = [ac for ac in acs if ac.profesor_id == request.user.id]
-    por_curso = defaultdict(list)
-    for ac in acs:
-        por_curso[ac.curso].append(ac)
-    cursos = [c for c in por_curso if puede_ver_informe_curso(request.user, c)]
-    hoy = timezone.localdate()
-    pendientes = (Clase.objects.filter(asignatura_curso__in=propias, fecha__lte=hoy, firmada_en__isnull=True)
-                  .select_related("asignatura_curso__curso__nivel", "asignatura_curso__asignatura")
-                  .order_by("-fecha")[:10])
-    from .multigrado import combinados_del_usuario
+    if con_libro:
+        acs = acs.annotate(n_clases=Count("clases", distinct=True),
+                           n_firmadas=Count("clases", filter=Q(clases__firmada_en__isnull=False), distinct=True))
+    if con_notas:
+        acs = acs.annotate(n_eval=Count("evaluaciones", distinct=True))
+    propias = list(acs.order_by("curso__nivel__orden", "curso__letra", "asignatura__orden", "asignatura__nombre"))
+    pendientes, combinados = [], []
+    if con_libro:
+        pendientes = (Clase.objects.filter(asignatura_curso__in=propias, fecha__lte=timezone.localdate(),
+                                           firmada_en__isnull=True)
+                      .select_related("asignatura_curso__curso__nivel", "asignatura_curso__asignatura")
+                      .order_by("-fecha")[:10])
+        from .multigrado import combinados_del_usuario
+        combinados = combinados_del_usuario(user)
+    return {"propias": propias, "pendientes": pendientes, "combinados_libro": combinados}
 
-    return render(request, "academico/libro.html", {
-        "propias": propias, "por_curso": dict(por_curso), "cursos": cursos, "pendientes": pendientes,
-        "combinados": combinados_del_usuario(request.user),
-    })
+
+@login_required
+def libro(request):
+    """Antigua entrada «Libro de clases»: ahora es la misma página «Cursos» (asignaturas propias + cursos)."""
+    from .views import cursos
+    return cursos(request)
 
 
 @login_required
@@ -389,12 +392,16 @@ def datos_mes(curso, anio, mes):
 @login_required
 def libro_curso(request, pk):
     curso = get_object_or_404(Curso.objects.select_related("nivel", "profesor_jefe"), pk=pk)
-    exigir(puede_ver_informe_curso(request.user, curso))
+    exigir(puede_ver_libro_curso(request.user, curso))
     exigir_epja(curso)
     anio, mes = _mes(request, curso)
     datos = datos_mes(curso, anio, mes)
+    from .calculos import resumen_curso
+    from .curso_pestanas import cabecera_curso
+
+    _, _, resumenes = resumen_curso(curso)
     return render(request, "academico/libro_curso.html", {
-        "curso": curso, **datos, "mes_txt": f"{NOMBRES_MES[mes]} {anio}", "mes_param": f"{anio}-{mes:02d}",
+        "cab": cabecera_curso(request, curso, "asistencia", resumenes), "curso": curso, **datos, "mes_txt": f"{NOMBRES_MES[mes]} {anio}", "mes_param": f"{anio}-{mes:02d}",
         "previo": f"{anio}-{mes - 1:02d}" if mes > PRIMER_MES_LECTIVO else "",
         "proximo": f"{anio}-{mes + 1:02d}" if mes < ULTIMO_MES_LECTIVO else "",
         "sin_firma": sum(1 for c in datos["clases"] if not c.firmada and c.fecha <= timezone.localdate()),
@@ -429,7 +436,7 @@ def asistencia_mes_pdf(request, pk):
     from .exportacion import pdf_asistencia_mes
 
     curso = get_object_or_404(Curso.objects.select_related("nivel", "profesor_jefe"), pk=pk)
-    exigir(puede_ver_informe_curso(request.user, curso))
+    exigir(puede_ver_libro_curso(request.user, curso))
     anio, mes = _mes(request, curso)
     datos = datos_mes(curso, anio, mes)
     nombre = f"asistencia_{slugify(curso.nombre_corto)}_{anio}-{mes:02d}.pdf"
