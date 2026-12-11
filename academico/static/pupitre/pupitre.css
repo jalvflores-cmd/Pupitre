@@ -88,6 +88,7 @@ main.p-main { padding: .5rem 2rem 3rem; max-width: 1500px; }
 }
 .p-demo { background: #FFF4D6; color: #6b4e00; font-size: .8rem; text-align: center; padding: .3rem; }
 .p-demo a { color: #6b4e00; font-weight: 600; }
+.p-demo .p-demo-inicio { background: none; border: 0; padding: 0; color: #6b4e00; font-weight: 600; text-decoration: underline; }
 
 /* Encabezado de página */
 .p-encabezado { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin: .5rem 0 1.5rem; }

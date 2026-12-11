@@ -3147,6 +3147,47 @@ class EnlacesDemoTests(TestCase):
             self.assertNotIn("superadmin", html)
             self.assertNotIn("demo1234", html)
 
+    def test_enlace_compartido_abre_siempre_el_inicio_de_la_demo(self):
+        with self.settings(MODO_DEMO=True):
+            # sin sesión, la dirección del sitio lleva a la demostración y no a la pantalla de ingreso
+            self.assertRedirects(self.client.get("/"), reverse("demo_vitrina"), fetch_redirect_response=False)
+            self.entrar("basica", "director")
+            # navegando dentro del sitio, el inicio del cargo sigue funcionando
+            r = self.client.get("/", HTTP_SEC_FETCH_SITE="same-origin")
+            self.assertEqual(r.status_code, 200)
+            self.assertContains(r, "Volver al inicio de la demostración")
+            # al volver a abrir el enlace (desde WhatsApp, correo o la barra de direcciones) empieza de nuevo
+            r = self.client.get("/", HTTP_SEC_FETCH_SITE="cross-site")
+            self.assertRedirects(r, reverse("demo_vitrina"), fetch_redirect_response=False)
+            self.assertNotIn("_auth_user_id", self.client.session)
+            self.entrar("basica", "utp")
+            self.client.get(reverse("demo_vitrina"), HTTP_SEC_FETCH_SITE="none")
+            self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_demo_no_lleva_al_ingreso_por_accidente(self):
+        with self.settings(MODO_DEMO=True):
+            # página interna sin sesión (por ejemplo, tras 30 minutos sin uso): a la demostración
+            self.assertRedirects(self.client.get(reverse("cursos")), reverse("demo_vitrina"),
+                                 fetch_redirect_response=False)
+            self.entrar("basica", "director")
+            r = self.client.post(reverse("logout"))
+            self.assertRedirects(r, reverse("demo_vitrina"), fetch_redirect_response=False)
+            # quien igual llega al ingreso ve que es restringido y cómo volver a la demostración
+            html = self.client.get(reverse("login")).content.decode()
+            self.assertIn("Ingreso restringido", html)
+            self.assertIn(reverse("demo_vitrina"), html)
+            # el superadministrador sigue entrando por /ingresar/ y su inicio no se toca
+            su = User.objects.get(username="superadmin")
+            self.client.force_login(su)
+            self.assertNotEqual(self.client.get("/", HTTP_SEC_FETCH_SITE="none").get("Location"),
+                                reverse("demo_vitrina"))
+
+    def test_sin_demo_el_ingreso_no_cambia(self):
+        with self.settings(MODO_DEMO=False):
+            self.assertRedirects(self.client.get(reverse("cursos")), reverse("login") + "?next=" + reverse("cursos"),
+                                 fetch_redirect_response=False)
+            self.assertNotContains(self.client.get(reverse("login")), "Ingreso restringido")
+
     def test_clave_privada_del_superadmin(self):
         from django.core.management import call_command
         with mock.patch.dict("os.environ", {"SUPERADMIN_CLAVE": "otra-clave-segura"}):

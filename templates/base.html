@@ -101,7 +101,8 @@
 </aside>
 {% endwith %}
 <div class="p-contenido">
-  {% if demo_slug %}<div class="p-demo"><i class="bi bi-info-circle"></i> Demostración: {{ demo_titulo }} · datos ficticios · <a href="{% url 'demo' demo_slug %}{% if demo_herramienta %}?herramienta={{ demo_herramienta }}{% endif %}"><i class="bi bi-arrow-left-right"></i> Cambiar de cargo</a></div>
+  {% if demo_slug %}<div class="p-demo"><i class="bi bi-info-circle"></i> Demostración: {{ demo_titulo }} · datos ficticios · <a href="{% url 'demo' demo_slug %}{% if demo_herramienta %}?herramienta={{ demo_herramienta }}{% endif %}"><i class="bi bi-arrow-left-right"></i> Cambiar de cargo</a> ·
+    <form method="post" action="{% url 'logout' %}" class="d-inline">{% csrf_token %}<input type="hidden" name="next" value="{% url 'demo_vitrina' %}"><button class="p-demo-inicio"><i class="bi bi-house-door"></i> Volver al inicio de la demostración</button></form></div>
   {% elif modo_demo %}<div class="p-demo"><i class="bi bi-info-circle"></i> Versión de prueba con datos ficticios.</div>{% endif %}
   <div class="p-barra">
     <button class="btn btn-sm btn-outline-primary p-movil" onclick="document.getElementById('sidebar').classList.toggle('abierto')"><i class="bi bi-list"></i></button>
