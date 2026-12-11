@@ -2,7 +2,7 @@
 {% block titulo %}Evaluación de la unidad · {{ ac }}{% endblock %}
 {% block contenido %}
 <div class="p-encabezado">
-  <div><div class="miga"><a href="{% url 'libro' %}">Libro de clases</a> / <a href="{% url 'leccionario' ac.pk %}">{{ ac.asignatura }} · {{ ac.curso.nombre_corto }}</a> / Evaluación sugerida</div>
+  <div><div class="miga"><a href="{% url 'cursos' %}">Cursos</a> / <a href="{% url 'leccionario' ac.pk %}">{{ ac.asignatura }} · {{ ac.curso.nombre_corto }}</a> / Evaluación sugerida</div>
     <h3>Evaluación sugerida según lo planificado</h3>
     <div class="sub">El asistente revisa las clases del leccionario, los OA trabajados y cuántas clases dedicó a cada uno.</div></div>
   {% if unidades %}

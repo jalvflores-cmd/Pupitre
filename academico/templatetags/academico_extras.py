@@ -65,3 +65,17 @@ def recursos3d(oa):
     from .. import recursos3d as r3d
 
     return r3d.para(oa)
+
+
+@register.simple_tag(takes_context=True)
+def menu_establecimiento(context):
+    """Grupos del menú lateral visibles para el usuario (navegacion.MENU)."""
+    from ..navegacion import menu
+    return menu(context.flatten())
+
+
+@register.simple_tag(takes_context=True)
+def seccion_con_pestanas(context):
+    """Pestañas de la sección de la página actual (Equipo, Convivencia, PME y SEP…), o None."""
+    from ..navegacion import seccion_actual
+    return seccion_actual(context.flatten())

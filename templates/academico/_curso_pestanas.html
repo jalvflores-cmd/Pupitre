@@ -1,0 +1,3 @@
+{# Cifras rápidas y pestañas comunes a todas las vistas de un curso (curso_pestanas.cabecera_curso). #}
+<div class="p-cifras">{% for icono, valor, texto, tono in cab.cifras %}<span class="p-cifra{% if tono %} p-cifra-{{ tono }}{% endif %}"><i class="bi {{ icono }}"></i>{% if valor != "" %}<b>{{ valor }}</b>{% endif %} {{ texto }}</span>{% endfor %}</div>
+<nav class="p-pestanas" aria-label="Secciones del curso">{% for clave, url, icono, titulo, badge in cab.pestanas %}<a href="{{ url }}" class="{% if clave == cab.pestana %}activa{% endif %}"{% if clave == cab.pestana %} aria-current="page"{% endif %}><i class="bi {{ icono }}"></i> {{ titulo }}{% if badge != "" %}<span class="n">{{ badge }}</span>{% endif %}</a>{% endfor %}</nav>
