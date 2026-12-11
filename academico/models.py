@@ -2502,3 +2502,4 @@ from .modelos_privacidad import (  # noqa: E402,F401  (modelos de protección de
     Consentimiento, Incidente, RegistroAcceso, SolicitudDerecho)
 from .modelos_avisos import (  # noqa: E402,F401  (avisos a apoderados por correo y WhatsApp)
     AvisoManual, ConfiguracionAvisos, EnvioAviso, ReglaAviso)
+from .modelos_documentos import DocumentoOficial  # noqa: E402,F401  (oficios, memorándums, actas, entrevistas)

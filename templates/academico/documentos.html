@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titulo %}Documentos oficiales{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-archive text-primary"></i> Documentos oficiales</h3>
+    <div class="sub">Oficios, memorándums, actas, actas de reunión y registros de entrevista, cada uno con su número correlativo del año.</div></div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'documentos_excel' %}?{{ consulta }}"><i class="bi bi-file-earmark-excel"></i> Libro de registro (Excel)</a>
+  </div>
+</div>
+<div class="row g-3 mb-3">
+{% for r in resumen %}
+  <div class="col-6 col-md-4 col-xl"><div class="card p-3 h-100 d-flex flex-column">
+    <div><i class="bi {{ r.icono }} text-primary"></i> <b>{{ r.nombre }}</b></div>
+    <div class="small my-1"><a href="?anio={{ anio }}&tipo={{ r.codigo }}" title="Ver solo este tipo">{{ r.total }} emitido{{ r.total|pluralize }} en {{ anio }}</a>{% if r.anulados %} · {{ r.anulados }} anulado{{ r.anulados|pluralize }}{% endif %}</div>
+    <div class="small text-muted mb-2">Próximo: N° {{ r.proximo|stringformat:"03d" }}/{{ anio }}</div>
+    <div class="d-flex gap-2 mt-auto">
+      {% if editable %}<a class="btn btn-sm btn-primary" href="{% url 'documento_nuevo' r.codigo %}"><i class="bi bi-plus-lg"></i> Nuevo</a>{% endif %}
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'documento_formato' r.codigo %}" target="_blank" title="Formato en blanco para completar a mano"><i class="bi bi-printer"></i> Formato</a>
+    </div>
+  </div></div>
+{% endfor %}
+</div>
+<form class="card p-3 mb-3"><div class="row g-2 align-items-end">
+  <div class="col-6 col-md-2"><label class="form-label small mb-1" for="f-anio">Año</label>
+    <select id="f-anio" name="anio" class="form-select form-select-sm" onchange="this.form.submit()">
+      {% for a in anios %}<option value="{{ a }}"{% if f.anio == a|stringformat:"s" %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-3"><label class="form-label small mb-1" for="f-tipo">Tipo</label>
+    <select id="f-tipo" name="tipo" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">Todos</option>{% for c, n in tipos %}<option value="{{ c }}"{% if f.tipo == c %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1" for="f-estado">Estado</label>
+    <select id="f-estado" name="estado" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">Todos</option><option value="vigentes"{% if f.estado == "vigentes" %} selected{% endif %}>Vigentes</option>
+      <option value="anulados"{% if f.estado == "anulados" %} selected{% endif %}>Anulados</option></select></div>
+  <div class="col-9 col-md-4"><label class="form-label small mb-1" for="f-q">Buscar</label>
+    <input id="f-q" name="q" value="{{ f.q }}" class="form-control form-control-sm" placeholder="Número (15 o 015/2026), materia, destinatario, persona o texto"></div>
+  <div class="col-3 col-md-1"><button class="btn btn-sm btn-primary w-100" aria-label="Buscar"><i class="bi bi-search"></i></button></div>
+</div></form>
+<div class="card p-2 p-lg-3">
+  <div class="small text-muted mb-2">{{ total }} documento{{ total|pluralize }}{% if total > 300 %} (se muestran los 300 más recientes){% endif %}</div>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Documento</th><th>Fecha</th><th>Materia</th><th>De → A</th><th class="text-end"></th></tr></thead>
+    <tbody>
+    {% for d in docs %}<tr class="{% if d.anulado %}text-muted{% endif %}">
+      <td class="text-nowrap"><a href="{% url 'documento_editar' d.pk %}"><b>{{ d.get_tipo_display }}</b> N° {{ d.numero|stringformat:"03d" }}/{{ d.anio }}</a>
+        {% if d.anulado %}<span class="badge bg-danger-subtle text-danger-emphasis">Anulado</span>{% endif %}
+        {% if d.confidencial %}<span class="badge bg-secondary-subtle text-secondary-emphasis"><i class="bi bi-lock"></i></span>{% endif %}</td>
+      <td class="text-nowrap">{{ d.fecha|date:"d-m-Y" }}</td>
+      {% if d.visible %}
+      <td class="{% if d.anulado %}text-decoration-line-through{% endif %}">{{ d.materia }}</td>
+      <td class="small">{{ d.remitente_nombre|default:"" }}{% if d.tipo == "ENTREVISTA" %} → {{ d.entrevistado }}{% elif d.destinatario_nombre %} → {{ d.destinatario_nombre }}{% if d.destinatario_institucion %} ({{ d.destinatario_institucion }}){% endif %}{% endif %}</td>
+      <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'documento_pdf' d.pk %}" target="_blank" aria-label="PDF"><i class="bi bi-file-earmark-pdf"></i></a></td>
+      {% else %}
+      <td colspan="3" class="small text-muted"><i class="bi bi-lock"></i> Confidencial: lo abren quien lo registró y la Dirección.</td>
+      {% endif %}
+    </tr>{% empty %}<tr><td colspan="5" class="text-muted">No hay documentos{% if f.q %} que coincidan con «{{ f.q }}»{% endif %}. Use «Nuevo» en el tipo de documento que necesita.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

@@ -54,6 +54,7 @@ HERRAMIENTAS = OrderedDict([
         "descripcion": "PME y SEP, dotación y personal, asistencia del personal, calendario y avisos.",
         "incluye": ["PME / SEP y revisión del PME", "Fichas de funcionarios y dotación",
                     "Asistencia del personal", "Calendario institucional, asistente y avisos",
+                    "Secretaría: oficios, memorándums, actas, reuniones y entrevistas con número correlativo",
                     "Avisos a apoderados por correo y WhatsApp (alertas automáticas y recordatorios)",
                     "Estudiantes prioritarios y preferentes"],
         "modulos": ["funcionarios", "asistencia_personal", "sep", "revision_pme", "asistente"]}),
@@ -85,6 +86,7 @@ RUTAS = [(re.compile(patron), modulos) for patron, modulos in [
     (r"^/pme/revision/", ("revision_pme",)),
     (r"^/pme/", ("sep",)),
     (r"^/(asistente|calendario)/", ("asistente",)),
+    (r"^/documentos/", ("funcionarios", "asistencia_personal", "sep", "revision_pme", "asistente")),
     (r"^/apoderados/", ("asistente", "notas", "libro", "convivencia")),
 ]]
 

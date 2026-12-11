@@ -125,6 +125,8 @@ MENU = [
         ("seccion", "pme"),
         ("avisos", "Avisos a apoderados", "avisos_apoderados", "bi-send", lambda c: c.get("ve_avisos_apoderados"),
          _en("/apoderados/")),
+        ("documentos", "Documentos oficiales", "documentos", "bi-archive", lambda c: _t(c, "documentos_oficiales"),
+         lambda p: p.startswith("/documentos/")),
         ("solicitudes", "Solicitudes", "solicitudes", "bi-inbox",
          lambda c: (_t(c, "solicitudes_resolver") or c.get("es_profesor_jefe") or c.get("puede_editar_contacto")
                     or c.get("gestiona_convivencia")), _en("/solicitudes/")),
