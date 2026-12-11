@@ -12,9 +12,37 @@
   </div>
 </div>
 {% if pendientes %}
-<div class="alert alert-warning">
-  <b><i class="bi bi-pen"></i> Clases por firmar ({{ pendientes|length }}{% if pendientes|length == 10 %}+{% endif %}):</b>
-  {% for c in pendientes %}<a class="ms-2" href="{% url 'clase_detalle' c.pk %}">{{ c.fecha|date:"d/m" }} {{ c.asignatura_curso.asignatura }} {{ c.asignatura_curso.curso.nombre_corto }}</a>{% if not forloop.last %} ·{% endif %}{% endfor %}
+<details class="p-por-firmar mb-3">
+  <summary>
+    <i class="bi bi-pen"></i>
+    <b>{{ n_pendientes }} clase{{ n_pendientes|pluralize }} por firmar</b>
+    {% if pendiente_antigua %}<span class="text-muted small">· la más antigua es del {{ pendiente_antigua|date:"d/m" }}</span>{% endif %}
+    <span class="ms-auto small ver text-nowrap"><span class="d-none d-sm-inline">Ver detalle </span><i class="bi bi-chevron-down"></i></span>
+  </summary>
+  <div class="p-por-firmar-lista">
+    {% for c in pendientes %}<a href="{% url 'clase_detalle' c.pk %}"><span class="fecha">{{ c.fecha|date:"d/m" }}</span> {{ c.asignatura_curso.asignatura }} · {{ c.asignatura_curso.curso.nombre_corto }}</a>{% endfor %}
+    {% if n_pendientes > pendientes|length %}<div class="small text-muted mt-1">Se muestran las {{ pendientes|length }} más recientes de {{ n_pendientes }}; el resto está en «Pendientes del día».</div>{% endif %}
+  </div>
+</details>
+{% endif %}
+{% if jefaturas %}
+<h6 class="text-muted text-uppercase small fw-semibold mt-2 mb-2">{% if jefaturas|length == 1 %}Mi jefatura{% else %}Mis jefaturas{% endif %}</h6>
+<div class="row g-3 mb-3">
+  {% for c, pestanas in jefaturas %}
+  <div class="col-lg-6">
+    <div class="p-jefatura">
+      <a href="{% url 'curso_detalle' c.pk %}" class="d-flex gap-3 align-items-center text-reset text-decoration-none">
+        <div class="letra">{{ c.letra }}</div>
+        <div><div class="small text-muted">Profesor(a) jefe de</div><div class="fs-5 fw-semibold lh-sm">{{ c.nombre_corto }}</div>
+          <div class="small text-muted"><i class="bi bi-people"></i> {{ c.n_est }} estudiantes</div></div>
+        <i class="bi bi-chevron-right ms-auto text-muted"></i>
+      </a>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        {% for clave, url, icono, nombre, extra in pestanas %}<a class="btn btn-sm btn-outline-secondary" href="{{ url }}"><i class="bi {{ icono }}"></i> {{ nombre }}{% if extra %} <span class="badge {% if clave == 'asistencia' %}text-bg-warning{% else %}bg-secondary-subtle text-secondary-emphasis{% endif %} ms-1">{{ extra }}</span>{% endif %}</a>{% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
 </div>
 {% endif %}
 {% if combinados_libro %}
@@ -29,21 +57,23 @@
 {% endif %}
 {% if propias %}
 <h6 class="text-muted text-uppercase small fw-semibold mt-2 mb-2">Mis asignaturas</h6>
-<div class="row g-3 mb-2">
-  {% for ac in propias %}
-  <div class="col-sm-6 col-lg-4 col-xxl-3">
-    <div class="p-mi-asig">
-      <a href="{% url 'curso_detalle' ac.curso_id %}" class="text-reset text-decoration-none"><div class="fw-semibold">{{ ac.asignatura }}</div>
-        <div class="small text-muted">{{ ac.curso.nombre_corto }}{% if ac.curso.combinado_id %} <span class="badge bg-primary-subtle text-primary-emphasis" title="Curso combinado (multigrado)">multigrado</span>{% endif %}{% if ac.curso.nivel.ensenanza == "EPJA_BASICA" or ac.curso.nivel.ensenanza == "EPJA_MEDIA" %} <span class="badge bg-info-subtle text-info-emphasis">EPJA{% if ac.asignatura.tipo == "MODULO_EPJA" %} · instrumental{% endif %}</span>{% endif %}</div></a>
-      <div class="small text-muted mt-1">{% if mod_libro %}{{ ac.n_clases }} clase{{ ac.n_clases|pluralize }}{% if ac.n_clases %} · {{ ac.n_firmadas }} firmada{{ ac.n_firmadas|pluralize }}{% endif %}{% endif %}{% if mod_libro and mod_notas %} · {% endif %}{% if mod_notas %}{{ ac.n_eval }} evaluaci{{ ac.n_eval|pluralize:"ón,ones" }}{% endif %}</div>
-      <div class="d-flex gap-2 mt-2">
-        {% if mod_libro %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'leccionario' ac.pk %}"><i class="bi bi-journal-bookmark"></i> Leccionario</a>{% endif %}
-        {% if mod_notas %}<a class="btn btn-sm btn-outline-primary" href="{% url 'libro_notas' ac.pk %}"><i class="bi bi-journal-check"></i> Notas</a>{% endif %}
-      </div>
-    </div>
+{% for asig, acs in grupos_asignatura %}
+<div class="p-asig-grupo mb-3">
+  <div class="p-asig-titulo"><i class="bi bi-book"></i> {{ asig }} <span class="text-muted small fw-normal">· {{ acs|length }} curso{{ acs|length|pluralize }}</span></div>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-0">
+    {% for ac in acs %}
+    <div class="col"><div class="p-asig-fila">
+      <a href="{% url 'curso_detalle' ac.curso_id %}" class="curso">{{ ac.curso.nombre_corto }}{% if ac.curso.combinado_id %} <span class="badge bg-primary-subtle text-primary-emphasis" title="Curso combinado (multigrado)">multigrado</span>{% endif %}{% if ac.curso.nivel.ensenanza == "EPJA_BASICA" or ac.curso.nivel.ensenanza == "EPJA_MEDIA" %} <span class="badge bg-info-subtle text-info-emphasis">EPJA{% if ac.asignatura.tipo == "MODULO_EPJA" %} · instrumental{% endif %}</span>{% endif %}</a>
+      <span class="cifras">{% if mod_libro %}{{ ac.n_clases }} clase{{ ac.n_clases|pluralize }}{% endif %}{% if mod_libro and mod_notas %} · {% endif %}{% if mod_notas %}{{ ac.n_eval }} eval.{% endif %}{% if ac.por_firmar %} <span class="badge text-bg-warning" title="Clases sin firmar">{{ ac.por_firmar }} por firmar</span>{% endif %}</span>
+      <span class="acciones">
+        {% if mod_libro %}<a class="btn btn-sm btn-light" href="{% url 'leccionario' ac.pk %}" title="Leccionario"><i class="bi bi-journal-bookmark"></i><span class="d-none d-xl-inline"> Leccionario</span></a>{% endif %}
+        {% if mod_notas %}<a class="btn btn-sm btn-light" href="{% url 'libro_notas' ac.pk %}" title="Notas"><i class="bi bi-journal-check"></i><span class="d-none d-xl-inline"> Notas</span></a>{% endif %}
+      </span>
+    </div></div>
+    {% endfor %}
   </div>
-  {% endfor %}
 </div>
+{% endfor %}
 {% endif %}
 {% if combinados %}
 <div class="card p-3 mb-3 mt-3">
@@ -55,6 +85,14 @@
   {% endfor %}
 </div>
 {% endif %}
+{% if propias and not ve_todo %}
+{% if por_nivel %}
+<h6 class="text-muted text-uppercase small fw-semibold mt-4 mb-2">Todos mis cursos</h6>
+<div class="p-asig-grupo p-3 d-flex flex-wrap gap-2">
+  {% for nivel, lista in por_nivel.items %}{% for c in lista %}<a class="p-chip-curso" href="{% url 'curso_detalle' c.pk %}" title="Prof. jefe: {{ c.profesor_jefe.get_full_name|default:'sin asignar' }} · {{ c.n_est }} estudiantes">{% if c.profesor_jefe_id == user.pk %}<i class="bi bi-star-fill text-warning"></i> {% endif %}{{ c.nombre_corto }}</a>{% endfor %}{% endfor %}
+</div>
+{% endif %}
+{% else %}
 {% for nivel, lista in por_nivel.items %}
   <h6 class="text-muted text-uppercase small fw-semibold mt-4 mb-2">{{ nivel }}</h6>
   <div class="row g-3">
@@ -74,4 +112,5 @@
 {% empty %}
   <div class="card p-4 text-muted">No hay cursos visibles para este año.{% if t.importar_excel %} La forma más rápida es <a href="{% url 'importar' %}">importar la nómina de SIGE</a>: se crean los cursos y estudiantes. Después use «Cargar plan oficial» para agregar las asignaturas. También puede crearlos en <a href="{% url 'admin:academico_curso_add' %}">Configuración › Cursos</a>.{% endif %}</div>
 {% endfor %}
+{% endif %}
 {% endblock %}

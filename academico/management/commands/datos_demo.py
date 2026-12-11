@@ -2,7 +2,7 @@
 
 Uso: python manage.py datos_demo
 Usuarios creados (contraseña: demo1234): sostenedor, director, utp, inspector, convivencia,
-profe.historia (profesor de asignatura), profe.matematica, profe.lenguaje, profe.ciencias (además profesores jefe).
+profe.historia (Historia de 6° a 8° y jefa de 8° B), profe.matematica, profe.lenguaje, profe.ciencias (además profesores jefe).
 Escuela rural multigrado «Escuela Rural Los Maitenes»: rural.encargado (profesor encargado que hace clases),
 rural.profesora, rural.parvularia, rural.profesor, rural.pie y unidocente.encargada (ver academico/demo_rural.py).
 """
@@ -247,7 +247,7 @@ class Command(BaseCommand):
             ("profe.lenguaje", 17_890_120, "DOCENTE", "Profesor de Educación General Básica", "Lenguaje y Comunicación", "CONTRATA", 38, True),
             ("profe.ciencias", 18_901_230, "DOCENTE", "Profesora de Biología y Ciencias Naturales", "", "TITULAR", 40, False),
             ("profe.parvularia", 11_223_344, "DOCENTE", "Educadora de Párvulos", "", "TITULAR", 44, False),
-            ("profe.historia", 19_012_340, "DOCENTE", "Profesora de Historia, Geografía y Ciencias Sociales", "", "CONTRATA", 30, False),
+            ("profe.historia", 19_012_340, "DOCENTE", "Profesora de Historia, Geografía y Ciencias Sociales", "", "CONTRATA", 38, False),
         ]
         for username, cuerpo, cargo, titulo, mencion, contrato, horas, ciclo in fichas:
             u = User.objects.get(username=username)
@@ -344,6 +344,7 @@ class Command(BaseCommand):
                                    "Inglés": ingl, "Artes Visuales": arte, "Música": arte, "Educación Física y Salud": edfi,
                                    "Religión Católica": reli, "Religión Evangélica": reli},
                             {"Taller de Deportes": edfi, "Taller de Robótica": cien, "Taller de Arte y Folclor": arte})
+        self.carga_realista(anio, hist, ingl, bas2, edfi)
         reordenar_niveles()
         for nivel in Nivel.objects.filter(decreto_plan_estudios=""):
             if nivel.ensenanza == "BASICA":
@@ -359,6 +360,32 @@ class Command(BaseCommand):
         self.corregir_director()
         self.demo_convivencia(anio)
 
+
+    def carga_realista(self, anio, hist, ingl, bas2, edfi):
+        """Carga creíble para la profesora de Historia de la demo (antes tenía Historia e Inglés de 1° a 8°).
+
+        En 1° a 4° básico Historia la hace el profesor jefe (generalista); 5° básico queda con un profesor de
+        básica; ella conserva Historia de 6° a 8° (24 horas lectivas, contrato de 38) y la jefatura de 8° B.
+        Solo cambia lo que aún tiene la asignación original de la demo, nunca lo editado en el sitio.
+        """
+        propias = AsignaturaCurso.objects.filter(profesor=hist, curso__anio=anio).select_related(
+            "curso__nivel", "curso__profesor_jefe", "asignatura")
+        for ac in propias:
+            nivel = ac.curso.nivel.nombre
+            if ac.asignatura.nombre == "Inglés":
+                ac.profesor = ingl
+            elif ac.asignatura.nombre != "Historia, Geografía y Cs. Sociales":
+                continue
+            elif nivel in ("1° Básico", "2° Básico", "3° Básico", "4° Básico") and ac.curso.profesor_jefe_id:
+                ac.profesor = ac.curso.profesor_jefe
+            elif nivel == "5° Básico":
+                ac.profesor = bas2
+            else:
+                continue
+            ac.save(update_fields=["profesor"])
+        Curso.objects.filter(anio=anio, nivel__nombre="8° Básico", letra="B", profesor_jefe=edfi).update(
+            profesor_jefe=hist)
+        Funcionario.objects.filter(usuario=hist, horas_contrato=30).update(horas_contrato=38)
 
     def demo_horas_pie(self, anio):
         """Horas de los profesionales PIE (Decreto 170) en los cursos de la demo con estudiantes en el programa."""
