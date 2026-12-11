@@ -13,6 +13,7 @@
         <li><a class="dropdown-item" target="_blank" href="{% url 'ensayo_imprimir' ensayo.pk %}?parte=hojas">Solo hojas de respuesta (una por estudiante)</a></li>
       </ul></div>
     <a class="btn btn-sm btn-outline-success" href="{% url 'ensayo_plantilla' ensayo.pk %}"><i class="bi bi-file-excel"></i> Planilla de respuestas</a>
+    {% if editar and n_cuadernillo and not en_banco %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="al_banco"><button class="btn btn-sm btn-outline-primary text-nowrap" title="Guarda las preguntas del cuadernillo en el banco del establecimiento para reutilizarlas"><i class="bi bi-collection"></i> Enviar al banco</button></form>{% endif %}
     {% if editar %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="duplicar"><button class="btn btn-sm btn-outline-secondary text-nowrap"><i class="bi bi-copy"></i> Crear otra versión</button></form>{% endif %}
     {% if editar %}<form method="post" action="{% url 'ensayo_eliminar' ensayo.pk %}" onsubmit="return confirm('¿Eliminar este ensayo y sus respuestas?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>{% endif %}
   </div>
