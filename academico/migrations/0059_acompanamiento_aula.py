@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("academico", "0057_unir_documentos_y_equipo_psicosocial"),
+        ("academico", "0058_inventario"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

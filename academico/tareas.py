@@ -9,14 +9,15 @@ from collections import OrderedDict
 D, U, I, C = "DIRECTOR", "UTP", "INSPECTOR", "CONVIVENCIA"
 O, PS, PIE, SEP, CI, SE = "ORIENTADOR", "DUPLA", "PIE", "SEP", "CICLO", "SECRETARIA"
 A, P, E = "ADMIN", "PROFESOR", "EDUCADORA"
+INV = "INVENTARIO"
 S, AS = "SOSTENEDOR", "ADMIN_SOSTENEDOR"  # cargos del sostenedor (el sostenedor solo consulta)
 
 # Columnas de la matriz de permisos (cargos de un establecimiento), con su nombre corto
 CARGOS = [(D, "Director(a)"), (U, "UTP"), (I, "Inspector(a)"), (C, "Convivencia"), (O, "Orientación"),
           (PS, "Equipo psicosocial"), (PIE, "PIE"), (SEP, "Encargado SEP"), (CI, "Coord. de ciclo"),
-          (SE, "Secretaría"), (A, "Administrador"), (P, "Profesor(a)"), (E, "Educador(a) párvulos")]
+          (SE, "Secretaría"), (INV, "Inventario"), (A, "Administrador"), (P, "Profesor(a)"), (E, "Educador(a) párvulos")]
 
-DIRECTIVA = ("funcionarios", "asistencia_personal", "sep", "revision_pme", "asistente")  # módulos de Gestión directiva
+DIRECTIVA = ("funcionarios", "asistencia_personal", "sep", "revision_pme", "asistente", "inventario")  # módulos de Gestión directiva
 
 # área → [(código, descripción, cargos por defecto, módulo requerido: código, tupla (basta uno) o None = base común)]
 AREAS = OrderedDict([
@@ -47,7 +48,7 @@ AREAS = OrderedDict([
         ("prioritarios", "Estudiantes prioritarios y preferentes (SEP)", [D, SEP], "sep"),
     ]),
     ("Convivencia y apoyo", [
-        ("protocolos_ver", "Consultar protocolos, reglamentos y formatos de convivencia", [D, U, I, C, O, PS, PIE, CI, SE, A, P, E, S, AS], "protocolos"),
+        ("protocolos_ver", "Consultar protocolos, reglamentos y formatos de convivencia", [D, U, I, C, O, PS, PIE, CI, SE, INV, A, P, E, S, AS], "protocolos"),
         ("convivencia", "Convivencia: casos, protocolos, derivaciones y formatos", [D, I, C, O, PS], "convivencia"),
         ("anotaciones_eliminar", "Eliminar anotaciones registradas por otras personas", [D, I, C], "convivencia"),
         ("seguimiento", "Seguimiento de estudiantes en riesgo (orientación y equipo psicosocial)", [D, U, C, O, PS, PIE], ("convivencia", "pie")),
@@ -61,7 +62,10 @@ AREAS = OrderedDict([
         ("pme_sep", "PME / SEP: acciones, gastos y rendición", [D, U, SEP, S], "sep"),
         ("pme_revision", "Revisión del PME (PEI, Marco para la Buena Dirección)", [D, U, SEP, S, AS], "revision_pme"),
         ("asistencia_personal", "Asistencia del personal", [D, I, SE, S], "asistencia_personal"),
-        ("acompanamiento_aula", "Acompañamiento al aula: observar clases con pautas (inicio, desarrollo y cierre), retroalimentar a los docentes y ver su historial (Director/a y UTP ven todas)", [D, U, CI], ("utp",) + DIRECTIVA),
+        ("acompanamiento_aula", "Acompañamiento al aula: observar clases con pautas (inicio, desarrollo y cierre), retroalimentar a los docentes y ver su historial (Director/a y UTP ven todas)", [D, U, CI], ("utp", "funcionarios", "asistencia_personal", "sep", "revision_pme", "asistente")),
+        ("inventario", "Inventario: materiales y stock mínimo, entregas y préstamos, solicitudes y compras (también las del PME)", [D, INV], "inventario"),
+        ("inventario_aprobar", "Inventario: aprobar o rechazar solicitudes de compra de materiales", [D], "inventario"),
+        ("inventario_ver", "Inventario: consultar materiales, préstamos y compras (sin registrar)", [U, I, SEP, SE, S, AS], "inventario"),
         ("documentos_oficiales", "Documentos oficiales con número correlativo: oficios, memorándums, actas, actas de reunión y entrevistas", [D, U, I, SE], DIRECTIVA),
         ("funcionarios", "Fichas de funcionarios", [D, SE, S, AS], "funcionarios"),
         ("personal", "Gestión de personal (dotación y horas)", [D, S, AS], "funcionarios"),

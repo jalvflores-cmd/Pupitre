@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load academico_extras %}
+{% block titulo %}Solicitudes y compras{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-cart-check text-primary"></i> Solicitudes y compras de materiales</h3>
+    <div class="sub">Solicitada › aprobada por Dirección › comprada › recibida en bodega (suma al stock). Las compras para una acción del PME pueden quedar como gasto SEP.</div></div>
+</div>
+<ul class="nav nav-pills small mb-3">
+  <li class="nav-item"><a class="nav-link{% if ver == 'abiertas' %} active{% endif %}" href="?ver=abiertas">En curso</a></li>
+  {% for v, n in estados %}<li class="nav-item"><a class="nav-link{% if ver == v %} active{% endif %}" href="?ver={{ v }}">{{ n }}</a></li>{% endfor %}
+  <li class="nav-item"><a class="nav-link{% if ver == 'pme' %} active{% endif %}" href="?ver=pme">Del PME</a></li>
+  <li class="nav-item"><a class="nav-link{% if ver == 'todas' %} active{% endif %}" href="?ver=todas">Todas</a></li>
+</ul>
+<div class="row g-4">
+  <div class="{% if form %}col-xl-8{% else %}col-12{% endif %}">
+    <div class="card p-2 p-lg-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Fecha</th><th>Material</th><th class="text-end">Cant.</th><th>Estado</th><th class="text-end">Monto</th><th></th></tr></thead>
+      <tbody>{% for s in solicitudes %}<tr>
+        <td class="small text-nowrap">{{ s.solicitado_en|date:"d/m/Y" }}</td>
+        <td>{% if s.material %}<a href="{% url 'inventario_material' s.material_id %}">{{ s.descripcion }}</a>{% else %}{{ s.descripcion }} <span class="badge bg-light text-secondary border">nuevo</span>{% endif %}
+          {% if s.accion_pme %}<div class="small"><span class="badge bg-info-subtle text-info-emphasis">PME {{ s.accion_pme.plan.anio }}</span> {{ s.accion_pme.nombre|truncatechars:60 }}</div>{% endif %}
+          <div class="small text-muted">{% if s.motivo %}{{ s.motivo|truncatechars:90 }} · {% endif %}Solicitó {{ s.solicitado_por.get_full_name|default:"—" }}</div></td>
+        <td class="text-end">{{ s.cantidad }}</td>
+        <td class="small"><span class="badge {% if s.estado == 'RECIBIDA' %}bg-success-subtle text-success-emphasis{% elif s.estado == 'RECHAZADA' %}bg-danger-subtle text-danger-emphasis{% elif s.estado == 'SOLICITADA' %}bg-warning text-dark{% else %}bg-primary-subtle text-primary-emphasis{% endif %}">{{ s.get_estado_display }}</span>
+          {% if s.resuelto_por %}<div class="text-muted">{{ s.resuelto_por.get_full_name }} · {{ s.resuelto_en|date:"d/m" }}{% if s.observacion_resolucion %}: {{ s.observacion_resolucion }}{% endif %}</div>{% endif %}
+          {% if s.proveedor or s.documento %}<div class="text-muted">{{ s.proveedor }} {{ s.documento }}</div>{% endif %}
+          {% if s.gasto %}<div class="text-muted"><i class="bi bi-receipt"></i> Gasto SEP registrado</div>{% endif %}</td>
+        <td class="text-end small">{% if s.monto %}{{ s.monto|pesos }}{% elif s.monto_estimado %}<span class="text-muted">~{{ s.monto_estimado|pesos }}</span>{% else %}—{% endif %}</td>
+        <td class="text-end">
+          {% if aprueba and s.estado == 'SOLICITADA' %}<form method="post" action="{% url 'inventario_solicitud_accion' s.pk %}" class="d-flex gap-1 mb-1">{% csrf_token %}<input type="hidden" name="volver" value="{{ request.get_full_path }}"><input class="form-control form-control-sm" name="observacion" placeholder="Observación" aria-label="Observación">
+            <button class="btn btn-sm btn-success" name="accion" value="aprobar" title="Aprobar"><i class="bi bi-check-lg"></i></button><button class="btn btn-sm btn-outline-danger" name="accion" value="rechazar" title="Rechazar"><i class="bi bi-x-lg"></i></button></form>{% endif %}
+          {% if editable %}
+            {% if s.estado == 'APROBADA' or s.estado == 'COMPRADA' %}<a class="btn btn-sm btn-outline-primary" href="{% url 'inventario_solicitud_compra' s.pk %}"><i class="bi bi-cart"></i> {% if s.estado == 'APROBADA' %}Registrar compra{% else %}Editar compra{% endif %}</a>
+              <form method="post" action="{% url 'inventario_solicitud_accion' s.pk %}" class="d-inline">{% csrf_token %}<input type="hidden" name="volver" value="{{ request.get_full_path }}"><button class="btn btn-sm btn-outline-success" name="accion" value="recibir"><i class="bi bi-box-arrow-in-down"></i> Recibido</button></form>{% endif %}
+            {% if s.estado == 'SOLICITADA' or s.estado == 'RECHAZADA' %}<form method="post" action="{% url 'inventario_solicitud_accion' s.pk %}" class="d-inline" onsubmit="return confirm('¿Eliminar esta solicitud?');">{% csrf_token %}<button class="btn btn-sm btn-link text-danger p-0" name="accion" value="eliminar" aria-label="Eliminar"><i class="bi bi-trash"></i></button></form>{% endif %}
+          {% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="6" class="text-muted">No hay solicitudes.</td></tr>{% endfor %}</tbody>
+    </table></div>{% if total_estimado %}<div class="small text-muted mt-2">Monto estimado de las solicitudes en curso: {{ total_estimado|pesos }}</div>{% endif %}</div>
+  </div>
+  {% if form %}<div class="col-xl-4"><div class="card p-3">
+    <h6>Nueva solicitud de compra</h6>
+    <form method="post">{% csrf_token %}{{ form.non_field_errors }}
+      {% for f in form %}<div class="mb-2"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+      <button class="btn btn-primary btn-sm"><i class="bi bi-send"></i> Enviar solicitud</button>
+    </form>
+  </div></div>{% endif %}
+</div>
+{% endblock %}

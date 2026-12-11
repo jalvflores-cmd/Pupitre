@@ -195,6 +195,10 @@ def _gestion(user, rol, hoy, ahora):
         if por_vencer:
             avisos.append(_aviso("info", "bi-clipboard-data", f"{_plural(por_vencer, 'acción', 'acciones')} del PME vence"
                                  + ("n" if por_vencer > 1 else "") + " en las próximas dos semanas", "", reverse("pme")))
+    if est.pk and est.tiene_modulo("inventario"):
+        from .inventario import avisos_asistente
+        for nivel, icono, titulo, detalle, url in avisos_asistente(user, hoy):
+            avisos.append(_aviso(nivel, icono, titulo, detalle, url, "Inventario"))
     if publica_eventos(user):
         from .models import EventoCalendario
 

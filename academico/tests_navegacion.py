@@ -52,6 +52,31 @@ class NavegacionTests(BaseDatos):
         self.assertContains(r, reverse("libro_notas", args=[self.mat.pk]))
         self.assertNotContains(r, 'href="/libro/"')  # el menú ya no repite «Libro de clases»
 
+    def test_mis_cursos_destaca_jefatura_y_agrupa_por_asignatura(self):
+        from datetime import date
+
+        from .models import Clase
+        Clase.objects.create(asignatura_curso=self.len, fecha=date(2026, 3, 10))
+        Clase.objects.create(asignatura_curso=self.len, fecha=date(2026, 3, 12))
+        self.client.force_login(self.profe_len)
+        r = self.client.get(reverse("cursos"))
+        self.assertContains(r, "Mi jefatura")
+        self.assertContains(r, "Profesor(a) jefe de")
+        self.assertContains(r, reverse("libro_curso", args=[self.curso.pk]))
+        self.assertContains(r, "2 clases por firmar")
+        self.assertContains(r, "la más antigua es del 10/03")
+        self.assertContains(r, "2 por firmar")  # en la fila de la asignatura
+        self.assertContains(r, "Todos mis cursos")
+        self.assertContains(r, "p-asig-grupo")
+        # el profesor sin jefatura no ve la sección
+        self.client.force_login(self.profe_mat)
+        self.assertNotContains(self.client.get(reverse("cursos")), "Mi jefatura")
+        # la gestión mantiene las tarjetas de todos los cursos por nivel
+        self.client.force_login(self.director)
+        r = self.client.get(reverse("cursos"))
+        self.assertContains(r, "p-curso")
+        self.assertNotContains(r, "Todos mis cursos")
+
     def test_menu_agrupa_secciones_con_pestanas(self):
         self.client.force_login(self.director)
         r = self.client.get(reverse("funcionarios"))

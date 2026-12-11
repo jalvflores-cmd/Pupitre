@@ -52,14 +52,15 @@ HERRAMIENTAS = OrderedDict([
         "modulos": ["utp"]}),
     ("directiva", {
         "nombre": "Gestión directiva", "icono": "bi-briefcase",
-        "descripcion": "PME y SEP, dotación y personal, asistencia del personal, calendario y avisos.",
+        "descripcion": "PME y SEP, dotación y personal, asistencia del personal, calendario, avisos e inventario.",
         "incluye": ["PME / SEP y revisión del PME", "Fichas de funcionarios y dotación",
                     "Asistencia del personal", "Calendario institucional, asistente y avisos",
                     "Acompañamiento al aula: observación de clases y retroalimentación a docentes",
                     "Secretaría: oficios, memorándums, actas, reuniones y entrevistas con número correlativo",
                     "Avisos a apoderados por correo y WhatsApp (alertas automáticas y recordatorios)",
-                    "Estudiantes prioritarios y preferentes"],
-        "modulos": ["funcionarios", "asistencia_personal", "sep", "revision_pme", "asistente"]}),
+                    "Estudiantes prioritarios y preferentes",
+                    "Inventario de materiales: stock mínimo con alertas, préstamos, solicitudes y compras del PME"],
+        "modulos": ["funcionarios", "asistencia_personal", "sep", "revision_pme", "asistente", "inventario"]}),
 ])
 
 # Módulo → herramienta a la que pertenece
@@ -89,7 +90,8 @@ RUTAS = [(re.compile(patron), modulos) for patron, modulos in [
     (r"^/pme/", ("sep",)),
     (r"^/(asistente|calendario)/", ("asistente",)),
     (r"^/acompanamiento/", ("utp", "funcionarios", "asistencia_personal", "sep", "revision_pme", "asistente")),
-    (r"^/documentos/", ("funcionarios", "asistencia_personal", "sep", "revision_pme", "asistente")),
+    (r"^/inventario/", ("inventario",)),
+    (r"^/documentos/", ("funcionarios", "asistencia_personal", "sep", "revision_pme", "asistente", "inventario")),
     (r"^/apoderados/", ("asistente", "notas", "libro", "convivencia")),
 ]]
 
