@@ -1,0 +1,7 @@
+{# Revisión del objetivo de la clase con la rúbrica de Evaluación Docente. Propiedad de Javier Álvarez Flores. #}
+{% if revision %}
+<div class="alert alert-light border small mb-0 mt-2">
+  <b>Objetivo según la rúbrica de Evaluación Docente</b> (formulación de objetivos): <span class="badge bg-primary-subtle text-primary-emphasis">{{ revision.nivel_nombre }}</span>
+  <ul class="mb-0 mt-1">{% for c in revision.criterios %}<li>{% if c.ok %}<i class="bi bi-check-circle text-success"></i>{% elif c.aviso %}<i class="bi bi-info-circle text-secondary"></i>{% else %}<i class="bi bi-x-circle text-danger"></i>{% endif %} {{ c.titulo }}</li>{% endfor %}</ul>
+</div>
+{% endif %}

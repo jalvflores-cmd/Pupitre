@@ -50,6 +50,16 @@ SECCIONES = {
         ("paci", "PACI", "paci_lista", "bi-file-earmark-text", lambda c: c.get("ve_paci") and c.get("mod_pie"),
          _en("/paci/")),
     ]),
+    "acompanamiento": ("Acompañamiento al aula", "bi-clipboard2-pulse", [
+        ("acompanamiento", "Observaciones y retroalimentación", "acompanamiento", "bi-clipboard2-pulse",
+         lambda c: _t(c, "acompanamiento_aula"),
+         lambda p: p.startswith("/acompanamiento/") and not p.startswith(("/acompanamiento/mias/",
+                                                                           "/acompanamiento/pautas/"))),
+        ("acompanamiento_pautas", "Pautas", "acompanamiento_pautas", "bi-list-check",
+         lambda c: _t(c, "acompanamiento_aula"), _en("/acompanamiento/pautas/")),
+        ("acompanamiento_mias", "Mis observaciones de clase", "acompanamiento_mias", "bi-person-video3",
+         lambda c: c.get("docente") and _acompanamiento_activo(c), _en("/acompanamiento/mias/")),
+    ]),
     "equipo": ("Equipo", "bi-person-vcard", [
         ("funcionarios", "Fichas y horas", "funcionarios", "bi-person-vcard", lambda c: _t(c, "funcionarios"),
          _en("/funcionarios/")),
@@ -71,6 +81,11 @@ SECCIONES = {
          _en("/prioritarios/")),
     ]),
 }
+
+
+def _acompanamiento_activo(c):
+    return any(c.get(f"mod_{m}") for m in ("utp", "funcionarios", "asistencia_personal", "sep", "revision_pme",
+                                            "asistente"))
 
 
 def _activa_cursos(p):
@@ -105,6 +120,7 @@ MENU = [
          _en("/evaluaciones-atrasadas/")),
         ("informes", "Informes", "informes", "bi-file-earmark-text",
          lambda c: _t(c, "informes_todos") or (c.get("mod_notas") and c.get("docente")), _en("/informes/")),
+        ("seccion", "acompanamiento"),
         ("epja", "EPJA (jóvenes y adultos)", "epja", "bi-mortarboard", lambda c: c.get("ve_epja"), _en("/epja/")),
     ]),
     ("Currículum", [
@@ -145,7 +161,7 @@ MENU = [
     ]),
 ]
 
-BADGES = {"asistente": "n_avisos", "solicitudes": "solicitudes_pendientes"}
+BADGES = {"asistente": "n_avisos", "solicitudes": "solicitudes_pendientes", "acompanamiento_mias": "obs_nuevas"}
 
 
 def _vale(c, entrada):

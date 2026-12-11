@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titulo %}Observación de clase{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="row justify-content-center"><div class="col-xxl-10">
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-person-video3 text-primary"></i> Observación de clase del {{ obs.fecha|date:"d-m-Y" }}</h3>
+    <div class="sub">{% if obs.asignatura_curso %}{{ obs.asignatura_curso.curso.nombre_corto }} · {{ obs.asignatura_curso.asignatura.nombre }} · {% endif %}{{ obs.get_tipo_display }} · observó {{ obs.observador.get_full_name|default:obs.observador.username|default:"—" }}</div></div>
+  <div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="{% url 'acompanamiento_mia_pdf' obs.pk %}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'acompanamiento_mias' %}">Mis observaciones</a></div>
+</div>
+{% if retro %}
+<div class="card p-3 mb-3 border-primary-subtle">
+  <h5 class="mb-3"><i class="bi bi-chat-square-heart text-primary"></i> Retroalimentación del {{ retro.fecha|date:"d-m-Y" }}</h5>
+  <dl class="row mb-0">
+    <dt class="col-md-3">Fortalezas</dt><dd class="col-md-9">{{ retro.reconocimiento|linebreaksbr }}</dd>
+    {% if retro.preguntas_reflexion %}<dt class="col-md-3">Para reflexionar</dt><dd class="col-md-9">{{ retro.preguntas_reflexion|linebreaksbr }}</dd>{% endif %}
+    {% if retro.reflexion_docente %}<dt class="col-md-3">Lo que usted reflexionó</dt><dd class="col-md-9">{{ retro.reflexion_docente|linebreaksbr }}</dd>{% endif %}
+    <dt class="col-md-3">Foco de mejora</dt><dd class="col-md-9">{% if retro.indicador_foco %}<span class="badge bg-light text-body border">{{ retro.indicador_foco }}</span> {% endif %}{{ retro.foco_mejora|linebreaksbr }}</dd>
+    <dt class="col-md-3">Acciones acordadas</dt><dd class="col-md-9">{{ retro.acciones|linebreaksbr }}</dd>
+    {% if retro.apoyos %}<dt class="col-md-3">Apoyos</dt><dd class="col-md-9">{{ retro.apoyos|linebreaksbr }}</dd>{% endif %}
+    {% if retro.fecha_seguimiento %}<dt class="col-md-3">Próxima visita</dt><dd class="col-md-9">{{ retro.fecha_seguimiento|date:"d-m-Y" }}</dd>{% endif %}
+  </dl>
+  <form method="post" class="mt-3 border-top pt-3">{% csrf_token %}
+    <label class="form-label" for="comentario">Su comentario (opcional)</label>
+    <textarea id="comentario" name="comentario" rows="3" class="form-control" maxlength="3000" placeholder="Lo que quiera agregar sobre la observación o los acuerdos">{{ retro.comentario_docente }}</textarea>
+    {% if retro.conforme_docente_en %}<div class="small text-success mt-2"><i class="bi bi-check2-all"></i> Manifestó su conformidad el {{ retro.conforme_docente_en|date:"d-m-Y H:i" }}.</div>
+    <button class="btn btn-outline-primary btn-sm mt-2">Guardar comentario</button>
+    {% else %}<div class="d-flex gap-2 mt-2 flex-wrap"><button class="btn btn-primary btn-sm" name="conforme" value="1"><i class="bi bi-check2-all"></i> Tomé conocimiento y estoy conforme</button>
+      <button class="btn btn-outline-secondary btn-sm">Solo guardar comentario</button></div>{% endif %}
+  </form>
+</div>
+{% else %}<div class="alert alert-light border small">La retroalimentación aún no se registra. El equipo directivo la conversará con usted.</div>{% endif %}
+<div class="card p-3 mb-3">
+  {% if obs.foco %}<div><b>Foco acordado:</b> {{ obs.foco }}</div>{% endif %}
+  {% if obs.objetivo_clase %}<div><b>Objetivo de la clase:</b> {{ obs.objetivo_clase }}</div>{% include "academico/_acompanamiento_objetivo.html" %}{% endif %}
+  {% if resumen.total %}<div class="small text-muted mt-2">Promedio de la clase: <b>{{ resumen.total|floatformat:1 }}</b> (inicio {{ resumen.inicio|floatformat:1|default:"—" }} · desarrollo {{ resumen.desarrollo|floatformat:1|default:"—" }} · cierre {{ resumen.cierre|floatformat:1|default:"—" }}), en escala 1 Insatisfactorio a 4 Destacado.</div>{% endif %}
+</div>
+{% include "academico/_acompanamiento_pauta.html" with editable=False %}
+<div class="card p-3 mb-3"><div class="row">
+  <div class="col-md-6"><b>Fortalezas observadas</b><div>{{ obs.fortalezas|linebreaksbr|default:"—" }}</div></div>
+  <div class="col-md-6"><b>Aspectos por mejorar</b><div>{{ obs.aspectos_mejora|linebreaksbr|default:"—" }}</div></div>
+</div></div>
+</div></div>
+{% endblock %}

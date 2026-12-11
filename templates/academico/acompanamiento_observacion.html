@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block titulo %}{% if obs %}Observación de clase{% else %}Nueva observación de clase{% endif %}{% endblock %}
+{% block contenido %}
+{# Propiedad de Javier Álvarez Flores. #}
+<div class="row justify-content-center"><div class="col-xxl-10">
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-clipboard2-pulse text-primary"></i> {% if obs %}Observación de clase · {{ obs.docente.get_full_name|default:obs.docente.username }}{% else %}Nueva observación de clase{% endif %}</h3>
+    <div class="sub">{% if obs %}{{ obs.get_estado_display }}{% if obs.observador %} · observó {{ obs.observador.get_full_name|default:obs.observador.username }}{% endif %}{% if obs.vista_por_docente_en %} · el docente la abrió el {{ obs.vista_por_docente_en|date:"d-m-Y" }}{% endif %}{% else %}Marque cada indicador mientras observa. Lo que no alcance a ver, déjelo en «No observado»: no baja el promedio.{% endif %}</div></div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if obs %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'acompanamiento_pdf' obs.pk %}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'acompanamiento_historial' obs.docente_id %}"><i class="bi bi-clock-history"></i> Historial del docente</a>
+    {% if obs.estado != "BORRADOR" %}<a class="btn btn-sm btn-primary" href="{% url 'acompanamiento_retro' obs.pk %}"><i class="bi bi-chat-square-heart"></i> {% if retro %}Ver retroalimentación{% else %}Retroalimentar{% endif %}</a>{% endif %}{% endif %}
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'acompanamiento' %}">Volver</a>
+  </div>
+</div>
+{% if retro %}<div class="alert alert-success small py-2"><b>Retroalimentada el {{ retro.fecha|date:"d-m-Y" }}.</b> Foco: {{ retro.foco_mejora|truncatechars:140 }}{% if retro.conforme_docente_en %} · <i class="bi bi-check2-all"></i> El docente manifestó su conformidad el {{ retro.conforme_docente_en|date:"d-m-Y" }}.{% endif %}{% if retro.comentario_docente %}<div class="mt-1"><b>Comentario del docente:</b> {{ retro.comentario_docente|linebreaksbr }}</div>{% endif %}</div>{% endif %}
+<form method="post">{% csrf_token %}
+{{ form.non_field_errors }}
+<fieldset{% if not editable %} disabled{% endif %}>
+<div class="card p-3 mb-3"><div class="row g-2">
+  {% for f in form %}{% if f.name not in "notas_inicio notas_desarrollo notas_cierre fortalezas aspectos_mejora objetivo_clase" %}
+  <div class="col-md-6 col-lg-{% if f.name == 'docente' or f.name == 'asignatura_curso' or f.name == 'foco' or f.name == 'tipo' %}6{% else %}3{% endif %}">
+    <label class="form-label small mb-1" for="{{ f.id_for_label }}">{{ f.label|capfirst }}{% if f.field.required %} *{% endif %}</label>{{ f }}
+    {% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}
+    {% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+  </div>{% endif %}{% endfor %}
+  <div class="col-12"><label class="form-label small mb-1" for="{{ form.objetivo_clase.id_for_label }}">{{ form.objetivo_clase.label|capfirst }}</label>{{ form.objetivo_clase }}
+    {% include "academico/_acompanamiento_objetivo.html" %}</div>
+</div></div>
+{% include "academico/_acompanamiento_pauta.html" %}
+<div class="card p-3 mb-3"><div class="row g-3">
+  <div class="col-md-6"><label class="form-label" for="{{ form.fortalezas.id_for_label }}">Fortalezas observadas</label>{{ form.fortalezas }}</div>
+  <div class="col-md-6"><label class="form-label" for="{{ form.aspectos_mejora.id_for_label }}">Aspectos por mejorar</label>{{ form.aspectos_mejora }}</div>
+</div>
+{% if resumen.total %}<div class="small text-muted mt-2">Promedio de la clase: <b>{{ resumen.total|floatformat:1 }}</b> (inicio {{ resumen.inicio|floatformat:1|default:"—" }} · desarrollo {{ resumen.desarrollo|floatformat:1|default:"—" }} · cierre {{ resumen.cierre|floatformat:1|default:"—" }}), en escala 1 Insatisfactorio a 4 Destacado.</div>{% endif %}
+</div>
+</fieldset>
+{% if editable %}<div class="d-flex gap-2 flex-wrap mb-3">
+  <button class="btn btn-outline-primary"><i class="bi bi-save"></i> Guardar{% if not obs or obs.estado == "BORRADOR" %} borrador{% endif %}</button>
+  {% if not obs or obs.estado == "BORRADOR" %}<button class="btn btn-primary" name="compartir" value="1"><i class="bi bi-send"></i> Guardar y compartir con el docente</button>{% endif %}
+</div>{% endif %}
+</form>
+{% if obs and editable and obs.estado == "BORRADOR" and obs.observador_id == user.id %}
+<form method="post" action="{% url 'acompanamiento_eliminar' obs.pk %}" onsubmit="return confirm('¿Eliminar este borrador?');">{% csrf_token %}<button class="btn btn-sm btn-link text-danger">Eliminar borrador</button></form>
+{% endif %}
+<details class="small text-muted mt-2"><summary>¿En qué se basa la pauta?</summary>
+  <ul>{% for f in fuentes %}<li><b>{{ f.titulo }}</b>: {{ f.detalle }}</li>{% endfor %}</ul>
+  La redacción de los indicadores y su reparto por momento de la clase son criterio de Pupitre.</details>
+</div></div>
+{{ profesor_de|json_script:"profesor-de" }}
+<script>
+// Al elegir docente, el selector de curso muestra primero sus clases.
+(function () {
+  const docente = document.getElementById("id_docente"), clase = document.getElementById("id_asignatura_curso");
+  if (!docente || !clase) return;
+  const prof = JSON.parse(document.getElementById("profesor-de").textContent);
+  function filtrar() {
+    const d = docente.value, propias = [...clase.options].filter(o => o.value && String(prof[o.value]) === d);
+    [...clase.options].forEach(o => { if (o.value) o.hidden = !!(d && propias.length) && String(prof[o.value]) !== d; });
+    if (clase.value && clase.selectedOptions[0].hidden) clase.value = "";
+    if (!clase.value && propias.length === 1) clase.value = propias[0].value;
+  }
+  docente.addEventListener("change", filtrar); filtrar();
+})();
+</script>
+{% endblock %}

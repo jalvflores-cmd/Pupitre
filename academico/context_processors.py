@@ -45,6 +45,7 @@ def rol(request):
 
     gestion = es_gestion(request.user)
     t = {c: puede(request.user, c, est if est.pk else None) for c in TAREAS}
+    docente = es_docente(request.user)
     if t["solicitudes_resolver"]:
         pendientes = SolicitudCambio.objects.filter(estado=SolicitudCambio.Estado.PENDIENTE).count()
     else:
@@ -52,9 +53,10 @@ def rol(request):
     return {
         **extra,
         "modo_demo": settings.MODO_DEMO,
-        "es_gestion": gestion, "t": t, "docente": es_docente(request.user),
+        "es_gestion": gestion, "t": t, "docente": docente,
         "solicitudes_pendientes": pendientes,
         "es_profesor_jefe": not gestion and request.user.jefaturas.exists(),
+        "obs_nuevas": _obs_nuevas(request.user) if docente else 0,
         "ve_todo": ve_todo(request.user),
         "ve_funcionarios": puede_ver_funcionarios(request.user),
         "gestiona_convivencia": gestiona_convivencia(request.user),
@@ -73,6 +75,13 @@ def rol(request):
         "segundo_factor_obligatorio": _exige_2fa(request.user),
         **_asistente(request),
     }
+
+
+def _obs_nuevas(user):
+    """Observaciones de clase compartidas con el docente que aún no abre (globo en el menú)."""
+    from .models import ObservacionClase
+    return ObservacionClase.objects.filter(docente=user, vista_por_docente_en__isnull=True).exclude(
+        estado=ObservacionClase.Estado.BORRADOR).count() or ""
 
 
 _MODULOS = ("libro", "notas", "convivencia", "protocolos", "pie", "utp", "funcionarios", "asistencia_personal", "sep",
