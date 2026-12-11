@@ -3,7 +3,7 @@
 {% block contenido %}
 <div class="p-encabezado">
   <div><h3><i class="bi bi-person-heart text-primary"></i> Seguimiento de estudiantes</h3>
-    <div class="sub">Estudiantes con factores de riesgo (rendimiento, asistencia, conducta y derivaciones abiertas), para Orientación, dupla psicosocial y Convivencia.</div></div>
+    <div class="sub">Estudiantes con factores de riesgo (rendimiento, asistencia, conducta y derivaciones abiertas), para Orientación, equipo psicosocial y Convivencia.</div></div>
   <form class="d-flex gap-2"><select name="curso" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Curso">
     <option value="">Todos los cursos</option>{% for c in cursos %}<option value="{{ c.pk }}"{% if curso == c.pk|stringformat:"s" %} selected{% endif %}>{{ c.nombre_corto }}</option>{% endfor %}</select></form>
 </div>

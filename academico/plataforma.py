@@ -212,7 +212,7 @@ MANUALES = [
     ("Equipos de apoyo y administrativos", [
         ("07-encargado-convivencia", "Encargado(a) de convivencia", ""),
         ("08-orientador", "Orientador(a)", ""),
-        ("09-dupla-psicosocial", "Dupla psicosocial", ""),
+        ("09-equipo-psicosocial", "Equipo psicosocial", ""),
         ("10-coordinador-pie", "Coordinador(a) PIE", ""),
         ("11-encargado-sep", "Encargado(a) SEP", ""),
         ("12-coordinador-ciclo", "Coordinador(a) de ciclo", ""),

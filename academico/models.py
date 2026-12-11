@@ -223,7 +223,7 @@ class Perfil(models.Model):
         INSPECTOR = "INSPECTOR", "Inspector(a) general"
         CONVIVENCIA = "CONVIVENCIA", "Encargado(a) de convivencia"
         ORIENTADOR = "ORIENTADOR", "Orientador(a)"
-        DUPLA = "DUPLA", "Dupla psicosocial (psicólogo/a o trabajador/a social)"
+        DUPLA = "DUPLA", "Equipo psicosocial (psicólogo/a o trabajador/a social)"
         PIE = "PIE", "Coordinador(a) PIE"
         SEP = "SEP", "Encargado(a) SEP"
         CICLO = "CICLO", "Coordinador(a) de ciclo"

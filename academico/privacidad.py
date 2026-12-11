@@ -36,7 +36,7 @@ MESES_BITACORA = 24  # la bitácora se conserva dos años
 
 TODOS = "Todos los funcionarios que atienden al curso"
 GESTION = "Dirección, UTP"
-CONV = "Dirección, UTP, Inspectoría, Convivencia, Orientación, dupla psicosocial y profesor(a) jefe"
+CONV = "Dirección, UTP, Inspectoría, Convivencia, Orientación, equipo psicosocial y profesor(a) jefe"
 PERMANENTE = "Permanente (documentos oficiales del establecimiento)"
 PLAZO = "Hasta {anios} años después del retiro; luego se anonimiza"
 

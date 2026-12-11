@@ -151,11 +151,11 @@ DOCUMENTOS = [
         "secciones": [],
         "pasos": [
             ("Detección", "Inmediato", "Cualquier funcionario(a)", ["Informar al Encargado(a) de convivencia, quien registra la activación."]),
-            ("Recopilación de antecedentes", "Hasta 5 días hábiles", "Encargado(a) de convivencia y dupla psicosocial",
+            ("Recopilación de antecedentes", "Hasta 5 días hábiles", "Encargado(a) de convivencia y equipo psicosocial",
              ["Entrevista con el apoderado(a) (no indagar los hechos con el estudiante).", "Revisar asistencia, registros y antecedentes de salud."]),
             ("Derivación", "Dentro de 48 horas desde que se confirma la sospecha", "Encargado(a) de convivencia",
              ["Derivar a la Oficina Local de la Niñez (OLN) o a la red pertinente.", "Si hay riesgo grave, solicitar medida de protección al Tribunal de Familia; si hay delito, denunciar dentro de 24 horas."]),
-            ("Apoyo pedagógico y psicosocial", "Mientras dure la situación", "Profesor(a) jefe, UTP y dupla psicosocial",
+            ("Apoyo pedagógico y psicosocial", "Mientras dure la situación", "Profesor(a) jefe, UTP y equipo psicosocial",
              ["Plan de acompañamiento del estudiante.", "Seguimiento con la familia y la red."]),
             ("Cierre", "Al finalizar la intervención", "Encargado(a) de convivencia", ["Informe de cierre con las acciones realizadas."]),
         ],
@@ -183,7 +183,7 @@ DOCUMENTOS = [
             ("Medidas de protección", "Inmediato", "Dirección",
              ["Si el involucrado es funcionario(a), separarlo de funciones con contacto con estudiantes mientras dure la investigación.",
               "Si es otro estudiante, aplicar medidas de resguardo para ambos, considerando que ambos son sujetos de protección."]),
-            ("Acompañamiento y seguimiento", "Mientras dure el proceso", "Dupla psicosocial y profesor(a) jefe",
+            ("Acompañamiento y seguimiento", "Mientras dure el proceso", "Equipo psicosocial y profesor(a) jefe",
              ["Apoyo pedagógico y psicosocial.", "Coordinación con la red y colaboración con la investigación."]),
         ],
     },
@@ -197,12 +197,12 @@ DOCUMENTOS = [
         "secciones": [],
         "pasos": [
             ("Primera respuesta", "Inmediato", "Quien detecta la situación",
-             ["Mantener la calma, no dejar solo al estudiante y escuchar sin juzgar.", "Informar de inmediato al Encargado(a) de convivencia o dupla psicosocial."]),
-            ("Evaluación del riesgo", "El mismo día", "Dupla psicosocial o Encargado(a) de convivencia",
+             ["Mantener la calma, no dejar solo al estudiante y escuchar sin juzgar.", "Informar de inmediato al Encargado(a) de convivencia o equipo psicosocial."]),
+            ("Evaluación del riesgo", "El mismo día", "Equipo psicosocial o Encargado(a) de convivencia",
              ["Aplicar una pauta de evaluación de riesgo (p. ej. Columbia).", "Si hay riesgo inminente o intento: llamar al SAMU (131) o trasladar a urgencia, avisando a la familia."]),
             ("Aviso a la familia y derivación", "El mismo día", "Encargado(a) de convivencia",
              ["Citar al apoderado(a), informar y entregar ficha de derivación al centro de salud (CESFAM o salud mental).", "Dejar acta firmada."]),
-            ("Plan de acompañamiento", "Dentro de 5 días hábiles", "Dupla psicosocial, profesor(a) jefe y UTP",
+            ("Plan de acompañamiento", "Dentro de 5 días hábiles", "Equipo psicosocial, profesor(a) jefe y UTP",
              ["Acordar apoyos y, si corresponde, ajustes académicos.", "Coordinación con el tratante."]),
             ("Seguimiento y postvención", "Según el caso", "Equipo de convivencia",
              ["Seguimiento periódico con el estudiante y la familia.", "En caso de suicidio consumado, aplicar acciones de postvención con el curso y la comunidad."]),
@@ -223,7 +223,7 @@ DOCUMENTOS = [
             ("Denuncia", "Dentro de 24 horas", "Dirección", ["Ante porte o tráfico, denunciar a Carabineros, PDI o Fiscalía (no se realizan registros a las pertenencias)."]),
             ("Medidas formativas y derivación", "Dentro de 5 días hábiles", "Encargado(a) de convivencia",
              ["Aplicar medidas del Reglamento Interno.", "Derivar a SENDA Previene, CESFAM u otra red."]),
-            ("Seguimiento", "30 días o más", "Dupla psicosocial", ["Monitorear la adherencia a la intervención y el bienestar del estudiante."]),
+            ("Seguimiento", "30 días o más", "Equipo psicosocial", ["Monitorear la adherencia a la intervención y el bienestar del estudiante."]),
         ],
     },
     {
@@ -341,7 +341,7 @@ DOCUMENTOS = [
         "secciones": [],
         "pasos": [
             ("Alerta temprana", "3 a 5 días de inasistencia", "Profesor(a) jefe", ["Contactar al apoderado(a) e identificar causas."]),
-            ("Alerta intermedia", "6 a 10 días hábiles", "Dupla psicosocial", ["Contacto telefónico formal, registro en acta y derivación a convivencia."]),
+            ("Alerta intermedia", "6 a 10 días hábiles", "Equipo psicosocial", ["Contacto telefónico formal, registro en acta y derivación a convivencia."]),
             ("Alerta avanzada", "11 a 19 días hábiles", "Encargado(a) de convivencia",
              ["Entrevista con el apoderado(a), apoyo pedagógico y psicosocial, plan de acompañamiento.", "Evaluar activación del protocolo de vulneración de derechos."]),
             ("Procedimiento de baja", "Desde 40 días hábiles de inasistencia continua injustificada", "Dirección",
@@ -545,7 +545,7 @@ def _pgce(doc, est):
     doc.add_heading("VI y VII. Equipo de convivencia educativa", level=1)
     equipo = [[u.usuario.get_full_name() or u.usuario.username, u.get_rol_display(), ""]
               for u in Perfil.objects.filter(establecimiento=est, rol__in=["CONVIVENCIA", "INSPECTOR"]).select_related("usuario")]
-    _tabla(doc, equipo + [["", "Coordinador(a) de convivencia", ""], ["", "Dupla psicosocial", ""], ["", "Orientador(a)", ""]],
+    _tabla(doc, equipo + [["", "Coordinador(a) de convivencia", ""], ["", "Equipo psicosocial", ""], ["", "Orientador(a)", ""]],
            encabezado=["Nombre", "Cargo", "Horas para el cargo"])
     _tabla(doc, [[r, ""] for r in ("Representante de estudiantes", "Representante de apoderados", "Representante de docentes",
                                    "Representante de asistentes de la educación", "Representante del sostenedor", "Director(a)")],

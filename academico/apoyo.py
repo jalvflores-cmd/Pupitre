@@ -1,4 +1,4 @@
-"""Herramientas de los equipos de apoyo: seguimiento de estudiantes en riesgo (Orientación, dupla psicosocial,
+"""Herramientas de los equipos de apoyo: seguimiento de estudiantes en riesgo (Orientación, equipo psicosocial,
 Convivencia) y Programa de Integración Escolar (coordinación PIE)."""
 import datetime
 from collections import OrderedDict

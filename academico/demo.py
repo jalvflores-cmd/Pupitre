@@ -18,7 +18,7 @@ def _equipo_liceo(sx, especialidad=(), profesor_jefe="Profesor(a) jefe"):
     return [(f"director.{sx}", "Director(a)"), (f"utp.{sx}", "Jefe(a) de UTP"), (f"profe.{sx}", profesor_jefe),
             (f"profe.edfisica.{sx}", "Profesor(a) de asignatura"), *especialidad,
             (f"inspector.{sx}", "Inspector(a) general"), (f"convivencia.{sx}", "Encargado(a) de convivencia"),
-            (f"orientador.{sx}", "Orientador(a)"), (f"dupla.{sx}", "Dupla psicosocial"),
+            (f"orientador.{sx}", "Orientador(a)"), (f"dupla.{sx}", "Equipo psicosocial"),
             (f"coord.pie.{sx}", "Coordinador(a) PIE"), (f"encargado.sep.{sx}", "Encargado(a) SEP"),
             (f"coord.ciclo.{sx}", "Coordinador(a) de ciclo"), (f"secretaria.{sx}", "Secretaría"),
             (f"admin.{sx}", "Administrador(a) del establecimiento")]
@@ -35,7 +35,7 @@ DEMOS = {
             ("director", "Director(a)"), ("utp", "Jefe(a) de UTP"), ("profe.lenguaje", "Profesor(a) jefe"),
             ("profe.historia", "Profesor(a) de asignatura"), ("profe.parvularia", "Educador(a) de párvulos"),
             ("inspector", "Inspector(a) general"), ("convivencia", "Encargado(a) de convivencia"),
-            ("orientador", "Orientador(a)"), ("dupla", "Dupla psicosocial"), ("coord.pie", "Coordinador(a) PIE"),
+            ("orientador", "Orientador(a)"), ("dupla", "Equipo psicosocial"), ("coord.pie", "Coordinador(a) PIE"),
             ("encargado.sep", "Encargado(a) SEP"), ("coord.ciclo", "Coordinador(a) de ciclo"),
             ("secretaria", "Secretaría"), ("admin.escuela", "Administrador(a) del establecimiento"),
             ("sostenedor", "Sostenedor(a)")],
