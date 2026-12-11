@@ -23,7 +23,9 @@
   </section>
   <section class="formulario">
     <div class="caja">
-      <h3 class="mb-1">Bienvenido(a)</h3>
+      {% if modo_demo %}<div class="alert alert-info py-2 small"><i class="bi bi-info-circle"></i> Esta pantalla es solo para la administración de la plataforma.
+        <a class="d-block mt-2 btn btn-primary btn-sm" href="{% url 'demo_vitrina' %}"><i class="bi bi-house-door"></i> Ir a la demostración</a></div>{% endif %}
+      <h3 class="mb-1">{% if modo_demo %}Ingreso restringido{% else %}Bienvenido(a){% endif %}</h3>
       <p class="text-muted mb-4">Ingrese con su usuario y contraseña.</p>
       {% if bloqueo_minutos %}<div class="alert alert-warning py-2"><i class="bi bi-lock"></i> Demasiados intentos fallidos. Por seguridad, espere {{ bloqueo_minutos }} minuto{{ bloqueo_minutos|pluralize }} antes de volver a intentar.</div>
       {% elif form.errors %}<div class="alert alert-danger py-2">Usuario o contraseña incorrectos.</div>{% endif %}

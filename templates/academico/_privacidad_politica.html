@@ -27,5 +27,5 @@
   <p><a class="btn btn-primary" href="{% url 'privacidad_solicitud' %}?e={{ est.pk }}"><i class="bi bi-envelope-paper"></i> Ejercer mis derechos</a>
     {% if est.privacidad_contacto %}<span class="ms-2">o escríbanos a <b>{{ est.privacidad_contacto }}</b></span>{% endif %}</p>
   <p class="small text-muted">Si no recibe respuesta o no está conforme, puede reclamar ante la Agencia de Protección de Datos Personales.</p>
-  {% if not user.is_authenticated %}<p class="mt-4"><a href="{% url 'login' %}"><i class="bi bi-arrow-left"></i> Volver al ingreso</a></p>{% endif %}
+  {% if not user.is_authenticated %}<p class="mt-4">{% if modo_demo %}<a href="{% url 'demo_vitrina' %}"><i class="bi bi-arrow-left"></i> Volver a la demostración</a>{% else %}<a href="{% url 'login' %}"><i class="bi bi-arrow-left"></i> Volver al ingreso</a>{% endif %}</p>{% endif %}
 </div>

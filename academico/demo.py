@@ -197,3 +197,47 @@ def contexto(request):
     if herramienta:
         titulo = f"{HERRAMIENTAS[herramienta]['nombre']} ({titulo})"
     return {"demo_slug": slug, "demo_titulo": titulo, "demo_herramienta": herramienta or ""}
+
+
+# ------------------------------------------------------------------ entrada a la demostración
+# El enlace que se comparte siempre abre el inicio de la demostración (la vitrina /demo/), aunque la persona ya
+# la haya recorrido antes, y nadie llega por accidente a la pantalla de ingreso (que es la del superadministrador).
+
+def _viene_de_fuera(request):
+    """La persona abrió el enlace (WhatsApp, correo, barra de direcciones, marcador), no navegó dentro del sitio."""
+    sitio = request.headers.get("Sec-Fetch-Site")
+    if sitio:
+        return sitio in ("none", "cross-site")
+    referer = request.headers.get("Referer", "")
+    if not referer:  # navegador antiguo sin datos: no se cierra la sesión por si acaso
+        return False
+    from urllib.parse import urlsplit
+    return urlsplit(referer).netloc != request.get_host()
+
+
+class EntradaDemoMiddleware:
+    """Solo con MODO_DEMO (nunca en el sitio de producción, donde MODO_DEMO queda siempre apagado)."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if not settings.MODO_DEMO:
+            return self.get_response(request)
+        from django.urls import reverse
+
+        ruta, vitrina = request.path, reverse("demo_vitrina")
+        if request.method == "GET" and (ruta == "/" or ruta.startswith(vitrina)) and not ruta.endswith("/entrar/"):
+            if request.session.get("demo") and _viene_de_fuera(request):
+                # Volvió a abrir el enlace: empieza de nuevo en el inicio, no donde quedó la vez anterior.
+                logout(request)
+                return redirect(vitrina if ruta == "/" else request.get_full_path())
+            if ruta == "/" and not request.user.is_authenticated:
+                return redirect(vitrina)
+        respuesta = self.get_response(request)
+        # Sesión vencida, «Cerrar sesión» o página que pide ingresar: a la demostración, no al ingreso.
+        ingreso = reverse("login")
+        if (respuesta.status_code in (301, 302) and not request.user.is_authenticated and ruta != ingreso
+                and respuesta.get("Location", "").split("?")[0] in (ingreso, request.build_absolute_uri(ingreso))):
+            return redirect(vitrina)
+        return respuesta
