@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block titulo %}Seguimiento del libro de clases{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-graph-up text-primary"></i> Seguimiento del libro de clases</h3>
+    <div class="sub">Planificaciones, firmas, evaluaciones y cobertura de OA{% if curso_sel %} de {{ curso_sel.nombre_corto }}, por asignatura{% else %} por curso{% endif %} y por docente · al {{ hoy|date:"d-m-Y" }}</div></div>
+  {% if curso_sel %}<a class="btn btn-sm btn-outline-primary" href="{% url 'hojear_libro_curso' curso_sel.pk %}"><i class="bi bi-book"></i> Hojear el leccionario de {{ curso_sel.nombre_corto }}</a>
+  {% else %}<a class="btn btn-sm btn-outline-primary" href="{% url 'hojear_libro' %}"><i class="bi bi-book"></i> Leccionario como libro</a>{% endif %}
+</div>
+
+<form class="d-flex flex-wrap gap-2 align-items-end mb-3" method="get">
+  <div><label class="form-label small mb-0" for="f-curso">Curso</label>
+    <select id="f-curso" name="curso" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">Todos los cursos</option>
+      {% for c in cursos %}<option value="{{ c.pk }}"{% if curso_sel and c.pk == curso_sel.pk %} selected{% endif %}>{{ c.nombre_corto }}</option>{% endfor %}
+    </select></div>
+  <div><label class="form-label small mb-0" for="f-sem">Período</label>
+    <select id="f-sem" name="semestre" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">Año completo</option>
+      <option value="1"{% if semestre == 1 %} selected{% endif %}>1er semestre</option>
+      <option value="2"{% if semestre == 2 %} selected{% endif %}>2° semestre</option>
+    </select></div>
+  <noscript><button class="btn btn-sm btn-primary">Ver</button></noscript>
+</form>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+    <div class="small text-muted">Clases firmadas</div>
+    <div class="fs-3 fw-semibold">{{ total.pct_firmadas|default_if_none:"—" }}{% if total.pct_firmadas is not None %} %{% endif %}</div>
+    <div class="small text-muted">{{ total.firmadas }} de {{ total.pasadas }} clases ya dictadas</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+    <div class="small text-muted">Pendientes de firma o asistencia</div>
+    <div class="fs-3 fw-semibold{% if total.sin_firma or total.falta %} text-danger{% endif %}">{{ total.sin_firma|add:total.falta }}</div>
+    <div class="small text-muted">{{ total.sin_firma }} sin firma · {{ total.falta }} sin asistencia</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+    <div class="small text-muted">Planificación</div>
+    <div class="fs-3 fw-semibold">{{ total.pct_anticipadas|default_if_none:"—" }}{% if total.pct_anticipadas is not None %} %{% endif %}</div>
+    <div class="small text-muted">de las clases se planificó antes del día · {{ total.futuras }} ya planificadas a futuro</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+    <div class="small text-muted">Cobertura de OA</div>
+    <div class="fs-3 fw-semibold">{{ total.pct_oa|default_if_none:"—" }}{% if total.pct_oa is not None %} %{% endif %}</div>
+    <div class="small text-muted">{{ total.oa_cubiertos }} de {{ total.oa_total }} OA tratados · {{ total.evaluaciones }} evaluaciones</div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-6"><div class="card p-3 h-100">
+    <h6>Estado de las clases dictadas por {{ grupo_txt }}</h6>
+    {{ graf.estado }}
+    <div class="small text-muted mt-1">Pase el mouse sobre cada tramo para ver el número. Las clases futuras ya planificadas están en la tabla.</div>
+  </div></div>
+  <div class="col-xl-6"><div class="card p-3 h-100">
+    <h6>% de clases firmadas por docente</h6>
+    {{ graf.firmadas_docente }}
+    <div class="small text-muted mt-1">▲ en rojo: bajo la meta de 90 % de clases dictadas con firma.</div>
+  </div></div>
+  <div class="col-xl-6"><div class="card p-3 h-100">
+    <h6>Cobertura de OA por {{ grupo_txt }}</h6>
+    {{ graf.oa }}
+    <div class="small text-muted mt-1">OA del nivel de cada asignatura marcados en al menos una clase del leccionario{% if semestre %} del semestre{% endif %}.</div>
+  </div></div>
+  <div class="col-xl-6"><div class="card p-3 h-100">
+    <h6>Evaluaciones por {{ grupo_txt }}</h6>
+    {{ graf.evaluaciones }}
+    <div class="small text-muted mt-1">«Aplicadas sin notas»: con fecha pasada (o sin fecha) y sin calificaciones en el libro de notas.</div>
+  </div></div>
+  <div class="col-12"><div class="card p-3">
+    <h6>Planificación de la próxima semana por docente</h6>
+    {% if hay_horario %}{{ graf.semana_docente }}
+    <div class="small text-muted mt-1">Días con clase en el horario de los próximos 7 días que ya tienen su clase planificada en el leccionario. ▲ en rojo: menos de la mitad.</div>
+    {% else %}<p class="text-muted small mb-0">Este indicador usa los horarios de los cursos. Cuando estén armados en «Horarios», aquí se verá qué parte de la próxima semana ya está planificada.</p>{% endif %}
+  </div></div>
+
+  <div class="col-12"><div class="card p-3">
+    <h6>Tabla por {{ grupo_txt }}</h6>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>{{ grupo_txt|capfirst }}</th><th class="text-center">Dictadas</th><th class="text-center">Firmadas</th><th class="text-center">Sin firma</th><th class="text-center">Sin asistencia</th><th class="text-center">Planificadas a futuro</th><th class="text-center">Planificadas antes del día</th><th class="text-center">Evaluaciones (con notas)</th><th class="text-center">OA tratados</th><th></th></tr></thead>
+      <tbody>{% for g in por_grupo %}<tr>
+        <td class="text-nowrap">{{ g.etiqueta }}{% if curso_sel %}<div class="small text-muted">{{ g.ac.profesor.get_full_name|default:"Sin docente" }}</div>{% endif %}</td>
+        <td class="text-center">{{ g.pasadas }}</td>
+        <td class="text-center">{{ g.firmadas }}{% if g.pct_firmadas is not None %} <span class="small text-muted">({{ g.pct_firmadas }} %)</span>{% endif %}</td>
+        <td class="text-center{% if g.sin_firma %} text-warning-emphasis fw-semibold{% endif %}">{{ g.sin_firma }}</td>
+        <td class="text-center{% if g.falta %} text-danger fw-semibold{% endif %}">{{ g.falta }}</td>
+        <td class="text-center">{{ g.futuras }}</td>
+        <td class="text-center">{{ g.pct_anticipadas|default_if_none:"—" }}{% if g.pct_anticipadas is not None %} %{% endif %}</td>
+        <td class="text-center">{{ g.evaluaciones }} ({{ g.ev_notas }})</td>
+        <td class="text-center">{% if g.oa_total %}{{ g.oa_cubiertos }}/{{ g.oa_total }}{% else %}—{% endif %}</td>
+        <td class="text-end text-nowrap">{% if curso_sel %}<a class="btn btn-sm btn-outline-primary" href="{% url 'leccionario' g.ac.pk %}">Leccionario</a>
+          {% else %}<a class="btn btn-sm btn-outline-secondary" href="?curso={{ g.ac.curso_id }}{% if semestre %}&semestre={{ semestre }}{% endif %}">Por asignatura</a>
+          <a class="btn btn-sm btn-outline-primary" href="{% url 'hojear_libro_curso' g.ac.curso_id %}" title="Hojear el leccionario"><i class="bi bi-book"></i></a>{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="10" class="text-muted">No hay asignaturas en los cursos del año.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div></div>
+
+  <div class="col-12"><div class="card p-3">
+    <h6>Tabla por docente</h6>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Docente</th><th class="text-center">Asignaturas</th><th class="text-center">Dictadas</th><th class="text-center">% firmadas</th><th class="text-center">Sin firma</th><th class="text-center">Sin asistencia</th><th class="text-center">Próxima semana</th><th class="text-center">Evaluaciones (con notas)</th><th class="text-center">OA tratados</th></tr></thead>
+      <tbody>{% for g in por_docente %}<tr>
+        <td class="text-nowrap">{{ g.etiqueta }}</td><td class="text-center">{{ g.n_asig }}</td><td class="text-center">{{ g.pasadas }}</td>
+        <td class="text-center{% if g.pct_firmadas is not None and g.pct_firmadas < 90 %} text-danger fw-semibold{% endif %}">{{ g.pct_firmadas|default_if_none:"—" }}{% if g.pct_firmadas is not None %} %{% endif %}</td>
+        <td class="text-center">{{ g.sin_firma }}</td><td class="text-center">{{ g.falta }}</td>
+        <td class="text-center">{% if g.semana_horario %}{{ g.semana }}/{{ g.semana_horario }} días{% else %}{{ g.semana }}{% endif %}</td>
+        <td class="text-center">{{ g.evaluaciones }} ({{ g.ev_notas }})</td>
+        <td class="text-center">{% if g.oa_total %}{{ g.oa_cubiertos }}/{{ g.oa_total }}{% else %}—{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="9" class="text-muted">Sin docentes asignados.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div></div>
+</div>
+{% endblock %}

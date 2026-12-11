@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block titulo %}Leccionario {{ curso.nombre_corto }}{% endblock %}
+{% block contenido %}
+<div class="p-encabezado no-imprimir">
+  <div><div class="miga"><a href="{% url 'hojear_libro' %}">Leccionario como libro</a> / {{ curso.nombre_corto }}</div>
+    <h3><i class="bi bi-book text-primary"></i> Libro de clases · {{ curso }}</h3>
+    <div class="sub">{% if ac_sel %}Leccionario de {{ ac_sel.asignatura }} · {{ ac_sel.profesor.get_full_name|default:"sin docente" }}{% else %}Una página por día · <span class="text-capitalize">{{ mes_txt }}</span>{% endif %}</div></div>
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <label class="visually-hidden" for="h-asig">Asignatura</label>
+      <select id="h-asig" name="asignatura" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">Todas las asignaturas (por día)</option>
+        {% for a in acs %}<option value="{{ a.pk }}"{% if ac_sel and a.pk == ac_sel.pk %} selected{% endif %}>{{ a.asignatura }}</option>{% endfor %}
+      </select>
+    </form>
+    {% if not ac_sel %}
+    {% if previo %}<a class="btn btn-outline-secondary btn-sm" href="?mes={{ previo }}" aria-label="Mes anterior"><i class="bi bi-chevron-double-left"></i></a>{% endif %}
+    <span class="fw-semibold text-capitalize">{{ mes_txt }}</span>
+    {% if proximo %}<a class="btn btn-outline-secondary btn-sm" href="?mes={{ proximo }}" aria-label="Mes siguiente"><i class="bi bi-chevron-double-right"></i></a>{% endif %}
+    {% endif %}
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'revision_libro' %}?curso={{ curso.pk }}"><i class="bi bi-graph-up"></i> Gráficos</a>
+  </div>
+</div>
+
+<style>
+  .mesa { background:radial-gradient(ellipse at center,#efe6d6 0,#d9ccb4 100%); border-radius:14px; padding:1.6rem 1rem 1.2rem; }
+  .libro { position:relative; display:grid; grid-template-columns:1fr 1fr; max-width:1180px; margin:0 auto; perspective:2400px; }
+  .libro::before { /* tapas */
+    content:""; position:absolute; inset:-10px -12px -12px -12px; background:#5a1f1f; border-radius:8px;
+    box-shadow:0 14px 30px rgba(0,0,0,.35), inset 0 0 0 3px #4a1818; z-index:0; }
+  .hoja { position:relative; z-index:1; background:#fdfbf5; min-height:640px; padding:1.4rem 1.5rem 2.6rem;
+          box-shadow:inset 0 0 40px rgba(120,100,60,.10); transform-origin:left center; backface-visibility:hidden; display:none; }
+  .hoja.ver { display:block; }
+  .hoja.izq { border-radius:6px 0 0 6px; transform-origin:right center;
+              background:linear-gradient(270deg,rgba(0,0,0,.13) 0,rgba(0,0,0,0) 34px),#fdfbf5; }
+  .hoja.der { border-radius:0 6px 6px 0; background:linear-gradient(90deg,rgba(0,0,0,.13) 0,rgba(0,0,0,0) 34px),#fdfbf5; }
+  .hoja.vacia { display:block; }
+  .hoja.vacia[hidden] { display:none; }
+  .hoja.vacia .vacio { color:#b9ad95; text-align:center; margin-top:40%; font-style:italic; }
+  .hoja.sale-der { animation:sale-der .32s ease-in forwards; }
+  .hoja.entra-izq { animation:entra-izq .32s ease-out; }
+  .hoja.sale-izq { animation:sale-izq .32s ease-in forwards; }
+  .hoja.entra-der { animation:entra-der .32s ease-out; }
+  @keyframes sale-der { to { transform:rotateY(-90deg); filter:brightness(.8); } }
+  @keyframes entra-izq { from { transform:rotateY(90deg); filter:brightness(.8); } to { transform:rotateY(0); } }
+  @keyframes sale-izq { to { transform:rotateY(90deg); filter:brightness(.8); } }
+  @keyframes entra-der { from { transform:rotateY(-90deg); filter:brightness(.8); } to { transform:rotateY(0); } }
+  .hoja-cab { border-bottom:2px solid #2b4a6f; margin-bottom:.6rem; padding-bottom:.35rem; display:flex; justify-content:space-between; gap:1rem; }
+  .hoja-cab .t { font-family:Georgia,"Times New Roman",serif; font-size:1.25rem; color:#1d2f45; }
+  .hoja-cab .s { font-size:.75rem; color:#6b6252; text-transform:uppercase; letter-spacing:.04em; }
+  .hoja-cab .hoy { background:#257de0; color:#fff; border-radius:10px; padding:0 .45rem; font-size:.7rem; vertical-align:middle; }
+  .renglones { width:100%; border-collapse:collapse; font-size:.82rem; }
+  .renglones th { font-size:.68rem; text-transform:uppercase; color:#6b6252; border-bottom:1px solid #b9ad95; padding:.2rem .3rem; font-weight:600; }
+  .renglones td { border-bottom:1px solid #d8cfbd; padding:.45rem .3rem; vertical-align:top; }
+  .renglones td.margen { border-right:2px solid #e4a3a3; color:#6b6252; white-space:nowrap; }
+  .renglones .asig { font-weight:600; color:#1d2f45; }
+  .renglones .doc { font-size:.72rem; color:#6b6252; }
+  .renglones .obj { color:#2b2b2b; }
+  .renglones .act { font-size:.74rem; color:#555; white-space:pre-line; max-height:4.6em; overflow:hidden; }
+  .renglones a.fila { color:inherit; text-decoration:none; }
+  .renglones a.fila:hover .obj { text-decoration:underline; }
+  .firma { font-family:"Segoe Script","Brush Script MT","Lucida Handwriting",cursive; font-size:1.05rem; color:#1a3c8c; line-height:1.1; }
+  .firma-meta { font-size:.66rem; color:#6b6252; }
+  .sello { display:inline-block; border:1.5px solid; border-radius:4px; padding:0 .35rem; font-size:.66rem; font-weight:700;
+           text-transform:uppercase; letter-spacing:.03em; transform:rotate(-4deg); }
+  .sello.sin-firma { color:#9a6a00; border-color:#d99a00; }
+  .sello.falta { color:#b42323; border-color:#dc3c3d; }
+  .sello.planificada { color:#1f5fae; border-color:#257de0; }
+  .ev { display:inline-block; background:#fff2cc; border:1px solid #e9c46a; border-radius:3px; font-size:.68rem; padding:0 .3rem; margin-top:.15rem; }
+  .visado { font-size:.7rem; color:#5b3b78; margin-top:.2rem; }
+  .hoja-pie { position:absolute; left:1.5rem; right:1.5rem; bottom:.8rem; display:flex; justify-content:space-between; font-size:.68rem; color:#8a7f6a; }
+  .controles { display:flex; justify-content:center; align-items:center; gap:1rem; margin-top:1.4rem; }
+  @media (max-width: 900px) {
+    .libro { grid-template-columns:1fr; }
+    .hoja.izq { display:none !important; }
+    .hoja.der { border-radius:6px; }
+  }
+  @media print {
+    .no-imprimir, .controles, nav, .sidebar, header { display:none !important; }
+    .mesa { background:none; padding:0; }
+    .libro { display:block; }
+    .libro::before { display:none; }
+    .hoja { display:block !important; box-shadow:none; background:#fff !important; page-break-after:always; min-height:auto; animation:none !important; }
+    .hoja-pie { position:static; margin-top:1rem; }
+  }
+</style>
+
+{% if not paginas %}
+<div class="alert alert-info">{% if ac_sel %}Aún no hay clases de {{ ac_sel.asignatura }} en el leccionario.{% else %}No hay clases registradas en <span class="text-capitalize">{{ mes_txt }}</span>.{% if previo %} Pruebe con el mes anterior.{% endif %}{% endif %}</div>
+{% else %}
+<div class="mesa">
+  <div class="libro" id="libro" data-inicio="{{ inicio }}" data-objetivo="{{ objetivo }}" aria-live="polite">
+    {% for p in paginas %}
+    <section class="hoja" data-n="{{ forloop.counter0 }}" aria-label="Página {{ p.numero }}">
+      <div class="hoja-cab">
+        <div><div class="s">{{ establecimiento_nombre }} · {{ curso.nombre_corto }} · Leccionario</div>
+          <div class="t">{{ p.titulo }}{% if p.hoy %} <span class="hoy">hoy</span>{% endif %}</div></div>
+        <div class="text-end"><div class="s">{{ p.sub }}</div><div class="s">{{ p.firmadas }} de {{ p.filas|length }} firmadas</div></div>
+      </div>
+      <table class="renglones">
+        <thead><tr>{% if p.tipo == "dia" %}<th>Hora</th><th>Asignatura y objetivo</th>{% else %}<th>Fecha</th><th>Unidad, objetivo y actividades</th>{% endif %}<th class="text-center">Hrs</th><th class="text-center">Aus.</th><th style="width:26%">Firma del docente</th></tr></thead>
+        <tbody>
+        {% for f in p.filas %}{% with c=f.c %}
+        <tr>
+          <td class="margen">{% if p.tipo == "dia" %}{{ c.hora_inicio|time:"H:i"|default:"—" }}{% else %}{{ c.fecha|date:"D d/m" }}{% endif %}</td>
+          <td><a class="fila" href="{% url 'clase_detalle' c.pk %}">
+            {% if p.tipo == "dia" %}<div class="asig">{{ c.asignatura_curso.asignatura }}</div><div class="doc">{{ c.asignatura_curso.profesor.get_full_name|default:"Sin docente" }}{% if c.unidad %} · {{ c.unidad }}{% endif %}</div>
+            {% elif c.unidad %}<div class="doc">{{ c.unidad }}</div>{% endif %}
+            <div class="obj">{{ c.objetivo|truncatechars:180 }}</div>
+            {% if c.actividades %}<div class="act">{{ c.actividades|truncatechars:260 }}</div>{% endif %}
+            {% if c.evaluacion %}<span class="ev"><i class="bi bi-pencil-square"></i> {{ c.evaluacion.nombre }}</span>{% endif %}
+            {% if c.visado_utp %}<div class="visado"><i class="bi bi-chat-square-text"></i> UTP: {{ c.visado_utp|truncatechars:120 }}</div>{% endif %}
+          </a></td>
+          <td class="text-center">{{ c.bloques }}</td>
+          <td class="text-center">{% if c.asistencia_registrada %}{{ c.ausentes }}{% else %}—{% endif %}</td>
+          <td>{% if c.firmada %}<div class="firma">{{ c.firmada_por.get_full_name|default:c.firmada_por.username }}</div>
+              <div class="firma-meta">Firmó el {{ c.firmada_en|date:"d-m-Y H:i" }}</div>
+            {% else %}<span class="sello {{ f.css }}">{{ f.estado }}</span>{% endif %}</td>
+        </tr>
+        {% endwith %}{% endfor %}
+        </tbody>
+      </table>
+      <div class="hoja-pie"><span>{{ pie }}</span><span>Página {{ p.numero }}</span></div>
+    </section>
+    {% endfor %}
+    <section class="hoja vacia" id="hoja-vacia" hidden><div class="vacio">Fin del {% if ac_sel %}leccionario{% else %}mes{% endif %}</div></section>
+  </div>
+  <div class="controles no-imprimir">
+    <button type="button" class="btn btn-light btn-sm" id="ant" aria-label="Página anterior"><i class="bi bi-chevron-left"></i> Anterior</button>
+    <span class="small fw-semibold" id="indicador"></span>
+    <button type="button" class="btn btn-light btn-sm" id="sig" aria-label="Página siguiente">Siguiente <i class="bi bi-chevron-right"></i></button>
+  </div>
+  <div class="text-center small text-muted mt-2 no-imprimir">Use las flechas ← → del teclado, o deslice en el celular. Toque una clase para abrir su registro y dejar una observación de UTP.</div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var libro = document.getElementById("libro");
+  if (!libro) return;
+  var hojas = Array.prototype.slice.call(libro.querySelectorAll(".hoja[data-n]"));
+  var vacia = document.getElementById("hoja-vacia");
+  var total = hojas.length, ocupado = false;
+  var angosto = function () { return window.matchMedia("(max-width: 900px)").matches; };
+  var paso = function () { return angosto() ? 1 : 2; };
+  var actual = parseInt(libro.dataset.inicio || "0", 10);
+  if (angosto()) actual = parseInt(libro.dataset.objetivo || "0", 10);  // en celular, una página: la de hoy
+  function mostrar() {
+    hojas.forEach(function (h) { h.classList.remove("ver", "izq", "der"); });
+    var izq = hojas[actual], der = hojas[actual + 1];
+    if (paso() === 1) { izq.classList.add("ver", "der"); vacia.hidden = true; }
+    else {
+      izq.classList.add("ver", "izq");
+      if (der) { der.classList.add("ver", "der"); vacia.hidden = true; }
+      else { vacia.hidden = false; vacia.className = "hoja vacia der"; libro.appendChild(vacia); }
+    }
+    var hasta = Math.min(total, actual + paso());
+    document.getElementById("indicador").textContent = (paso() === 2 && hasta > actual + 1 ? "Páginas " + (actual + 1) + "–" + hasta : "Página " + (actual + 1)) + " de " + total;
+    document.getElementById("ant").disabled = actual === 0;
+    document.getElementById("sig").disabled = actual + paso() >= total;
+  }
+  function ir(dir) {
+    var nuevo = actual + dir * paso();
+    if (ocupado || nuevo < 0 || nuevo >= total) return;
+    var sale = libro.querySelector(dir > 0 ? ".hoja.ver.der" : ".hoja.ver.izq") || libro.querySelector(".hoja.ver");
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || !sale) { actual = nuevo; mostrar(); return; }
+    ocupado = true;
+    sale.classList.add(dir > 0 ? "sale-der" : "sale-izq");
+    setTimeout(function () {
+      sale.classList.remove("sale-der", "sale-izq");
+      actual = nuevo; mostrar();
+      var entra = libro.querySelector(dir > 0 ? ".hoja.ver.izq" : ".hoja.ver.der") || libro.querySelector(".hoja.ver");
+      if (entra) {
+        entra.classList.add(dir > 0 ? "entra-izq" : "entra-der");
+        setTimeout(function () { entra.classList.remove("entra-izq", "entra-der"); ocupado = false; }, 330);
+      } else { ocupado = false; }
+    }, 320);
+  }
+  document.getElementById("ant").addEventListener("click", function () { ir(-1); });
+  document.getElementById("sig").addEventListener("click", function () { ir(1); });
+  document.addEventListener("keydown", function (e) {
+    if (e.target.closest("input,select,textarea")) return;
+    if (e.key === "ArrowRight") ir(1);
+    if (e.key === "ArrowLeft") ir(-1);
+  });
+  var x0 = null;
+  libro.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, {passive: true});
+  libro.addEventListener("touchend", function (e) {
+    if (x0 === null) return;
+    var dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 50) ir(dx < 0 ? 1 : -1);
+  });
+  window.addEventListener("resize", function () { if (paso() === 2 && actual + 1 >= total) actual = Math.max(0, total - 2); mostrar(); });
+  mostrar();
+})();
+</script>
+{% endblock %}

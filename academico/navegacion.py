@@ -32,6 +32,12 @@ SECCIONES = {
         ("alertas", "Alertas de notas y asistencia", "alertas", "bi-bell",
          lambda c: c.get("ve_alertas") and (_h(c, "notas") or _h(c, "libro")), _en("/alertas/")),
     ]),
+    "seguimiento_libro": ("Seguimiento del libro", "bi-journal-richtext", [
+        ("revision_libro", "Gráficos de cobertura", "revision_libro", "bi-graph-up", lambda c: _t(c, "revision_libro"),
+         lambda p: p == "/libro/revision/"),
+        ("hojear_libro", "Leccionario como libro", "hojear_libro", "bi-book", lambda c: _t(c, "revision_libro"),
+         _en("/libro/revision/hojear/")),
+    ]),
     "ensayos": ("Ensayos y resultados", "bi-bar-chart-line", [
         ("ensayos", "Ensayos", "ensayos", "bi-ui-checks", lambda c: _t(c, "ensayos"), _en("/ensayos/")),
         ("resultados", "Resultados", "resultados", "bi-bar-chart-line", lambda c: _t(c, "resultados_ver"),
@@ -74,6 +80,8 @@ SECCIONES = {
 
 
 def _activa_cursos(p):
+    if "/libro/revision/" in p:
+        return False
     return ("/cursos/" in p or "/libro/" in p or "/clases/" in p or "/evaluacion-unidad/" in p
             or ("/notas/" in p and "/asistente/" not in p) or "/evaluaciones/" in p)
 
@@ -100,6 +108,7 @@ MENU = [
     ("Aula", [
         ("cursos", _titulo_cursos, "cursos", "bi-grid-1x2", lambda c: _t(c, "notas_ver_todas") or c.get("docente"),
          _activa_cursos),
+        ("seccion", "seguimiento_libro"),
         ("atrasadas", "Evaluaciones atrasadas", "evaluaciones_pendientes", "bi-hourglass-split",
          lambda c: c.get("mod_notas") and (_t(c, "evaluaciones_pendientes") or c.get("docente")),
          _en("/evaluaciones-atrasadas/")),
