@@ -95,8 +95,12 @@ def cursos(request):
     from .libro import mis_clases
 
     mias = mis_clases(request.user, con_libro, con_notas) if anio == anio_actual() else {}
+    from .curso_pestanas import cabecera_curso
+
+    jefaturas = [(c, [p for p in cabecera_curso(request, c, "resumen")["pestanas"] if p[0] != "resumen"])
+                 for c in lista if c.profesor_jefe_id == request.user.pk]
     return render(request, "academico/cursos.html", {"por_nivel": dict(por_nivel), "anios": anios, "anio": anio,
-                                                     "combinados": combinados, **mias})
+                                                     "combinados": combinados, "jefaturas": jefaturas, **mias})
 
 
 @login_required

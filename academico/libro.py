@@ -141,15 +141,27 @@ def mis_clases(user, con_libro=True, con_notas=True):
     if con_notas:
         acs = acs.annotate(n_eval=Count("evaluaciones", distinct=True))
     propias = list(acs.order_by("curso__nivel__orden", "curso__letra", "asignatura__orden", "asignatura__nombre"))
-    pendientes, combinados = [], []
+    pendientes, combinados, n_pendientes, antigua = [], [], 0, None
     if con_libro:
-        pendientes = (Clase.objects.filter(asignatura_curso__in=propias, fecha__lte=timezone.localdate(),
-                                           firmada_en__isnull=True)
-                      .select_related("asignatura_curso__curso__nivel", "asignatura_curso__asignatura")
-                      .order_by("-fecha")[:10])
+        por_firmar = Clase.objects.filter(asignatura_curso__in=propias, fecha__lte=timezone.localdate(),
+                                          firmada_en__isnull=True)
+        n_pendientes = por_firmar.count()
+        antigua = por_firmar.order_by("fecha").values_list("fecha", flat=True).first()
+        pendientes = list(por_firmar.select_related("asignatura_curso__curso__nivel", "asignatura_curso__asignatura")
+                          .order_by("-fecha")[:30])
         from .multigrado import combinados_del_usuario
         combinados = combinados_del_usuario(user)
-    return {"propias": propias, "pendientes": pendientes, "combinados_libro": combinados}
+    # Agrupadas por asignatura (cada una con sus cursos como filas compactas), en el orden del plan de estudios
+    grupos = {}
+    for ac in sorted(propias, key=lambda a: (a.asignatura.orden, a.asignatura.nombre)):
+        grupos.setdefault(ac.asignatura, []).append(ac)
+    sin_firmar = ({f["asignatura_curso"]: f["n"] for f in por_firmar.order_by().values("asignatura_curso")
+                   .annotate(n=Count("id"))} if con_libro else {})
+    for ac in propias:
+        ac.por_firmar = sin_firmar.get(ac.pk, 0)
+    return {"propias": propias, "grupos_asignatura": list(grupos.items()), "pendientes": pendientes,
+            "n_pendientes": n_pendientes, "pendiente_antigua": antigua,
+            "combinados_libro": combinados}
 
 
 @login_required
