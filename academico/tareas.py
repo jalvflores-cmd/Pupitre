@@ -24,6 +24,7 @@ AREAS = OrderedDict([
         ("notas_ver_todas", "Ver notas, libros de clases y horarios de todos los cursos", [D, U, I, O, PIE, CI, S, AS], ("libro", "notas", "utp")),
         ("notas_editar_todas", "Ingresar y corregir notas de cualquier asignatura", [D, U], "notas"),
         ("evaluaciones_pendientes", "Evaluaciones atrasadas de todos los cursos: motivo (ausencia, licencia) y recuperación", [D, U], "notas"),
+        ("revision_libro", "Seguimiento del libro de clases: hojear el leccionario de cada curso como libro y gráficos de cobertura (planificaciones, firmas, evaluaciones y OA) por curso y docente", [D, U], "libro"),
         ("plan_estudios", "Plan de estudios: asignaturas, carga horaria y profesores de cada curso", [D, U], None),
         ("epja_activar", "Módulo EPJA (educación de personas jóvenes y adultas): verlo, activarlo o desactivarlo y crear sus cursos", [A], "libro"),
         ("curriculum_editar", "Currículum: agregar o importar OA propios", [U], "utp"),
@@ -88,7 +89,7 @@ RUTAS = {
     "/configuracion/": "configuracion", "/comentarios/": "comentarios", "/comentarios/enviar/": None,
     "/respaldos/": "respaldos", "/actividades-lectivas/": "actividades_lectivas",
     "/proteccion-datos/": "proteccion_datos", "/proteccion-datos/auditoria/": "auditoria",
-    "/documentos/": "documentos_oficiales",
+    "/documentos/": "documentos_oficiales", "/libro/revision/": "revision_libro",
 }
 RUTAS_DOCENTE = {"/cursos/": "notas_ver_todas", "/notas/": "notas_ver_todas", "/libro/": "notas_ver_todas",
                  "/clases/": "notas_ver_todas", "/evaluaciones/": "notas_ver_todas", "/horarios/": "notas_ver_todas",

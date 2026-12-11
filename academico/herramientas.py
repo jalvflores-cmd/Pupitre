@@ -19,7 +19,7 @@ HERRAMIENTAS = OrderedDict([
     ("libro", {
         "nombre": "Libro de clases digital", "icono": "bi-journal-bookmark",
         "descripcion": "Asistencia, leccionario, firma, planificación de clases y registro de actividades lectivas.",
-        "incluye": ["Asistencia diaria y mensual", "Leccionario y firma de clases", "Planificación de clases con OA",
+        "incluye": ["Asistencia diaria y mensual", "Leccionario y firma de clases", "Leccionario como libro y gráficos de cobertura para UTP", "Planificación de clases con OA",
                     "Registro de actividades lectivas (JEC / sin JEC)",
                     "Complementos: EPJA y escuelas rurales multigrado"],
         "modulos": ["libro"]}),
@@ -71,6 +71,7 @@ RUTAS = [(re.compile(patron), modulos) for patron, modulos in [
     (r"^/notas/\d+/(objetivo|evaluacion-unidad)/", ("utp",)),
     (r"^/(notas|evaluaciones|evaluaciones-atrasadas|informes)/", ("notas",)),
     (r"^/(importar|plantillas)/notas/", ("notas",)),
+    (r"^/libro/revision/", ("libro",)),  # seguimiento UTP: leccionario como libro y gráficos de cobertura
     (r"^/(libro|clases|actividades-lectivas|epja)/", ("libro",)),
     (r"^/(pie|paci)/", ("pie",)),
     (r"^/(curriculum|ensayos|horarios|resultados)/", ("utp",)),

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Leccionario como libro{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-book text-primary"></i> Leccionario como libro</h3>
+    <div class="sub">Elija un curso para hojear su libro de clases: una página por día, con las clases de todas las asignaturas, sus objetivos y la firma de cada docente.</div></div>
+  <a class="btn btn-sm btn-outline-primary" href="{% url 'revision_libro' %}"><i class="bi bi-graph-up"></i> Gráficos de cobertura</a>
+</div>
+<style>
+  .lomos { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:1rem; }
+  .lomo { display:flex; flex-direction:column; justify-content:space-between; min-height:150px; padding:1rem 1rem .8rem 1.4rem;
+          border-radius:4px 10px 10px 4px; color:#fff; text-decoration:none; position:relative;
+          background:linear-gradient(90deg,rgba(0,0,0,.25) 0,rgba(0,0,0,.05) 10px,transparent 14px),var(--tapa,#1f4e79);
+          box-shadow:0 2px 6px rgba(0,0,0,.18); transition:transform .15s ease, box-shadow .15s ease; }
+  .lomo:hover { transform:translateY(-3px); box-shadow:0 8px 18px rgba(0,0,0,.22); color:#fff; }
+  .lomo .etq { background:#fdfbf5; color:#2b2b2b; border-radius:4px; padding:.35rem .55rem; font-weight:600; font-size:1.05rem; }
+  .lomo .dato { font-size:.8rem; opacity:.92; }
+</style>
+<div class="lomos">
+  {% for c in cursos %}
+  <a class="lomo" href="{% url 'hojear_libro_curso' c.pk %}" style="--tapa:{% cycle '#1f4e79' '#7a2e2e' '#2e5e3a' '#5b3b78' '#7a5a1f' '#2c5d6b' %}">
+    <div class="etq">{{ c.nombre_corto }}</div>
+    <div>
+      <div class="dato">Libro de clases {{ c.anio }}</div>
+      <div class="dato">{{ c.n_clases }} clases · {{ c.n_firmadas }} firmadas</div>
+      {% if c.profesor_jefe %}<div class="dato text-truncate">Jefatura: {{ c.profesor_jefe.get_full_name }}</div>{% endif %}
+    </div>
+  </a>
+  {% empty %}<div class="alert alert-info">No hay cursos en el año actual.</div>{% endfor %}
+</div>
+{% endblock %}

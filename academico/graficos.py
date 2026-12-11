@@ -127,3 +127,53 @@ def lineas(anios, series, ancho=440, alto=220, dec=0):
         f'vertical-align:middle;border-radius:2px"></span> {escape(n)}</span>'
         for i, (n, d) in enumerate(series) if any(v is not None for v in d.values()))
     return mark_safe(f'<div class="small mb-1" style="color:{TEXTO_2}">{leyenda}</div>' + "".join(partes))
+
+
+# Colores de estado (reservados: siempre van con su nombre en la leyenda y en el tooltip, nunca solos).
+ESTADO_BIEN = "#0aac23"
+ESTADO_ALERTA = "#fbb315"
+ESTADO_CRITICO = "#dc3c3d"
+ESTADO_NEUTRO = "#257de0"
+
+
+def barras_apiladas(filas, series, ancho=640, alto_fila=28, sufijo=""):
+    """Barras horizontales apiladas. filas: [(etiqueta, [v1, v2, …])]; series: [(nombre, color)] en orden fijo.
+
+    Cada segmento lleva su tooltip; al final de la barra va el total. La leyenda nombra cada serie (la identidad
+    nunca depende solo del color) y las vistas muestran además la tabla de datos.
+    """
+    filas = [(e, [v or 0 for v in vs]) for e, vs in filas]
+    if not filas or not any(sum(vs) for _, vs in filas):
+        return mark_safe('<p class="text-muted small mb-0">Sin datos.</p>')
+    maximo = float(max(sum(vs) for _, vs in filas) or 1)
+    izq, der = 175, 60
+    util = ancho - izq - der
+    alto = alto_fila * len(filas) + 24
+    partes = [f'<svg viewBox="0 0 {ancho} {alto}" class="w-100" role="img" style="{FUENTE};max-height:{alto * 1.2:.0f}px">']
+    for t in (0, 0.25, 0.5, 0.75, 1):
+        x = izq + util * t
+        partes.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="4" y2="{alto - 18}" stroke="{GRILLA}" stroke-width="1"/>'
+                      f'<text x="{x:.1f}" y="{alto - 4}" font-size="10" fill="{TEXTO_2}" text-anchor="middle">'
+                      f'{_num(maximo * t, 0)}{sufijo}</text>')
+    for i, (etiqueta, valores) in enumerate(filas):
+        y = 6 + i * alto_fila
+        partes.append(f'<text x="{izq - 8}" y="{y + alto_fila / 2 + 1:.1f}" font-size="12" fill="{TEXTO}" '
+                      f'text-anchor="end" dominant-baseline="middle">{escape(_corta(str(etiqueta), 26))}</text>')
+        x = float(izq)
+        total = sum(valores)
+        for (nombre, color), v in zip(series, valores):
+            if not v:
+                continue
+            w = util * v / maximo
+            pct = f" ({v * 100 / total:.0f} %)" if total else ""
+            partes.append(f'<g><title>{escape(str(etiqueta))} · {escape(nombre)}: {_num(v, 0)}{sufijo}{pct}</title>'
+                          f'<rect x="{x:.1f}" y="{y + 5}" width="{max(1.0, w - 2):.1f}" height="{alto_fila - 10}" '
+                          f'rx="3" fill="{color}"/></g>')
+            x += w
+        partes.append(f'<text x="{x + 4:.1f}" y="{y + alto_fila / 2 + 1:.1f}" font-size="11" fill="{TEXTO}" '
+                      f'dominant-baseline="middle">{_num(total, 0)}{sufijo}</text>')
+    partes.append("</svg>")
+    leyenda = "".join(
+        f'<span class="me-3 text-nowrap"><span style="display:inline-block;width:11px;height:11px;background:{c};'
+        f'vertical-align:-1px;border-radius:3px"></span> {escape(n)}</span>' for n, c in series)
+    return mark_safe(f'<div class="small mb-1" style="color:{TEXTO_2}">{leyenda}</div>' + "".join(partes))

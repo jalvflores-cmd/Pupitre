@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (avisos, documentos, cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, informe_personalidad, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
+from . import (revision_libro, avisos, documentos, cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, informe_personalidad, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
                resultados, views)
 
 urlpatterns = [
@@ -119,6 +119,9 @@ urlpatterns = [
     path("evaluaciones/<int:pk>/eliminar/", views.evaluacion_eliminar, name="evaluacion_eliminar"),
     path("libro/", libro.libro, name="libro"),
     path("libro/curso/<int:pk>/", libro.libro_curso, name="libro_curso"),
+    path("libro/revision/", revision_libro.panel, name="revision_libro"),
+    path("libro/revision/hojear/", revision_libro.hojear_inicio, name="hojear_libro"),
+    path("libro/revision/hojear/<int:pk>/", revision_libro.hojear_curso, name="hojear_libro_curso"),
     path("libro/combinado/<int:pk>/<int:asig_pk>/nueva/", multigrado.clase_multigrado, name="clase_multigrado"),
     path("libro/curso/<int:pk>/asistencia.pdf", libro.asistencia_mes_pdf, name="asistencia_mes_pdf"),
     path("notas/<int:ac_pk>/clases/", libro.leccionario, name="leccionario"),
