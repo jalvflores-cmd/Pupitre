@@ -19,7 +19,7 @@ class InformePersonalidadTests(BaseDatos):
 
     def test_profesor_jefe_completa_y_descarga(self):
         self.client.force_login(self.profe_len)  # profesor(a) jefe
-        self.assertContains(self.client.get(reverse("curso_detalle", args=[self.curso.pk])), "Informe de personalidad")
+        self.assertContains(self.client.get(reverse("curso_detalle", args=[self.curso.pk]) + "?ver=informes"), "Informe de personalidad")
         datos = {"fecha": "2026-07-10", "observaciones": "Muy participativa en clases", "ind_mor1": "S",
                  "ind_pro1": "G", "ind_cog1": "XX"}
         self.client.post(self._editar(), datos)

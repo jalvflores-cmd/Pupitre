@@ -2763,11 +2763,11 @@ class InformeAvancePIETests(BaseDatos):
         for u in (self.director, self.utp, self.profe_len):  # profe_len es profesor(a) jefe del curso
             self.client.force_login(u)
             self.assertEqual(self.client.get(r_curso).status_code, 200, u.username)
-            self.assertContains(self.client.get(reverse("curso_detalle", args=[self.curso.pk])), "Informe de avance PIE")
+            self.assertContains(self.client.get(reverse("curso_detalle", args=[self.curso.pk]) + "?ver=informes"), "Informe de avance PIE")
         self.client.force_login(self.profe_mat)  # profesor(a) de asignatura, no jefe
         self.assertEqual(self.client.get(r_curso).status_code, 403)
         self.assertEqual(self.client.get(reverse("informe_pie_pdf", args=[self.curso.pk])).status_code, 403)
-        self.assertNotContains(self.client.get(reverse("curso_detalle", args=[self.curso.pk])), "Informe de avance PIE")
+        self.assertNotContains(self.client.get(reverse("curso_detalle", args=[self.curso.pk]) + "?ver=informes"), "Informe de avance PIE")
 
     def test_ficha_distingue_diagnostico_y_pie(self):
         self.client.force_login(self.pie_user)

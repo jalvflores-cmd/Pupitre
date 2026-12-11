@@ -46,45 +46,67 @@
 </div>
 {% endif %}
 
-{% include "academico/_accesos.html" %}
+{% if mi_dia or avisos_asistente or mis_jefaturas %}
+<section class="p-midia mb-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <h5 class="mb-0"><i class="bi bi-sun text-warning"></i> Mi día</h5>
+    {% if mis_jefaturas %}<div class="d-flex flex-wrap align-items-center gap-2"><span class="small text-muted"><i class="bi bi-star-fill text-warning"></i> Profesor(a) jefe de</span>{% for c in mis_jefaturas %}<a class="btn btn-sm btn-outline-primary" href="{% url 'curso_detalle' c.pk %}">{{ c.nombre_corto }}</a>{% endfor %}</div>{% endif %}
+  </div>
+  <div class="row g-3">
+    {% if mi_dia %}
+    <div class="col-md-6 col-xl-3"><div class="p-midia-card">
+      <h6><i class="bi bi-clock"></i> Mis clases de hoy</h6>
+      {% for c in clases_hoy %}
+      <div class="it"><span><b>{{ c.hora|time:"H:i" }}</b> · {{ c.ac.curso.nombre_corto }}<span class="d-block small text-muted">{{ c.ac.asignatura }}</span></span><a class="btn btn-sm {% if c.hecha %}btn-outline-success{% else %}btn-outline-primary{% endif %}" href="{{ c.url }}">{% if c.hecha %}<i class="bi bi-check2"></i> {% endif %}{{ c.accion }}</a></div>
+      {% empty %}<div class="text-muted small">Hoy no tiene clases en el horario.</div>{% endfor %}
+      <a class="small mt-auto pt-2" href="{% url 'cursos' %}">Ver mis cursos <i class="bi bi-arrow-right"></i></a>
+    </div></div>
+    {% endif %}
+    {% if n_por_firmar is not None %}
+    <div class="col-md-6 col-xl-3"><div class="p-midia-card">
+      <h6><i class="bi bi-pen"></i> Clases por firmar</h6>
+      <div class="valor{% if n_por_firmar %} text-warning-emphasis{% else %} text-success{% endif %}">{{ n_por_firmar }}</div>
+      {% for c in por_firmar %}<div class="it"><span><b>{{ c.fecha|date:"d/m" }}</b> · {{ c.asignatura_curso.curso.nombre_corto }}<span class="d-block small text-muted">{{ c.asignatura_curso.asignatura }}</span></span><a class="btn btn-sm btn-outline-primary" href="{% url 'clase_detalle' c.pk %}">Firmar</a></div>
+      {% empty %}<div class="text-muted small">Todo firmado.</div>{% endfor %}
+    </div></div>
+    {% endif %}
+    {% if n_atrasadas is not None %}
+    <div class="col-md-6 col-xl-3"><div class="p-midia-card">
+      <h6><i class="bi bi-hourglass-split"></i> Evaluaciones atrasadas</h6>
+      <div class="valor{% if n_atrasadas %} text-danger{% else %} text-success{% endif %}">{{ n_atrasadas }}</div>
+      <div class="small text-muted">{% if n_atrasadas %}Estudiantes sin nota en evaluaciones ya aplicadas de sus asignaturas.{% else %}Sin evaluaciones atrasadas.{% endif %}</div>
+      {% if n_atrasadas %}<a class="btn btn-sm btn-outline-primary mt-auto align-self-start" href="{% url 'evaluaciones_pendientes' %}">Revisar</a>{% endif %}
+    </div></div>
+    {% endif %}
+    {% if avisos_asistente %}
+    <div class="{% if mi_dia %}col-md-6 col-xl-3{% else %}col-12{% endif %}"><div class="p-midia-card">
+      <h6><i class="bi bi-stars"></i> Pendientes y alertas <span class="badge bg-warning text-dark">{{ n_avisos }}</span></h6>
+      {% for a in avisos_asistente|slice:":4" %}<a class="it it-aviso" href="{{ a.url|default:'#' }}"><i class="bi {{ a.icono }} text-{{ a.nivel }}"></i><span>{{ a.titulo }}</span></a>{% endfor %}
+      <a class="small mt-auto pt-2" href="{% url 'asistente' %}">Ver todo <i class="bi bi-arrow-right"></i></a>
+    </div></div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
 
-{% if mis_asignaturas or mis_jefaturas or ve_todo %}
-<div class="row g-4 mt-0">
-  {% if mis_asignaturas or mis_jefaturas %}
-  <div class="{% if ve_todo and mod_convivencia %}col-lg-6{% else %}col-12{% endif %}">
-    <div class="card p-3 p-lg-4 h-100">
-      <h5><i class="bi bi-book text-primary"></i> Mis clases</h5>
-      {% if mis_jefaturas %}<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><span class="small text-muted"><i class="bi bi-star-fill text-warning"></i> Profesor(a) jefe de</span>{% for c in mis_jefaturas %}<a class="btn btn-sm btn-outline-primary" href="{% url 'curso_detalle' c.pk %}">{{ c.nombre_corto }}</a>{% endfor %}</div>{% endif %}
-      {% if mis_asignaturas %}
-      <div class="list-group list-group-flush lista-simple{% if not ve_todo %} p-mis-clases{% endif %}">
-        {% for ac in mis_asignaturas %}
-        <a href="{% if mod_notas %}{% url 'libro_notas' ac.pk %}{% elif mod_libro %}{% url 'leccionario' ac.pk %}{% else %}{% url 'curso_detalle' ac.curso_id %}{% endif %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-          <span><b>{{ ac.asignatura }}</b><br><span class="text-muted small">{{ ac.curso.nombre_corto }}</span></span><span class="badge bg-secondary">{{ ac.n_eval }} evaluaciones</span>
-        </a>
-        {% endfor %}
-      </div>
-      {% endif %}
-    </div>
-  </div>
-  {% endif %}
-  {% if ve_todo and mod_convivencia %}
-  <div class="{% if mis_asignaturas or mis_jefaturas %}col-lg-6{% else %}col-12{% endif %}">
-    <div class="card p-3 p-lg-4 h-100">
-      <div class="d-flex justify-content-between"><h5><i class="bi bi-journal-text text-danger"></i> Últimas anotaciones</h5><a href="{% url 'convivencia' %}" class="small">Ver todas</a></div>
-      <table class="table table-sm mb-0">
-        {% for a in ultimas_anotaciones|slice:":6" %}
-        <tr><td class="small text-muted text-nowrap">{{ a.fecha|date:"d M" }}</td>
-          <td><a href="{% url 'estudiante_detalle' a.estudiante_id %}">{{ a.estudiante }}</a><div class="text-muted small">{{ a.estudiante.curso.nombre_corto }}</div></td>
-          <td class="text-end"><span class="badge {% if a.tipo == 'POSITIVA' %}bg-success{% elif a.tipo == 'NEGATIVA' %}bg-danger{% else %}bg-secondary{% endif %}">{{ a.get_tipo_display }}</span></td></tr>
-        {% empty %}<tr><td class="text-muted">Sin anotaciones.</td></tr>{% endfor %}
-      </table>
-    </div>
-  </div>
-  {% endif %}
+{# En el celular el menú lateral queda oculto: ahí los accesos por área siguen en el inicio. #}
+<div class="d-lg-none">{% include "academico/_accesos.html" %}</div>
+
+{% if ve_todo and mod_convivencia %}
+<div class="card p-3 p-lg-4 mb-4">
+  <div class="d-flex justify-content-between"><h5><i class="bi bi-journal-text text-danger"></i> Últimas anotaciones</h5><a href="{% url 'convivencia' %}" class="small">Ver todas</a></div>
+  <table class="table table-sm mb-0">
+    {% for a in ultimas_anotaciones|slice:":6" %}
+    <tr><td class="small text-muted text-nowrap">{{ a.fecha|date:"d M" }}</td>
+      <td><a href="{% url 'estudiante_detalle' a.estudiante_id %}">{{ a.estudiante }}</a><div class="text-muted small">{{ a.estudiante.curso.nombre_corto }}</div></td>
+      <td class="text-end"><span class="badge {% if a.tipo == 'POSITIVA' %}bg-success{% elif a.tipo == 'NEGATIVA' %}bg-danger{% else %}bg-secondary{% endif %}">{{ a.get_tipo_display }}</span></td></tr>
+    {% empty %}<tr><td class="text-muted">Sin anotaciones.</td></tr>{% endfor %}
+  </table>
 </div>
 {% endif %}
 
 {% endblock %}
+
 
 {% block scripts %}
 <script>

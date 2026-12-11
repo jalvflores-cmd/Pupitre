@@ -131,6 +131,12 @@ def puede_ver_informe_curso(user, curso) -> bool:
     return puede(user, "informes_todos") or curso.profesor_jefe_id == user.id
 
 
+def puede_ver_libro_curso(user, curso) -> bool:
+    """Libro del curso (asistencia diaria y clases del mes): quien ve los libros de todos los cursos, quien ve sus
+    informes completos o su profesor(a) jefe. No depende de tener contratada la herramienta de notas."""
+    return puede(user, "notas_ver_todas") or puede_ver_informe_curso(user, curso)
+
+
 def puede_solicitar_cambio(user, estudiante) -> bool:
     """Profesor(a) jefe del curso, Inspectoría y Convivencia (Dirección y UTP editan directamente)."""
     if puede(user, "estudiantes_editar"):

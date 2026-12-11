@@ -2,7 +2,7 @@
 {% block titulo %}Leccionario {{ ac }}{% endblock %}
 {% block contenido %}
 <div class="p-encabezado">
-  <div><div class="miga"><a href="{% url 'libro' %}">Libro de clases</a> / <a href="{% url 'curso_detalle' ac.curso.pk %}">{{ ac.curso.nombre_corto }}</a> / {{ ac.asignatura }}</div>
+  <div><div class="miga"><a href="{% url 'cursos' %}">Cursos</a> / <a href="{% url 'curso_detalle' ac.curso.pk %}">{{ ac.curso.nombre_corto }}</a> / {{ ac.asignatura }}</div>
     <h3>{{ ac.asignatura }} · {{ ac.curso.nombre_corto }}</h3>
     <div class="sub">Profesor(a): {{ ac.profesor.get_full_name|default:"sin asignar" }} · {{ horas_realizadas }} horas pedagógicas realizadas · {{ n_firmadas }} clases firmadas{% if n_planificadas %} · {{ n_planificadas }} planificadas{% endif %}</div></div>
   <div class="d-flex gap-2">

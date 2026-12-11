@@ -65,6 +65,8 @@ def inicio(request):
             "n_asignaturas": Asignatura.objects.count(),
             "ultimas_anotaciones": Anotacion.objects.select_related("estudiante__curso__nivel")[:8],
         })
+    from .mi_dia import datos as mi_dia
+    contexto.update(mi_dia(request))
     return render(request, "academico/inicio.html", contexto)
 
 
@@ -88,8 +90,13 @@ def cursos(request):
     combinados = [(comb, [c for c in comb.cursos.select_related("nivel").order_by("nivel__orden") if c.pk in ids])
                   for comb in CursoCombinado.objects.filter(anio=anio, cursos__pk__in=ids).distinct()
                   .select_related("profesor")]
+    est = Establecimiento.actual()
+    con_libro, con_notas = (est.tiene_modulo("libro"), est.tiene_modulo("notas")) if est.pk else (True, True)
+    from .libro import mis_clases
+
+    mias = mis_clases(request.user, con_libro, con_notas) if anio == anio_actual() else {}
     return render(request, "academico/cursos.html", {"por_nivel": dict(por_nivel), "anios": anios, "anio": anio,
-                                                     "combinados": combinados})
+                                                     "combinados": combinados, **mias})
 
 
 @login_required
@@ -105,7 +112,17 @@ def curso_detalle(request, pk):
     modulos_tp = [ac for ac in asignaturas if ac.asignatura.tipo == Asignatura.Tipo.MODULO_TP]
     talleres = [ac for ac in asignaturas if ac.asignatura.tipo == Asignatura.Tipo.TALLER]
     modulos_epja = [ac for ac in asignaturas if ac.asignatura.tipo == Asignatura.Tipo.MODULO_EPJA]
+    from .curso_pestanas import anotaciones_del_curso, cabecera_curso
+
+    cab = cabecera_curso(request, curso, request.GET.get("ver", "resumen"), resumenes)
+    if cab["pestana"] not in cab["claves"]:
+        cab["pestana"] = "resumen"
+    anotaciones = []
+    if cab["pestana"] == "convivencia":
+        anotaciones = list(anotaciones_del_curso(request.user, curso).select_related("estudiante", "asignatura", "autor")
+                           .order_by("-fecha", "-id")[:100])
     return render(request, "academico/curso_detalle.html", {
+        "cab": cab, "anotaciones": anotaciones, "ve_protocolos": gestiona_convivencia(request.user),
         "curso": curso, "asignaturas": asignaturas, "resumenes": resumenes,
         "del_plan": del_plan, "talleres": talleres,
         "grupos": [("Formación general" if (diferenciado or modulos_tp or modulos_epja) else "Plan de estudios", del_plan),
@@ -122,7 +139,6 @@ def curso_detalle(request, pk):
         "informe_pie": puede_informe_pie(request.user, curso),
         "personalidad": puede_ver_personalidad(request.user, curso),
         "n_pie": len(estudiantes_con_informe(curso)),
-        "n_anotaciones": Anotacion.objects.filter(estudiante__curso=curso).count(),
         "epja_inactivo": curso.es_epja and not curso.establecimiento.epja,
     })
 

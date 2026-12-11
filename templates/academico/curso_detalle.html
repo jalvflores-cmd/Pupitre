@@ -8,21 +8,10 @@
     {% if epja_inactivo %}<div class="alert alert-warning py-1 px-2 small mb-1">El módulo EPJA está desactivado: este curso no aparece en el libro de clases. {% if t.epja_activar %}Actívelo en <a href="{% url 'epja' %}">EPJA</a>.{% else %}Lo activa el administrador de la plataforma del establecimiento.{% endif %}</div>{% endif %}
     {% if curso.combinado %}<div class="mb-1"><span class="badge bg-primary-subtle text-primary-emphasis"><i class="bi bi-diagram-3"></i> {{ curso.combinado }}</span>{% if curso.combinado.profesor %} <span class="small text-muted">· sala a cargo de {{ curso.combinado.profesor.get_full_name }}</span>{% endif %}</div>{% endif %}
     {% if curso.modalidad %}<div class="mb-1"><span class="badge {% if curso.modalidad == 'TP' %}bg-warning-subtle text-warning-emphasis{% else %}bg-info-subtle text-info-emphasis{% endif %}">{{ curso.descripcion_modalidad }}</span></div>{% endif %}
-    <div class="sub">Profesor(a) jefe: {{ curso.profesor_jefe.get_full_name|default:"sin asignar" }} · {{ resumenes|length }} estudiantes · {% if mod_convivencia %}<a href="{% url 'convivencia' %}?curso={{ curso.pk }}">{{ n_anotaciones }} anotaciones</a>{% else %}{{ n_anotaciones }} anotaciones{% endif %}</div></div>
-  {% if informes and mod_libro or informes and mod_notas or informe_pie or personalidad and mod_notas %}
-  <div class="d-flex flex-wrap gap-2">{% if informes and mod_libro %}<a class="btn btn-primary btn-sm" href="{% url 'libro_curso' curso.pk %}"><i class="bi bi-journal-bookmark"></i> Libro de clases</a>{% endif %}
-  <div class="btn-group flex-wrap">
-    {% if informes and mod_notas %}
-    <a class="btn btn-outline-primary btn-sm" href="{% url 'informe_notas_pdf' curso.pk %}"><i class="bi bi-file-pdf"></i> Informes de notas</a>
-    <a class="btn btn-outline-primary btn-sm" href="{% url 'informe_final_pdf' curso.pk %}"><i class="bi bi-file-pdf"></i> Informes finales</a>
-    <a class="btn btn-outline-primary btn-sm" href="{% url 'acta_final_pdf' curso.pk %}"><i class="bi bi-file-pdf"></i> Acta final</a>
-    {% endif %}
-    {% if personalidad and mod_notas %}<a class="btn btn-outline-primary btn-sm" href="{% url 'informe_personalidad_curso' curso.pk %}" title="Informe de desarrollo personal y social, con conceptos"><i class="bi bi-person-heart"></i> Informe de personalidad</a>{% endif %}
-    {% if informe_pie %}<a class="btn btn-outline-primary btn-sm" href="{% url 'informe_pie_curso' curso.pk %}" title="Solo estudiantes con diagnóstico que pertenecen al PIE"><i class="bi bi-puzzle"></i> Informe de avance PIE{% if n_pie %} <span class="badge text-bg-primary">{{ n_pie }}</span>{% endif %}</a>{% endif %}
-    {% if informes and mod_notas %}<a class="btn btn-outline-success btn-sm" href="{% url 'informe_final_excel' curso.pk %}"><i class="bi bi-file-excel"></i> Excel final</a>{% endif %}
-  </div></div>
-  {% endif %}
+  </div>
 </div>
+{% include "academico/_curso_pestanas.html" %}
+{% if cab.pestana == "resumen" %}
 <div class="card p-3 p-lg-4 mb-4">
   <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
     <h5 class="mb-0">Asignaturas y talleres JEC</h5>
@@ -91,6 +80,7 @@
   {% if not asignaturas %}<span class="text-muted">Sin asignaturas visibles.</span>{% endif %}
   {% endif %}
 </div>
+{% elif cab.pestana == "notas" %}
 <div class="card p-3 p-lg-4">
   <h5>Promedios finales</h5>
   <div class="table-responsive">
@@ -110,4 +100,57 @@
   </table>
   </div>
 </div>
+{% elif cab.pestana == "estudiantes" %}
+<div class="card p-3 p-lg-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+    <h5 class="mb-0">Estudiantes del curso</h5>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'estudiantes' %}?curso={{ curso.pk }}"><i class="bi bi-search"></i> Buscar y exportar fichas</a>
+  </div>
+  <div class="table-responsive">
+  <table class="table table-sm table-hover align-middle mb-0">
+    <thead><tr><th>#</th><th>RUT</th><th>Estudiante</th>{% if cab.mod.libro %}<th class="text-center">% asistencia</th>{% endif %}{% if cab.mod.notas %}<th class="text-center">Promedio</th>{% endif %}<th></th></tr></thead>
+    <tbody>
+    {% for r in resumenes %}
+      <tr><td class="text-muted">{{ forloop.counter }}</td><td class="small">{{ r.estudiante.rut_formateado }}</td>
+        <td><a href="{% url 'estudiante_detalle' r.estudiante.pk %}" class="fw-semibold">{{ r.estudiante.nombre_completo }}</a></td>
+        {% if cab.mod.libro %}<td class="text-center {% if r.estudiante.porcentaje_asistencia is not None and r.estudiante.porcentaje_asistencia < 85 %}text-danger fw-semibold{% endif %}">{{ r.estudiante.porcentaje_asistencia|default_if_none:"—" }}</td>{% endif %}
+        {% if cab.mod.notas %}<td class="text-center {{ r.promedio_general|clase_nota }}">{{ r.promedio_general|nota_c:conceptos }}</td>{% endif %}
+        <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'estudiante_detalle' r.estudiante.pk %}"><i class="bi bi-person-vcard"></i> Ficha</a></td></tr>
+    {% empty %}<tr><td colspan="6" class="text-muted">No hay estudiantes en este curso.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% elif cab.pestana == "convivencia" %}
+<div class="card p-3 p-lg-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+    <h5 class="mb-0">Anotaciones del curso</h5>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'convivencia' %}?curso={{ curso.pk }}"><i class="bi bi-funnel"></i> Filtrar y exportar en Convivencia</a>
+  </div>
+  <p class="small text-muted mb-2">Para registrar una anotación, abra la ficha del estudiante.</p>
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>Fecha</th><th>Estudiante</th><th>Tipo</th><th>Descripción</th><th>Por</th></tr></thead>
+    {% for a in anotaciones %}
+    <tr><td class="small text-nowrap">{{ a.fecha|date:"d-m-Y" }}</td><td><a href="{% url 'estudiante_detalle' a.estudiante_id %}">{{ a.estudiante }}</a></td>
+      <td><span class="badge {% if a.tipo == 'POSITIVA' %}bg-success{% elif a.tipo == 'NEGATIVA' %}bg-danger{% else %}bg-secondary{% endif %}">{{ a.get_tipo_display }}</span>{% if a.derivada %} <span class="badge bg-warning-subtle text-warning-emphasis">Derivada</span>{% endif %}</td>
+      <td class="small">{{ a.descripcion|truncatechars:140 }}</td>
+      <td class="small">{% if a.autor %}{{ a.autor.get_full_name|default:a.autor.username }}{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="5" class="text-muted">Sin anotaciones en este curso.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% elif cab.pestana == "informes" %}
+<div class="row g-3">
+  {% if informes and cab.mod.notas %}
+  <div class="col-md-6 col-xl-4"><div class="card p-3 h-100"><h6><i class="bi bi-file-earmark-text text-primary"></i> Informes de notas</h6><p class="small text-muted">Notas parciales de cada estudiante, listas para entregar al apoderado.</p><a class="btn btn-outline-primary btn-sm mt-auto" href="{% url 'informe_notas_pdf' curso.pk %}"><i class="bi bi-file-pdf"></i> Descargar PDF</a></div></div>
+  <div class="col-md-6 col-xl-4"><div class="card p-3 h-100"><h6><i class="bi bi-award text-primary"></i> Informes finales</h6><p class="small text-muted">Promedios finales, asistencia y situación de promoción de cada estudiante.</p><a class="btn btn-outline-primary btn-sm mt-auto" href="{% url 'informe_final_pdf' curso.pk %}"><i class="bi bi-file-pdf"></i> Descargar PDF</a></div></div>
+  <div class="col-md-6 col-xl-4"><div class="card p-3 h-100"><h6><i class="bi bi-journal-richtext text-primary"></i> Acta final</h6><p class="small text-muted">Acta de calificaciones finales y promoción del curso (Decreto 67/2018).</p><div class="d-flex gap-2 mt-auto"><a class="btn btn-outline-primary btn-sm" href="{% url 'acta_final_pdf' curso.pk %}"><i class="bi bi-file-pdf"></i> PDF</a><a class="btn btn-outline-success btn-sm" href="{% url 'informe_final_excel' curso.pk %}"><i class="bi bi-file-excel"></i> Excel final</a></div></div></div>
+  {% endif %}
+  {% if personalidad and cab.mod.notas %}
+  <div class="col-md-6 col-xl-4"><div class="card p-3 h-100"><h6><i class="bi bi-person-heart text-primary"></i> Informe de personalidad</h6><p class="small text-muted">Desarrollo personal y social de cada estudiante, con conceptos.</p><a class="btn btn-outline-primary btn-sm mt-auto" href="{% url 'informe_personalidad_curso' curso.pk %}"><i class="bi bi-pencil-square"></i> Completar o descargar</a></div></div>
+  {% endif %}
+  {% if informe_pie %}
+  <div class="col-md-6 col-xl-4"><div class="card p-3 h-100"><h6><i class="bi bi-puzzle text-primary"></i> Informe de avance PIE{% if n_pie %} <span class="badge text-bg-primary">{{ n_pie }}</span>{% endif %}</h6><p class="small text-muted">Solo estudiantes con diagnóstico que pertenecen al PIE.</p><a class="btn btn-outline-primary btn-sm mt-auto" href="{% url 'informe_pie_curso' curso.pk %}"><i class="bi bi-pencil-square"></i> Completar o descargar</a></div></div>
+  {% endif %}
+</div>
+{% endif %}
 {% endblock %}

@@ -2,9 +2,9 @@
 {% block titulo %}Libro de clases {{ curso.nombre_corto }}{% endblock %}
 {% block contenido %}
 <div class="p-encabezado">
-  <div><div class="miga"><a href="{% url 'libro' %}">Libro de clases</a> / <a href="{% url 'curso_detalle' curso.pk %}">{{ curso.nombre_corto }}</a></div>
-    <h3>Libro de clases · {{ curso.nombre_corto }}</h3>
-    <div class="sub">Profesor(a) jefe: {{ curso.profesor_jefe.get_full_name|default:"sin asignar" }} · Asistencia de {{ mes_txt }}</div></div>
+  <div><div class="miga"><a href="{% url 'cursos' %}">Cursos</a> / <a href="{% url 'curso_detalle' curso.pk %}">{{ curso.nombre_corto }}</a> / Asistencia y clases</div>
+    <h3>{{ curso }}</h3>
+    <div class="sub">Asistencia y clases de {{ mes_txt }}</div></div>
   <div class="d-flex gap-2 align-items-center">
     {% if previo %}<a class="btn btn-outline-secondary btn-sm" href="?mes={{ previo }}" aria-label="Mes anterior"><i class="bi bi-chevron-left"></i></a>{% else %}<span class="btn btn-outline-secondary btn-sm disabled" title="El año lectivo comienza en marzo"><i class="bi bi-chevron-left"></i></span>{% endif %}
     <span class="fw-semibold text-capitalize">{{ mes_txt }}</span>
@@ -12,6 +12,7 @@
     <a class="btn btn-outline-danger btn-sm" href="{% url 'asistencia_mes_pdf' curso.pk %}?mes={{ mes_param }}"><i class="bi bi-file-pdf"></i> PDF del mes</a>
   </div>
 </div>
+{% include "academico/_curso_pestanas.html" %}
 {% if sin_firma %}<div class="alert alert-warning py-2"><i class="bi bi-exclamation-triangle"></i> Hay {{ sin_firma }} clase(s) de este mes sin firma del docente.</div>{% endif %}
 <div class="card p-2 mb-4">
   <h5 class="px-2 pt-2">Asistencia diaria</h5>
