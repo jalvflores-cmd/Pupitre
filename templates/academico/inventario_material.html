@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load academico_extras %}
+{% block titulo %}{{ m.nombre }}{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><div class="miga mb-1"><a href="{% url 'inventario' %}">Inventario</a></div>
+    <h3><i class="bi bi-box-seam text-primary"></i> {{ m.nombre }}{% if not m.activo %} <span class="badge bg-secondary">Inactivo</span>{% endif %}</h3>
+    <div class="sub">{{ m.get_categoria_display }} · {{ m.get_tipo_display }}{% if m.codigo %} · Código {{ m.codigo }}{% endif %}{% if m.ubicacion %} · {{ m.ubicacion }}{% endif %}</div></div>
+  {% if editable %}<div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-sm btn-outline-warning" href="{% url 'inventario_solicitudes' %}?material={{ m.pk }}"><i class="bi bi-cart-plus"></i> Solicitar compra</a>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'inventario_material_editar' m.pk %}"><i class="bi bi-pencil"></i> Editar</a></div>{% endif %}
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-4 fw-semibold{% if m.bajo_minimo %} text-danger{% endif %}">{{ m.stock }} {{ m.unidad }}</div><div class="small text-muted">disponible en bodega</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="fs-4 fw-semibold">{{ m.stock_minimo }}</div><div class="small text-muted">stock mínimo{% if m.bajo_minimo %} · <span class="text-danger">hay que solicitar</span>{% endif %}</div></div></div>
+  <div class="col-lg-6"><div class="card p-3 h-100 small">{% if m.accion_pme %}<div><span class="badge bg-info-subtle text-info-emphasis">PME {{ m.accion_pme.plan.anio }}</span> Adquirido para la acción «{{ m.accion_pme.nombre }}».</div>{% else %}<div class="text-muted">No está ligado a una acción del PME.</div>{% endif %}{% if m.observaciones %}<div class="mt-1">{{ m.observaciones|linebreaksbr }}</div>{% endif %}</div></div>
+</div>
+<div class="row g-4">
+  <div class="{% if form %}col-xl-8{% else %}col-12{% endif %}">
+    <div class="card p-2 p-lg-3"><h6>Movimientos</h6><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Fecha</th><th>Movimiento</th><th class="text-end">Cant.</th><th>A quién / motivo</th><th>Devolución</th><th></th></tr></thead>
+      <tbody>{% for x in movimientos %}<tr{% if x.vencido %} class="table-danger"{% endif %}>
+        <td class="small text-nowrap">{{ x.fecha|date:"d/m/Y" }}</td>
+        <td><span class="badge {% if x.tipo == 'ENTRADA' %}bg-success-subtle text-success-emphasis{% elif x.tipo == 'PRESTAMO' %}bg-primary-subtle text-primary-emphasis{% elif x.tipo == 'BAJA' %}bg-danger-subtle text-danger-emphasis{% else %}bg-light text-secondary border{% endif %}">{{ x.get_tipo_display|cut:" (compra, donación, ingreso)"|cut:" (no se devuelve)"|cut:" (se devuelve)"|cut:" (pérdida, deterioro, vencimiento)" }}</span></td>
+        <td class="text-end">{% if x.tipo == 'ENTRADA' %}+{% else %}−{% endif %}{{ x.cantidad }}</td>
+        <td class="small">{{ x.receptor|default:"" }}{% if x.motivo %}<div class="text-muted">{{ x.motivo }}</div>{% endif %}<div class="text-muted">Registró {{ x.registrado_por.get_full_name|default:"—" }}</div></td>
+        <td class="small">{% if x.tipo == 'PRESTAMO' %}{% if x.devuelto_en %}Devuelto el {{ x.devuelto_en|date:"d/m/Y" }}{% if x.estado_devolucion %} ({{ x.estado_devolucion }}){% endif %}{% else %}{% if x.devolver_el %}Hasta el {{ x.devolver_el|date:"d/m/Y" }}{% else %}Sin fecha{% endif %}
+          {% if editable %}<form method="post" action="{% url 'inventario_devolver' x.pk %}" class="d-flex gap-1 mt-1">{% csrf_token %}<input type="hidden" name="volver" value="{{ request.path }}"><input class="form-control form-control-sm" name="estado" placeholder="Estado (opcional)" aria-label="Estado al devolver"><button class="btn btn-sm btn-outline-success text-nowrap"><i class="bi bi-box-arrow-in-down"></i> Devuelto</button></form>{% endif %}{% endif %}{% endif %}</td>
+        <td>{% if x.tipo == 'PRESTAMO' or x.tipo == 'ENTREGA' %}<a href="{% url 'inventario_comprobante' x.pk %}" target="_blank" title="Comprobante para firmar"><i class="bi bi-file-pdf"></i></a>{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="6" class="text-muted">Sin movimientos.</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+    {% if solicitudes %}<div class="card p-3 mt-3"><h6>Solicitudes de compra</h6><ul class="small mb-0">{% for s in solicitudes %}<li>{{ s.solicitado_en|date:"d/m/Y" }} · {{ s.cantidad }} {{ m.unidad }} · <b>{{ s.get_estado_display }}</b>{% if s.monto %} · {{ s.monto|pesos }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+  </div>
+  {% if form %}<div class="col-xl-4"><div class="card p-3">
+    <h6>Registrar movimiento</h6>
+    <form method="post">{% csrf_token %}{{ form.non_field_errors }}
+      {% for f in form %}<div class="mb-2" data-campo="{{ f.name }}"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+      <button class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i> Registrar</button>
+    </form>
+  </div></div>{% endif %}
+</div>
+{% include "academico/_inventario_js.html" %}
+{% endblock %}

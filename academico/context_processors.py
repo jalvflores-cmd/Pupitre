@@ -76,7 +76,7 @@ def rol(request):
 
 
 _MODULOS = ("libro", "notas", "convivencia", "protocolos", "pie", "utp", "funcionarios", "asistencia_personal", "sep",
-            "revision_pme", "asistente")
+            "revision_pme", "asistente", "inventario")
 
 
 def _ofrecido(modulo):

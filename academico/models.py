@@ -34,7 +34,7 @@ MODULOS = [
     ("sep", "Gestión PME / SEP", True),
     ("revision_pme", "Revisión del PME (PEI, Marco para la Buena Dirección, planes territoriales)", True),
     ("asistente", "Asistente, calendario y avisos", True),
-    ("inventario", "Inventario y recursos", False),
+    ("inventario", "Inventario de materiales (stock, préstamos, solicitudes y compras PME)", True),
 ]
 # El antiguo módulo «curricular» quedó dividido en estas cuatro herramientas (migración 0049).
 MODULO_CURRICULAR_ANTIGUO = ("libro", "notas", "pie", "utp")
@@ -228,6 +228,7 @@ class Perfil(models.Model):
         SEP = "SEP", "Encargado(a) SEP"
         CICLO = "CICLO", "Coordinador(a) de ciclo"
         SECRETARIA = "SECRETARIA", "Secretaría / administrativo(a)"
+        INVENTARIO = "INVENTARIO", "Encargado(a) de inventario"
         PROFESOR = "PROFESOR", "Profesor(a)"
         EDUCADORA = "EDUCADORA", "Educador(a) de párvulos"
 
@@ -2503,3 +2504,5 @@ from .modelos_privacidad import (  # noqa: E402,F401  (modelos de protección de
 from .modelos_avisos import (  # noqa: E402,F401  (avisos a apoderados por correo y WhatsApp)
     AvisoManual, ConfiguracionAvisos, EnvioAviso, ReglaAviso)
 from .modelos_documentos import DocumentoOficial  # noqa: E402,F401  (oficios, memorándums, actas, entrevistas)
+from .modelos_inventario import (  # noqa: E402,F401  (inventario de materiales, préstamos y compras)
+    Material, MovimientoInventario, SolicitudCompra)

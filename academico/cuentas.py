@@ -48,7 +48,7 @@ SECCIONES = {
     "pie": "PIE", "prioritarios": "Prioritarios (SEP)", "asistente": "Asistente", "calendario": "Calendario",
     "alertas": "Alertas", "solicitudes": "Solicitudes", "funcionarios": "Funcionarios",
     "actividades-lectivas": "Actividades lectivas", "asistencia-personal": "Asistencia del personal",
-    "personal": "Gestión de personal", "documentos": "Documentos oficiales", "pme": "PME / SEP", "importar": "Importar Excel",
+    "personal": "Gestión de personal", "documentos": "Documentos oficiales", "pme": "PME / SEP", "inventario": "Inventario", "importar": "Importar Excel",
     "configuracion": "Configuración", "cuentas": "Funcionarios en la plataforma", "noticias": "Noticias",
     "carga": "Cursos y notas", "plantillas": "Importar Excel", "admin": "Panel de administración",
     "red": "Red de establecimientos", "plataforma": "Panel de la plataforma",

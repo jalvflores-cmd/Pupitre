@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import (avisos, documentos, cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, informe_personalidad, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
+from . import (avisos, documentos, inventario, cuentas, familia, privacidad, seguridad, pie_horas, paci, actividades_lectivas, demo, multigrado, apoyo, epja, informe_pie, informe_personalidad, pendientes, noticias, alertas, convivencia_vistas, ensayos, revision_pme_vistas, asistencia_personal, asistente, calendario, horarios, libro, personal, sep, plataforma, red,
                resultados, views)
 
 urlpatterns = [
@@ -52,6 +52,18 @@ urlpatterns = [
     path("documentos/<int:pk>/", documentos.formulario, name="documento_editar"),
     path("documentos/<int:pk>/documento.pdf", documentos.pdf, name="documento_pdf"),
     path("documentos/<int:pk>/anular/", documentos.anular, name="documento_anular"),
+    path("inventario/", inventario.panel, name="inventario"),
+    path("inventario/material/nuevo/", inventario.material_form, name="inventario_material_nuevo"),
+    path("inventario/material/<int:pk>/", inventario.material, name="inventario_material"),
+    path("inventario/material/<int:pk>/editar/", inventario.material_form, name="inventario_material_editar"),
+    path("inventario/importar/", inventario.importar, name="inventario_importar"),
+    path("inventario/prestamos/", inventario.prestamos, name="inventario_prestamos"),
+    path("inventario/prestamos/<int:pk>/devolver/", inventario.prestamo_devolver, name="inventario_devolver"),
+    path("inventario/prestamos/<int:pk>/comprobante.pdf", inventario.comprobante, name="inventario_comprobante"),
+    path("inventario/solicitudes/", inventario.solicitudes, name="inventario_solicitudes"),
+    path("inventario/solicitudes/<int:pk>/", inventario.solicitud_accion, name="inventario_solicitud_accion"),
+    path("inventario/solicitudes/<int:pk>/compra/", inventario.solicitud_compra, name="inventario_solicitud_compra"),
+    path("inventario/pme/", inventario.pme, name="inventario_pme"),
     path("asistencia-personal/", asistencia_personal.diaria, name="asistencia_personal"),
     path("asistencia-personal/mes/", asistencia_personal.mensual, name="asistencia_personal_mes"),
     path("actividades-lectivas/", actividades_lectivas.panel, name="actividades_lectivas"),

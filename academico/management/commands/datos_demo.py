@@ -99,8 +99,72 @@ class Command(BaseCommand):
         self.demo_familias()
         self.demo_avisos()
         self.demo_documentos()
+        self.demo_inventario(escuela)
         self.stdout.write(self.style.SUCCESS(
             "Datos de demostración listos (contraseña de todos los usuarios: demo1234)."))
+
+    def demo_inventario(self, escuela):
+        """Materiales con stock y mínimo, entregas, préstamos (uno vencido) y compras ligadas al PME (solo si no hay)."""
+        from academico.inventario import recibir, registrar_movimiento
+        from academico.models import AccionPME, Material, SolicitudCompra
+
+        M, T = Material, "ENTRADA"
+        hoy = timezone.localdate()
+        with en_establecimiento(escuela):
+            if Material.objects.exists():
+                return
+            enc = User.objects.filter(username="inventario").first()
+            director = User.objects.filter(username="director").first()
+            gente = {u.username: u for u in User.objects.filter(username__in=["profe.lenguaje", "profe.historia",
+                                                                                "profe.edfisica", "profe.ciencias", "utp"])}
+            accion_textos = AccionPME.objects.filter(plan__anio=anio_actual(), nombre__startswith="Compra de textos").first()
+            accion_tec = AccionPME.objects.filter(plan__anio=anio_actual(), nombre__startswith="Renovación de equipamiento").first()
+            datos = [  # nombre, código, categoría, tipo, unidad, stock, mínimo, ubicación, acción PME
+                ("Resma papel carta", "OF-001", M.Categoria.OFICINA, M.Tipo.CONSUMIBLE, "resma", 34, 15, "Bodega", None),
+                ("Tóner impresora UTP", "OF-002", M.Categoria.OFICINA, M.Tipo.CONSUMIBLE, "unidad", 1, 2, "Bodega", None),
+                ("Plumones de pizarra (caja de 12)", "OF-003", M.Categoria.OFICINA, M.Tipo.CONSUMIBLE, "caja", 6, 5, "Bodega", None),
+                ("Cartulinas de colores", "ES-001", M.Categoria.ESCOLAR, M.Tipo.CONSUMIBLE, "paquete", 18, 6, "Bodega", None),
+                ("Regletas Cuisenaire", "DI-001", M.Categoria.DIDACTICO, M.Tipo.DEVOLUTIVO, "set", 8, 2, "Sala de recursos", accion_textos),
+                ("Bloques multibase", "DI-002", M.Categoria.DIDACTICO, M.Tipo.DEVOLUTIVO, "set", 6, 2, "Sala de recursos", accion_textos),
+                ("Notebook para estudiantes", "TEC-001", M.Categoria.TECNOLOGIA, M.Tipo.DEVOLUTIVO, "unidad", 24, 4, "Sala de enlaces", accion_tec),
+                ("Proyector multimedia", "TEC-002", M.Categoria.TECNOLOGIA, M.Tipo.DEVOLUTIVO, "unidad", 3, 1, "Sala de enlaces", accion_tec),
+                ("Balón de fútbol N°5", "DEP-001", M.Categoria.DEPORTES, M.Tipo.DEVOLUTIVO, "unidad", 10, 3, "Bodega de deportes", None),
+                ("Alcohol gel 1 L", "AS-001", M.Categoria.ASEO, M.Tipo.CONSUMIBLE, "unidad", 0, 4, "Bodega", None),
+            ]
+            mats = {}
+            for nombre, cod, cat, tipo, uni, stock, minimo, ubic, accion in datos:
+                m = Material.objects.create(nombre=nombre, codigo=cod, categoria=cat, tipo=tipo, unidad=uni,
+                                            stock_minimo=minimo, ubicacion=ubic, accion_pme=accion)
+                if stock:
+                    registrar_movimiento(m, T, stock, enc, fecha=hoy.replace(month=3, day=1) if hoy.month > 3 else hoy,
+                                         motivo="Stock inicial")
+                mats[cod] = m
+            d = lambda n: hoy - timedelta(days=n)  # noqa: E731
+            salidas = [
+                ("OF-001", "ENTREGA", 6, "profe.lenguaje", "", "Guías de comprensión lectora", d(20), None),
+                ("OF-003", "ENTREGA", 2, "profe.historia", "", "", d(12), None),
+                ("ES-001", "ENTREGA", 4, None, "Centro de estudiantes", "Diario mural", d(8), None),
+                ("TEC-001", "PRESTAMO", 12, "profe.ciencias", "", "Actividad de laboratorio virtual", d(3), d(-4)),
+                ("TEC-002", "PRESTAMO", 1, "utp", "", "Consejo de profesores", d(10), d(3)),
+                ("DEP-001", "PRESTAMO", 4, "profe.edfisica", "", "Campeonato interno", d(15), d(1)),
+                ("DI-001", "PRESTAMO", 3, "profe.lenguaje", "", "Unidad de fracciones", d(6), d(-10)),
+            ]
+            for cod, tipo, cant, user, otro, motivo, fecha, devolver in salidas:
+                registrar_movimiento(mats[cod], tipo, cant, enc, funcionario=gente.get(user), destinatario=otro,
+                                     motivo=motivo, fecha=fecha, devolver_el=devolver)
+            S = SolicitudCompra.Estado
+            SolicitudCompra.objects.create(material=mats["OF-002"], cantidad=3, monto_estimado=135_000, solicitado_por=enc,
+                                           motivo="Stock bajo el mínimo (1 de 2).", solicitado_en=d(2))
+            SolicitudCompra.objects.create(detalle="Libros de lectura complementaria 3° básico", cantidad=30,
+                                           monto_estimado=420_000, accion_pme=accion_textos, solicitado_por=enc,
+                                           motivo="Plan lector del segundo semestre.", solicitado_en=d(5),
+                                           estado=S.APROBADA, resuelto_por=director, resuelto_en=d(4))
+            s = SolicitudCompra.objects.create(material=mats["TEC-001"], cantidad=6, monto_estimado=2_100_000,
+                                               accion_pme=accion_tec, solicitado_por=enc, solicitado_en=d(40),
+                                               estado=S.COMPRADA, resuelto_por=director, resuelto_en=d(38),
+                                               fecha_compra=d(30), proveedor="Tecnología Escolar SpA",
+                                               documento="Factura 4521", monto=2_046_000)
+            recibir(s, enc)
 
     def demo_documentos(self):
         """Oficios, memorándums, actas y entrevistas de Secretaría (solo donde aún no hay documentos)."""
@@ -236,6 +300,7 @@ class Command(BaseCommand):
         usuario("encargado.sep", "Luis", "Escobar Pinto", Perfil.Rol.SEP)
         usuario("coord.ciclo", "Gloria", "Pacheco Vera", Perfil.Rol.CICLO)
         usuario("secretaria", "Rosa", "Alarcón Salas", Perfil.Rol.SECRETARIA)
+        usuario("inventario", "Marta", "Gajardo Pérez", Perfil.Rol.INVENTARIO)
 
         fichas = [
             # usuario, rut, cargo, título, mención, contrato, horas, primer ciclo

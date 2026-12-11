@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titulo %}Entregas y préstamos{% endblock %}
+{% block contenido %}
+<div class="p-encabezado">
+  <div><h3><i class="bi bi-arrow-left-right text-primary"></i> Entregas y préstamos de materiales</h3>
+    <div class="sub">Registro de a quién se facilitó cada material. Los préstamos quedan abiertos hasta su devolución y avisan si se pasa la fecha.</div></div>
+</div>
+<ul class="nav nav-pills small mb-3">
+  <li class="nav-item"><a class="nav-link{% if ver == 'abiertos' %} active{% endif %}" href="?ver=abiertos">Préstamos sin devolver <span class="badge bg-secondary">{{ n_abiertos }}</span></a></li>
+  <li class="nav-item"><a class="nav-link{% if ver == 'vencidos' %} active{% endif %}" href="?ver=vencidos">Vencidos {% if n_vencidos %}<span class="badge bg-danger">{{ n_vencidos }}</span>{% endif %}</a></li>
+  <li class="nav-item"><a class="nav-link{% if ver == 'entregas' %} active{% endif %}" href="?ver=entregas">Entregas</a></li>
+  <li class="nav-item"><a class="nav-link{% if ver == 'todos' %} active{% endif %}" href="?ver=todos">Todo el registro</a></li>
+</ul>
+<div class="row g-4">
+  <div class="{% if form %}col-xl-8{% else %}col-12{% endif %}">
+    <div class="card p-2 p-lg-3">
+      <form method="get" class="d-flex gap-2 mb-2"><input type="hidden" name="ver" value="{{ ver }}"><input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Buscar material o persona" aria-label="Buscar"><button class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button></form>
+      <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+      <thead><tr><th>Fecha</th><th>Material</th><th class="text-end">Cant.</th><th>Entregado a</th><th>Devolución</th><th></th></tr></thead>
+      <tbody>{% for x in movimientos %}<tr{% if x.vencido %} class="table-danger"{% endif %}>
+        <td class="small text-nowrap">{{ x.fecha|date:"d/m/Y" }}<div><span class="badge {% if x.tipo == 'PRESTAMO' %}bg-primary-subtle text-primary-emphasis{% else %}bg-light text-secondary border{% endif %}">{% if x.tipo == 'PRESTAMO' %}Préstamo{% else %}Entrega{% endif %}</span></div></td>
+        <td><a href="{% url 'inventario_material' x.material_id %}">{{ x.material.nombre }}</a>{% if x.motivo %}<div class="small text-muted">{{ x.motivo }}</div>{% endif %}</td>
+        <td class="text-end">{{ x.cantidad }}</td>
+        <td class="small">{{ x.receptor }}</td>
+        <td class="small">{% if x.tipo == 'PRESTAMO' %}{% if x.devuelto_en %}Devuelto el {{ x.devuelto_en|date:"d/m/Y" }}{% else %}{% if x.devolver_el %}{% if x.vencido %}<b class="text-danger">Vencido:</b> {% endif %}hasta el {{ x.devolver_el|date:"d/m/Y" }}{% else %}Sin fecha{% endif %}
+          {% if editable %}<form method="post" action="{% url 'inventario_devolver' x.pk %}" class="d-flex gap-1 mt-1">{% csrf_token %}<input type="hidden" name="volver" value="{{ request.get_full_path }}"><input class="form-control form-control-sm" name="estado" placeholder="Estado (opcional)" aria-label="Estado al devolver"><button class="btn btn-sm btn-outline-success text-nowrap"><i class="bi bi-box-arrow-in-down"></i> Devuelto</button></form>{% endif %}{% endif %}{% else %}—{% endif %}</td>
+        <td><a href="{% url 'inventario_comprobante' x.pk %}" target="_blank" title="Comprobante para firmar"><i class="bi bi-file-pdf"></i></a></td>
+      </tr>{% empty %}<tr><td colspan="6" class="text-muted">No hay registros.</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+  </div>
+  {% if form %}<div class="col-xl-4"><div class="card p-3">
+    <h6>Entregar o prestar material</h6>
+    <form method="post">{% csrf_token %}{{ form.non_field_errors }}
+      {% for f in form %}<div class="mb-2" data-campo="{{ f.name }}"><label class="form-label small mb-0" for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label>{{ f }}{% if f.help_text %}<div class="form-text">{{ f.help_text }}</div>{% endif %}{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+      <button class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i> Registrar</button>
+    </form>
+    <div class="small text-muted mt-2">Cada registro tiene su comprobante en PDF para que firme quien recibe.</div>
+  </div></div>{% endif %}
+</div>
+{% include "academico/_inventario_js.html" %}
+{% endblock %}

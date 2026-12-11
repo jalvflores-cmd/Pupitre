@@ -2091,7 +2091,7 @@ class PermisosPorEstablecimientoTests(BaseDatos):
             for rol in tarea["roles"]:
                 datos[f"t__{codigo}__{rol}"] = "on"
         for rol in ("PROFESOR", "EDUCADORA", "SECRETARIA", "ADMIN", "PIE", "CICLO", "UTP", "ORIENTADOR", "DUPLA",
-                    "INSPECTOR"):
+                    "INSPECTOR", "INVENTARIO"):
             datos.pop(f"t__protocolos_ver__{rol}", None)  # el profesor no ve los protocolos
         datos["t__ensayos__DIRECTOR"] = "on"  # y Dirección también usa Ensayos
         r = self.client.post(reverse("plataforma_editar", args=[est.pk]), datos)

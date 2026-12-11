@@ -37,7 +37,8 @@ DEMOS = {
             ("inspector", "Inspector(a) general"), ("convivencia", "Encargado(a) de convivencia"),
             ("orientador", "Orientador(a)"), ("dupla", "Equipo psicosocial"), ("coord.pie", "Coordinador(a) PIE"),
             ("encargado.sep", "Encargado(a) SEP"), ("coord.ciclo", "Coordinador(a) de ciclo"),
-            ("secretaria", "Secretaría"), ("admin.escuela", "Administrador(a) del establecimiento"),
+            ("secretaria", "Secretaría"), ("inventario", "Encargado(a) de inventario"),
+            ("admin.escuela", "Administrador(a) del establecimiento"),
             ("sostenedor", "Sostenedor(a)")],
     },
     "rural": {

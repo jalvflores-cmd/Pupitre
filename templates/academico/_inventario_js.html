@@ -1,0 +1,13 @@
+<script>
+document.querySelectorAll('select[name="tipo"]').forEach(function (sel) {
+  var form = sel.form;
+  function ajustar() {
+    var t = sel.value, salida = t === 'ENTREGA' || t === 'PRESTAMO';
+    form.querySelectorAll('[data-campo="devolver_el"]').forEach(function (d) { d.style.display = t === 'PRESTAMO' ? '' : 'none'; });
+    ['funcionario', 'destinatario', 'curso'].forEach(function (c) {
+      form.querySelectorAll('[data-campo="' + c + '"]').forEach(function (d) { d.style.display = salida ? '' : 'none'; });
+    });
+  }
+  sel.addEventListener('change', ajustar); ajustar();
+});
+</script>
